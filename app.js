@@ -2519,6 +2519,13 @@ body {
   transform-origin: 57.5% 42.5%;
 }
 
+/* The same bounce, played as it collects the specks at
+   the end of a float. */
+.butterfly.is-collect {
+  animation: dew-pill-pop 0.35s ease 0.06s;
+  transform-origin: 57.5% 42.5%;
+}
+
 .worm-frame {
   position: absolute;
   left: 0;
@@ -6518,6 +6525,10 @@ document.body.innerHTML = HG_MARKUP;
         positionBfDrop(st);
         if (st.phaseMs >= st.dropMs) {
           clearBfDrops(st);
+          // A bounce as it collects the specks (at his
+          // word), played as it heads off.
+          st.el.classList.add('is-collect');
+          setTimeout(() => { st.el.classList.remove('is-collect'); }, 460);
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
