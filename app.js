@@ -6833,7 +6833,7 @@ document.body.innerHTML = HG_MARKUP;
       bfPointEl.style.top = `calc(${st.ty + 8.5}px * var(--scale))`;
     }
 
-    // Dev command 'devbutter': a butterfly visit on demand,
+    // Dev command 'devbtter': a butterfly visit on demand,
     // ignoring the bee-time window and its once-per-window
     // stamp.
     function forceButterflyVisit() {
@@ -10598,7 +10598,7 @@ document.body.innerHTML = HG_MARKUP;
         } else if (secretBuffer.endsWith('devbee')) {
           secretBuffer = '';
           forceBeeVisit();
-        } else if (secretBuffer.endsWith('devbutter')) {
+        } else if (secretBuffer.endsWith('devbtter')) {
           secretBuffer = '';
           forceButterflyVisit();
         } else if (secretBuffer.endsWith('devshowpoint')) {
