@@ -2410,8 +2410,10 @@ body {
   to { background-position: calc(-80px * var(--scale)) 0; }
 }
 
-/* On a flower (and during the click bounce) the flap
-   stops and the sprite holds its first frame. */
+/* During the click bounce the flap stops and the
+   sprite holds its first frame. (While it floats
+   around a flower the flap keeps playing, at his
+   word.) */
 .butterfly.is-resting .bf-sprite {
   animation: none;
   background-position: 0 0;
@@ -6412,7 +6414,6 @@ document.body.innerHTML = HG_MARKUP;
         }
         if (st.phaseMs >= st.restMs) {
           st.el.style.transform = '';
-          st.el.classList.remove('is-resting');
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6589,7 +6590,6 @@ document.body.innerHTML = HG_MARKUP;
       st.el.style.top = `calc(${st.y}px * var(--scale))`;
       st.visits += 1;
       if (st.currentPot) st.visitedPots.push(st.currentPot);
-      st.el.classList.add('is-resting'); // the flap stops while it sits on the flower
       st.phase = 'rest';
       st.phaseMs = 0;
       st.hoverPhase = 0;
