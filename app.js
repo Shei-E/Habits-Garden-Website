@@ -2468,6 +2468,28 @@ body {
   image-rendering: crisp-edges;
 }
 
+/* One sparkle of the burst that plays as the butterfly
+   starts moving again after collecting: sparkle1 /
+   sparkle2 scaled by the same x0.5 as the butterfly
+   itself (at his word) — their 32x32 canvases in a
+   16-unit box, centred on the burst point by the
+   negative margins — twinkling with the plants'
+   fade-and-drift. */
+.bf-sparkle {
+  position: absolute;
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+  margin-left: calc(-8px * var(--scale));
+  margin-top: calc(-8px * var(--scale));
+  z-index: 66;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: sparkle-fade-shift 1.35s ease-out both;
+}
+
 @keyframes bf-bar-fill {
   from { background-position: 0 0; }
   to { background-position: calc(-192px * var(--scale)) 0; }
@@ -6529,6 +6551,9 @@ document.body.innerHTML = HG_MARKUP;
           // word), played as it heads off.
           st.el.classList.add('is-collect');
           setTimeout(() => { st.el.classList.remove('is-collect'); }, 460);
+          // And a sparkle burst as it starts moving
+          // again (at his word).
+          spawnBfSparkles(st);
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6792,6 +6817,41 @@ document.body.innerHTML = HG_MARKUP;
       st.dropEls = null;
     }
 
+    // The sparkle burst as the butterfly starts moving
+    // again after collecting (at his word): sparkle1 and
+    // sparkle2 sprites, scaled by the same x0.5 as the
+    // butterfly itself (their 32x32 canvases in 16-unit
+    // boxes), scattered around it and twinkling with the
+    // same fade-and-drift as the plants' sparkle bursts.
+    // The burst stays where it burst — the butterfly
+    // flies off through it.
+    function spawnBfSparkles(st) {
+      const cx = st.x + 10;
+      const cy = st.y + 8.5;
+      st.sparkEls = [];
+      for (let i = 0; i < 6; i++) {
+        const s = document.createElement('img');
+        s.className = 'bf-sparkle';
+        s.src = Math.random() < 0.5 ? 'assets/sparkle1.png' : 'assets/sparkle2.png';
+        s.alt = '';
+        s.setAttribute('aria-hidden', 'true');
+        const a = Math.random() * Math.PI * 2;
+        const r = 5 + Math.random() * 8;
+        s.style.left = `calc(${(cx + Math.cos(a) * r).toFixed(2)}px * var(--scale))`;
+        s.style.top = `calc(${(cy + Math.sin(a) * r * 0.7).toFixed(2)}px * var(--scale))`;
+        const da = Math.random() * Math.PI * 2;
+        const dd = 2 + Math.random() * 3;
+        s.style.setProperty('--dx', `calc(${(Math.cos(da) * dd).toFixed(2)}px * var(--scale))`);
+        s.style.setProperty('--dy', `calc(${(Math.sin(da) * dd).toFixed(2)}px * var(--scale))`);
+        s.style.animationDelay = (Math.random() * 0.2).toFixed(2) + 's';
+        stageEl.appendChild(s);
+        st.sparkEls.push(s);
+      }
+      setTimeout(() => {
+        if (st.sparkEls) { for (const s of st.sparkEls) s.remove(); st.sparkEls = null; }
+      }, 1700);
+    }
+
     function startLeaveButterfly() {
       const st = butterflyState;
       if (!st || st.leaving) return;
@@ -6953,6 +7013,7 @@ document.body.innerHTML = HG_MARKUP;
       st.el.remove();
       if (st.barEl) st.barEl.remove();
       clearBfDrops(st);
+      if (st.sparkEls) { for (const s of st.sparkEls) s.remove(); st.sparkEls = null; }
       if (bfPointEl) bfPointEl.style.display = 'none';
     }
 
