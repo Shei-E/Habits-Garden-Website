@@ -2419,21 +2419,23 @@ body {
   background-position: 0 0;
 }
 
-/* The progress bar above the butterfly while it floats
-   around a flower (his butterfly-bar.png: thirteen
-   16x16 frames of a bar filling with yellow, shown at
-   native size, centred over the 20-unit butterfly with
-   its ink just above the sprite). It plays ONCE over
-   exactly the float's length — the duration is set
-   from the float's rolled length when the float starts
-   — stepping frame by frame and ending full. */
+/* The progress bar for a float around a flower (his
+   butterfly-bar.png: thirteen 16x16 frames of a bar
+   filling with yellow, shown at native size). It is a
+   stage element of its own — centred on the pot, above
+   the butterfly, and held still while the butterfly
+   drifts under it; its position is set when the float
+   starts. It plays ONCE over exactly the float's
+   length — the duration is set from the float's rolled
+   length when the float starts — stepping frame by
+   frame and ending full. */
 .bf-bar {
   position: absolute;
-  left: calc(2px * var(--scale));
-  top: calc(-8px * var(--scale));
   width: calc(16px * var(--scale));
   height: calc(16px * var(--scale));
   display: none;
+  z-index: 66;
+  pointer-events: none;
   background-image: url("assets/butterfly-bar.png");
   background-size: calc(208px * var(--scale)) calc(16px * var(--scale));
   background-repeat: no-repeat;
@@ -2443,7 +2445,7 @@ body {
   image-rendering: crisp-edges;
 }
 
-.butterfly.is-baring .bf-bar {
+.bf-bar.is-on {
   display: block;
   animation: bf-bar-fill 5s steps(12) forwards;
 }
@@ -6312,14 +6314,32 @@ document.body.innerHTML = HG_MARKUP;
     let butterflyState = null; // { el, phase, x, y, vx, vy, tx, ty, visits, visitTarget, currentPot, tickTimer, phaseMs, wanderMs, restMs, hoverPhase, shiftY, shiftTarget, shiftMs, lisCx, lisCy, lisAx, lisAy, lisA, lisB, lisP1, lisP2, lisW, lisT, facing, leaving, rewarded }
     const BUTTERFLY_DEW_KEY = 'hg.butterflyDew.v1';
     const BF_TICK_MS = 16; // ~60 ticks a second, so the flight runs smooth
+    // The butterfly's gift for the day rides the garden
+    // bundle (see serializeGarden/restoreGarden), so it
+    // follows the account to every device — it used to
+    // live only in this device's local storage, so a
+    // butterfly collected on one device never showed in
+    // the dew count on another. The local stamp is still
+    // kept in step as this device's own copy, and as the
+    // seed for gardens saved before the count rode the
+    // bundle.
+    let butterflyDewState = null; // { day, amount }
     function butterflyDewToday() {
+      const today = getLocalDateStr(getGameDate());
+      if (butterflyDewState) return butterflyDewState.day === today ? (butterflyDewState.amount || 0) : 0;
       const raw = lsGet(BUTTERFLY_DEW_KEY);
       if (typeof raw !== 'string') return 0;
       const parts = raw.split(':');
-      return parts[0] === getLocalDateStr(getGameDate()) ? (parseInt(parts[1], 10) || 0) : 0;
+      return parts[0] === today ? (parseInt(parts[1], 10) || 0) : 0;
     }
     function addButterflyDew(n) {
-      lsSet(BUTTERFLY_DEW_KEY, getLocalDateStr(getGameDate()) + ':' + (butterflyDewToday() + n));
+      const today = getLocalDateStr(getGameDate());
+      if (!butterflyDewState || butterflyDewState.day !== today) butterflyDewState = { day: today, amount: 0 };
+      butterflyDewState.amount += n;
+      lsSet(BUTTERFLY_DEW_KEY, today + ':' + butterflyDewState.amount);
+      // Saving carries the new count to the account, so
+      // the other devices on it see the same dew total.
+      saveGarden();
     }
 
 
@@ -6336,18 +6356,20 @@ document.body.innerHTML = HG_MARKUP;
       sprite.className = 'bf-sprite';
       sprite.setAttribute('aria-hidden', 'true');
       el.appendChild(sprite);
-      // The progress bar (his butterfly-bar.png) that
-      // rides above the butterfly while it floats around
-      // a flower — see finishBfSettle.
-      const bar = document.createElement('span');
-      bar.className = 'bf-bar';
-      bar.setAttribute('aria-hidden', 'true');
-      el.appendChild(bar);
       el.style.left = `calc(${entryX}px * var(--scale))`;
       el.style.top = `calc(${entryY}px * var(--scale))`;
       stageEl.appendChild(el);
+      // The progress bar (his butterfly-bar.png) is a
+      // stage element of its own, centred on the pot and
+      // held still above the butterfly while it floats
+      // around a flower — see finishBfSettle.
+      const bar = document.createElement('span');
+      bar.className = 'bf-bar';
+      bar.setAttribute('aria-hidden', 'true');
+      stageEl.appendChild(bar);
       butterflyState = {
         el,
+        barEl: bar,
         phase: 'enter',
         x: entryX,
         y: entryY,
@@ -6460,7 +6482,7 @@ document.body.innerHTML = HG_MARKUP;
           // his word): the butterfly's dew count goes up
           // by 3, banked until a click pays it out.
           st.bars = (st.bars || 0) + 1;
-          st.el.classList.remove('is-baring');
+          if (st.barEl) st.barEl.classList.remove('is-on');
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6640,21 +6662,27 @@ document.body.innerHTML = HG_MARKUP;
       st.phase = 'rest';
       st.phaseMs = 0;
       st.hoverPhase = 0;
-      st.restMs = 5000 + Math.random() * 3000; // 5–8 seconds
-      // The bar appears above the butterfly for the whole
-      // float (at his word): its animation is set to last
-      // exactly the float, filling up as it goes, and when
-      // the float ends the butterfly's dew count goes up
-      // (see the rest branch of bfTick).
-      const barEl = st.el.querySelector ? st.el.querySelector('.bf-bar') : null;
-      st.el.classList.remove('is-baring');
-      if (barEl) {
-        barEl.style.animation = 'none';
-        void (barEl.offsetWidth); // restart the animation from empty
-        barEl.style.animation = '';
-        barEl.style.animationDuration = st.restMs + 'ms';
+      st.restMs = 10000 + Math.random() * 5000; // 10–15 seconds (at his word)
+      // The bar appears for the whole float (at his
+      // word): centred on the pot, above the butterfly,
+      // and STILL — the butterfly drifts under it while
+      // it fills. Its animation is set to last exactly
+      // the float, and when the float ends the
+      // butterfly's dew count goes up (see the rest
+      // branch of bfTick).
+      if (st.barEl) {
+        const pos = st.currentPot ? getPotPos(st.currentPot) : null;
+        if (pos) {
+          st.barEl.style.left = `calc(${pos.left + 8}px * var(--scale))`;
+          st.barEl.style.top = `calc(${st.y - 8}px * var(--scale))`;
+        }
+        st.barEl.classList.remove('is-on');
+        st.barEl.style.animation = 'none';
+        void (st.barEl.offsetWidth); // restart the animation from empty
+        st.barEl.style.animation = '';
+        st.barEl.style.animationDuration = st.restMs + 'ms';
+        st.barEl.classList.add('is-on');
       }
-      st.el.classList.add('is-baring');
     }
 
     function startLeaveButterfly() {
@@ -6665,7 +6693,7 @@ document.body.innerHTML = HG_MARKUP;
       st.phaseMs = 0;
       st.el.style.transform = '';
       st.el.classList.remove('is-resting'); // flying again: the flap resumes
-      st.el.classList.remove('is-baring'); // the bar goes away as it leaves
+      if (st.barEl) st.barEl.classList.remove('is-on'); // the bar goes away as it leaves
       // Out through the nearer edge of the screen. The
       // edge helper aims a 16-wide sprite; the butterfly
       // is 20 wide, so a left exit aims 4 further out.
@@ -6806,6 +6834,7 @@ document.body.innerHTML = HG_MARKUP;
       butterflyState = null;
       if (st.tickTimer) clearInterval(st.tickTimer);
       st.el.remove();
+      if (st.barEl) st.barEl.remove();
       if (bfPointEl) bfPointEl.style.display = 'none';
     }
 
@@ -7335,6 +7364,11 @@ document.body.innerHTML = HG_MARKUP;
           flower,
         });
       }
+      // The butterfly's gift for today rides along as its
+      // own entry, so the dew count is the same on every
+      // device on the account.
+      const bfDew = butterflyDewToday();
+      if (bfDew > 0) entries.push({ butterflyDew: { day: getLocalDateStr(getGameDate()), amount: bfDew } });
       return entries;
     }
 
@@ -7403,7 +7437,22 @@ document.body.innerHTML = HG_MARKUP;
       if (!Array.isArray(entries)) return;
       // The bundle is the pot entries followed by any bin entries.
       const binEntries = entries.filter(e => e && e.bin);
-      const potEntries = entries.filter(e => !(e && e.bin));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.butterflyDew));
+      // The butterfly's gift (see serializeGarden): the
+      // bundle's count is the account's. For today, the
+      // higher of the bundle's count and this device's own
+      // wins, so a gift collected here just before a stale
+      // bundle arrives is never lost.
+      const dewEntry = entries.find(e => e && e.butterflyDew);
+      if (dewEntry) {
+        const d = dewEntry.butterflyDew || {};
+        const today = getLocalDateStr(getGameDate());
+        if (d.day === today) {
+          butterflyDewState = { day: today, amount: Math.max(d.amount || 0, butterflyDewToday()) };
+        } else if (!butterflyDewState || butterflyDewState.day !== today) {
+          butterflyDewState = { day: d.day || '', amount: d.amount || 0 };
+        }
+      }
       restoringGarden = true;
       while (pots.length > potEntries.length) {
         const extra = pots[pots.length - 1];
