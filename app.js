@@ -2375,8 +2375,8 @@ body {
    driven from JS, like the bee's. */
 .butterfly {
   position: absolute;
-  width: calc(20px * var(--scale));
-  height: calc(20px * var(--scale));
+  width: calc(14px * var(--scale));
+  height: calc(14px * var(--scale));
   background: none;
   border: 0;
   padding: 0;
@@ -2387,8 +2387,8 @@ body {
 /* The butterfly's sprite: his butterfly2.png, a strip
    of five 40x40 frames of one wing flap. The frames are
    bigger than the old 16x16 sprite, so the butterfly
-   wears them at half size (at his word): a 20-unit box,
-   each frame scaled to fill it. The flap plays (five
+   wears them scaled down (at his word: x0.5, then x0.7
+   on top — 14 units a frame). The flap plays (five
    frames forth and back, 0.1s a frame) while the
    butterfly is flying. */
 .bf-sprite {
@@ -2396,7 +2396,7 @@ body {
   height: 100%;
   display: block;
   background-image: url("assets/butterfly2.png");
-  background-size: calc(100px * var(--scale)) calc(20px * var(--scale));
+  background-size: calc(70px * var(--scale)) calc(14px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -2407,7 +2407,7 @@ body {
 
 @keyframes bf-flap {
   from { background-position: 0 0; }
-  to { background-position: calc(-80px * var(--scale)) 0; }
+  to { background-position: calc(-56px * var(--scale)) 0; }
 }
 
 /* During the click bounce the flap stops and the
@@ -6423,7 +6423,7 @@ document.body.innerHTML = HG_MARKUP;
         const d = bfMove(st, 1);
         // Gone once it is fully past the stage's edge, or
         // has reached the edge of the screen it aimed for.
-        if (st.x < -22 || st.x > 258 || d < 4) finishButterfly();
+        if (st.x < -18 || st.x > 258 || d < 4) finishButterfly();
         return;
       }
       if (st.phase === 'enter') {
@@ -6568,10 +6568,10 @@ document.body.innerHTML = HG_MARKUP;
       }
       st.currentPot = pot;
       // beeHoverPoint centres a 16-unit sprite on the
-      // flower; the butterfly's box is 20, so it aims 2
-      // further up-left to centre on the same point.
-      st.tx = pt.x - 2;
-      st.ty = pt.y - 2;
+      // flower; the butterfly's box is 14, so it aims 1
+      // further down-right to centre on the same point.
+      st.tx = pt.x + 1;
+      st.ty = pt.y + 1;
       st.phase = 'approach';
       st.phaseMs = 0;
     }
@@ -6604,11 +6604,8 @@ document.body.innerHTML = HG_MARKUP;
       st.phaseMs = 0;
       st.el.style.transform = '';
       st.el.classList.remove('is-resting'); // flying again: the flap resumes
-      // Out through the nearer edge of the screen. The
-      // edge helper aims a 16-wide sprite; the butterfly
-      // is 20 wide, so a left exit aims 4 further out.
+      // Out through the nearer edge of the screen.
       st.tx = beePageEdgeX(st.x < 128);
-      if (st.x < 128) st.tx -= 4;
       st.ty = st.y - 6;
     }
 
@@ -6766,8 +6763,8 @@ document.body.innerHTML = HG_MARKUP;
         stageEl.appendChild(bfPointEl);
       }
       bfPointEl.style.display = 'block';
-      bfPointEl.style.left = `calc(${st.tx + 8.5}px * var(--scale))`;
-      bfPointEl.style.top = `calc(${st.ty + 8.5}px * var(--scale))`;
+      bfPointEl.style.left = `calc(${st.tx + 5.5}px * var(--scale))`;
+      bfPointEl.style.top = `calc(${st.ty + 5.5}px * var(--scale))`;
     }
 
     // Dev command 'devbutter': a butterfly visit on demand,
