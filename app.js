@@ -2375,8 +2375,8 @@ body {
    driven from JS, like the bee's. */
 .butterfly {
   position: absolute;
-  width: calc(16px * var(--scale));
-  height: calc(16px * var(--scale));
+  width: calc(20px * var(--scale));
+  height: calc(20px * var(--scale));
   background: none;
   border: 0;
   padding: 0;
@@ -2384,14 +2384,37 @@ body {
   z-index: 65;
 }
 
-.butterfly img {
+/* The butterfly's sprite: his butterfly2.png, a strip
+   of five 40x40 frames of one wing flap. The frames are
+   bigger than the old 16x16 sprite, so the butterfly
+   wears them at half size (at his word): a 20-unit box,
+   each frame scaled to fill it. The flap plays (five
+   frames forth and back, 0.1s a frame) while the
+   butterfly is flying. */
+.bf-sprite {
   width: 100%;
   height: 100%;
   display: block;
+  background-image: url("assets/butterfly2.png");
+  background-size: calc(100px * var(--scale)) calc(20px * var(--scale));
+  background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  animation: bf-flap 0.4s steps(4) infinite alternate;
+}
+
+@keyframes bf-flap {
+  from { background-position: 0 0; }
+  to { background-position: calc(-80px * var(--scale)) 0; }
+}
+
+/* On a flower (and during the click bounce) the flap
+   stops and the sprite holds its first frame. */
+.butterfly.is-resting .bf-sprite {
+  animation: none;
+  background-position: 0 0;
 }
 
 /* The devshowpoint marker: a plain red dot on the point
@@ -2435,7 +2458,9 @@ body {
    16x16 canvas, so its centre is 7.5/16 across and down. */
 .butterfly.is-clicked {
   animation: dew-pill-pop 0.35s ease 0.06s;
-  transform-origin: 46.875% 46.875%;
+  /* The pop grows around the sprite's visible centre:
+     frame 0's ink centres at (23, 17) of its 40x40. */
+  transform-origin: 57.5% 42.5%;
 }
 
 .worm-frame {
@@ -6271,10 +6296,10 @@ document.body.innerHTML = HG_MARKUP;
       el.type = 'button';
       el.className = 'butterfly';
       el.setAttribute('aria-label', 'A butterfly — click it');
-      const img = document.createElement('img');
-      img.src = 'assets/butterfly.png';
-      img.alt = '';
-      el.appendChild(img);
+      const sprite = document.createElement('span');
+      sprite.className = 'bf-sprite';
+      sprite.setAttribute('aria-hidden', 'true');
+      el.appendChild(sprite);
       el.style.left = `calc(${entryX}px * var(--scale))`;
       el.style.top = `calc(${entryY}px * var(--scale))`;
       stageEl.appendChild(el);
@@ -6348,7 +6373,7 @@ document.body.innerHTML = HG_MARKUP;
       const want = st.vx > 0.2 ? '-1 1' : (st.vx < -0.2 ? '1 1' : st.facing);
       if (want !== st.facing) {
         st.facing = want;
-        const img = st.el.querySelector('img');
+        const img = st.el.querySelector('.bf-sprite');
         if (img) img.style.scale = want;
       }
       return d;
@@ -6382,11 +6407,12 @@ document.body.innerHTML = HG_MARKUP;
         const want = Math.cos(st.hoverPhase) >= 0 ? '-1 1' : '1 1';
         if (st.facing !== want) {
           st.facing = want;
-          const img = st.el.querySelector('img');
+          const img = st.el.querySelector('.bf-sprite');
           if (img) img.style.scale = want;
         }
         if (st.phaseMs >= st.restMs) {
           st.el.style.transform = '';
+          st.el.classList.remove('is-resting');
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6396,7 +6422,7 @@ document.body.innerHTML = HG_MARKUP;
         const d = bfMove(st, 1);
         // Gone once it is fully past the stage's edge, or
         // has reached the edge of the screen it aimed for.
-        if (st.x < -18 || st.x > 258 || d < 4) finishButterfly();
+        if (st.x < -22 || st.x > 258 || d < 4) finishButterfly();
         return;
       }
       if (st.phase === 'enter') {
@@ -6540,8 +6566,11 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       st.currentPot = pot;
-      st.tx = pt.x;
-      st.ty = pt.y;
+      // beeHoverPoint centres a 16-unit sprite on the
+      // flower; the butterfly's box is 20, so it aims 2
+      // further up-left to centre on the same point.
+      st.tx = pt.x - 2;
+      st.ty = pt.y - 2;
       st.phase = 'approach';
       st.phaseMs = 0;
     }
@@ -6560,6 +6589,7 @@ document.body.innerHTML = HG_MARKUP;
       st.el.style.top = `calc(${st.y}px * var(--scale))`;
       st.visits += 1;
       if (st.currentPot) st.visitedPots.push(st.currentPot);
+      st.el.classList.add('is-resting'); // the flap stops while it sits on the flower
       st.phase = 'rest';
       st.phaseMs = 0;
       st.hoverPhase = 0;
@@ -6573,8 +6603,12 @@ document.body.innerHTML = HG_MARKUP;
       st.phase = 'leave';
       st.phaseMs = 0;
       st.el.style.transform = '';
-      // Out through the nearer edge of the screen.
+      st.el.classList.remove('is-resting'); // flying again: the flap resumes
+      // Out through the nearer edge of the screen. The
+      // edge helper aims a 16-wide sprite; the butterfly
+      // is 20 wide, so a left exit aims 4 further out.
       st.tx = beePageEdgeX(st.x < 128);
+      if (st.x < 128) st.tx -= 4;
       st.ty = st.y - 6;
     }
 
@@ -6598,6 +6632,7 @@ document.body.innerHTML = HG_MARKUP;
       // rewardButterfly at the end of it.
       st.clickedMs = 410;
       st.el.classList.add('is-clicked');
+      st.el.classList.add('is-resting'); // the flap holds still for the bounce too
     }
 
     function rewardButterfly() {
@@ -6731,8 +6766,8 @@ document.body.innerHTML = HG_MARKUP;
         stageEl.appendChild(bfPointEl);
       }
       bfPointEl.style.display = 'block';
-      bfPointEl.style.left = `calc(${st.tx + 6.5}px * var(--scale))`;
-      bfPointEl.style.top = `calc(${st.ty + 6.5}px * var(--scale))`;
+      bfPointEl.style.left = `calc(${st.tx + 8.5}px * var(--scale))`;
+      bfPointEl.style.top = `calc(${st.ty + 8.5}px * var(--scale))`;
     }
 
     // Dev command 'devbutter': a butterfly visit on demand,
