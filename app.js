@@ -2419,6 +2419,40 @@ body {
   background-position: 0 0;
 }
 
+/* The progress bar above the butterfly while it floats
+   around a flower (his butterfly-bar.png: thirteen
+   16x16 frames of a bar filling with yellow, shown at
+   native size, centred over the 20-unit butterfly with
+   its ink just above the sprite). It plays ONCE over
+   exactly the float's length — the duration is set
+   from the float's rolled length when the float starts
+   — stepping frame by frame and ending full. */
+.bf-bar {
+  position: absolute;
+  left: calc(2px * var(--scale));
+  top: calc(-8px * var(--scale));
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+  display: none;
+  background-image: url("assets/butterfly-bar.png");
+  background-size: calc(208px * var(--scale)) calc(16px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.butterfly.is-baring .bf-bar {
+  display: block;
+  animation: bf-bar-fill 5s steps(12) forwards;
+}
+
+@keyframes bf-bar-fill {
+  from { background-position: 0 0; }
+  to { background-position: calc(-192px * var(--scale)) 0; }
+}
+
 /* The devshowpoint marker: a plain red dot on the point
    the butterfly is chasing (see toggleBfPoint). */
 .bf-point {
@@ -6302,6 +6336,13 @@ document.body.innerHTML = HG_MARKUP;
       sprite.className = 'bf-sprite';
       sprite.setAttribute('aria-hidden', 'true');
       el.appendChild(sprite);
+      // The progress bar (his butterfly-bar.png) that
+      // rides above the butterfly while it floats around
+      // a flower — see finishBfSettle.
+      const bar = document.createElement('span');
+      bar.className = 'bf-bar';
+      bar.setAttribute('aria-hidden', 'true');
+      el.appendChild(bar);
       el.style.left = `calc(${entryX}px * var(--scale))`;
       el.style.top = `calc(${entryY}px * var(--scale))`;
       stageEl.appendChild(el);
@@ -6315,6 +6356,7 @@ document.body.innerHTML = HG_MARKUP;
         tx: 70 + Math.random() * 116,
         ty: 30 + Math.random() * 30,
         visits: 0,
+        bars: 0,
         visitTarget: 3 + Math.floor(Math.random() * 2), // 3–4 flowers
         visitedPots: [],
         currentPot: null,
@@ -6414,6 +6456,11 @@ document.body.innerHTML = HG_MARKUP;
         }
         if (st.phaseMs >= st.restMs) {
           st.el.style.transform = '';
+          // The bar's animation ends with the float (at
+          // his word): the butterfly's dew count goes up
+          // by 3, banked until a click pays it out.
+          st.bars = (st.bars || 0) + 1;
+          st.el.classList.remove('is-baring');
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6594,6 +6641,20 @@ document.body.innerHTML = HG_MARKUP;
       st.phaseMs = 0;
       st.hoverPhase = 0;
       st.restMs = 5000 + Math.random() * 3000; // 5–8 seconds
+      // The bar appears above the butterfly for the whole
+      // float (at his word): its animation is set to last
+      // exactly the float, filling up as it goes, and when
+      // the float ends the butterfly's dew count goes up
+      // (see the rest branch of bfTick).
+      const barEl = st.el.querySelector ? st.el.querySelector('.bf-bar') : null;
+      st.el.classList.remove('is-baring');
+      if (barEl) {
+        barEl.style.animation = 'none';
+        void (barEl.offsetWidth); // restart the animation from empty
+        barEl.style.animation = '';
+        barEl.style.animationDuration = st.restMs + 'ms';
+      }
+      st.el.classList.add('is-baring');
     }
 
     function startLeaveButterfly() {
@@ -6604,6 +6665,7 @@ document.body.innerHTML = HG_MARKUP;
       st.phaseMs = 0;
       st.el.style.transform = '';
       st.el.classList.remove('is-resting'); // flying again: the flap resumes
+      st.el.classList.remove('is-baring'); // the bar goes away as it leaves
       // Out through the nearer edge of the screen. The
       // edge helper aims a 16-wide sprite; the butterfly
       // is 20 wide, so a left exit aims 4 further out.
@@ -6615,12 +6677,13 @@ document.body.innerHTML = HG_MARKUP;
     function clickButterfly() {
       const st = butterflyState;
       if (!st || st.leaving || st.rewarded) return;
-      // Not clickable until it has visited a flower (at
-      // his word) — a visit being a settle onto one,
-      // where it starts flying in place above the plant.
-      // Clicks before the first visit do nothing at all:
-      // no bounce, no gift, no count toward the day's two.
-      if ((st.visits || 0) < 1) return;
+      // Not clickable until it has something banked (at
+      // his word) — the dew count only goes up when a
+      // float's bar animation ends, so clicks before the
+      // first bar finishes do nothing at all: no bounce,
+      // no gift, no count toward the day's two. That
+      // keeps the earliest click paying 3, as he asked.
+      if ((st.bars || 0) < 1) return;
       st.rewarded = true;
       // A clicked encounter counts toward the day's two,
       // like the bee's first click and the worm's click.
@@ -6640,11 +6703,11 @@ document.body.innerHTML = HG_MARKUP;
       if (!st) return;
       const rect = st.el && typeof st.el.getBoundingClientRect === 'function'
         ? st.el.getBoundingClientRect() : null;
-      // The gift is 3 drops per flower it has settled on
-      // (at his word): since a click is only possible
-      // after the first visit, the earliest click pays
-      // 3, the next visit makes it 6, and so on.
-      const amount = 3 * (st.visits || 0);
+      // The gift is the banked count: 3 drops per float
+      // whose bar ran to the end (at his word). A click
+      // mid-float pays only what is already banked; the
+      // float in progress is lost.
+      const amount = 3 * (st.bars || 0);
       grantButterflyDew(rect && rect.width ? rect : null, amount);
       startLeaveButterfly();
     }
