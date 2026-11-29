@@ -6883,13 +6883,15 @@ document.body.innerHTML = HG_MARKUP;
       // toward the day's two. That keeps the earliest
       // click paying 3, as he asked.
       if ((st.bars || 0) < 1) {
-        // But before it has first gone to a flower, a
-        // click makes it lock onto one (at his word): it
-        // drops the meander and flies straight there —
-        // and no bounce plays for this. Once it is
-        // already on its way to that first flower, clicks
-        // do nothing.
-        if ((st.visits || 0) < 1 && (st.phase === 'enter' || st.phase === 'wander')) startBfApproach(st);
+        // Until it reaches its first point — the one it
+        // flies in to — it is unclickable (at his word):
+        // clicks do nothing at all. Once it is meandering,
+        // a click before its first flower makes it lock
+        // onto one (at his word): it drops the meander
+        // and flies straight there — and no bounce plays
+        // for this. Once it is already on its way to that
+        // first flower, clicks do nothing again.
+        if ((st.visits || 0) < 1 && st.phase === 'wander') startBfApproach(st);
         return;
       }
       st.rewarded = true;
