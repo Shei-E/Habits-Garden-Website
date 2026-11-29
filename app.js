@@ -6704,7 +6704,10 @@ document.body.innerHTML = HG_MARKUP;
 
     function clickButterfly() {
       const st = butterflyState;
-      if (!st || st.leaving || st.rewarded) return;
+      if (!st || st.rewarded) return;
+      // Even while it is leaving it can still be clicked
+      // (at his word) — the exit flight is the last
+      // chance to collect what it has banked.
       // Not clickable until it has something banked (at
       // his word) — the dew count only goes up when a
       // float's bar animation ends, so clicks before the
@@ -6738,6 +6741,12 @@ document.body.innerHTML = HG_MARKUP;
       const amount = 3 * (st.bars || 0);
       grantButterflyDew(rect && rect.width ? rect : null, amount);
       startLeaveButterfly();
+      // A click caught it mid-leave: startLeaveButterfly
+      // had already run (and already lifted the flap
+      // hold) before the click, and it will not run again
+      // — so lift the bounce's hold here, or the sprite
+      // would fly off frozen on its first frame.
+      st.el.classList.remove('is-resting');
     }
 
     // The drops fly to the currency pill like a plant's
