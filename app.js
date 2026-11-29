@@ -6769,8 +6769,9 @@ document.body.innerHTML = HG_MARKUP;
         d.el.style.left = `calc(${d.sx + (cx - d.sx) * e - d.ix}px * var(--scale))`;
         d.el.style.top = `calc(${d.sy + (cy - d.sy) * e - d.iy}px * var(--scale))`;
         // Fading in over the first stretch of the flight,
-        // gone the moment it lands in the butterfly.
-        d.el.style.opacity = q >= 1 ? '0' : String(Math.min(1, q / 0.3));
+        // then fading back out as it reaches the centre
+        // (at his word), gone as it lands.
+        d.el.style.opacity = q < 0.3 ? String(q / 0.3) : q > 0.7 ? String((1 - q) / 0.3) : '1';
       }
     }
 
