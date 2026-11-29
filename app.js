@@ -6567,7 +6567,9 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       if (st.phase === 'enter') {
-        if (bfMove(st, 1) < 5 || st.phaseMs > 60000) startBfWander(st, true);
+        // The flight in to its first point is slower
+        // than its other flights (at his word).
+        if (bfMove(st, 0.6) < 5 || st.phaseMs > 60000) startBfWander(st, true);
         return;
       }
       if (st.phase === 'wander') {
@@ -6883,15 +6885,14 @@ document.body.innerHTML = HG_MARKUP;
       // toward the day's two. That keeps the earliest
       // click paying 3, as he asked.
       if ((st.bars || 0) < 1) {
-        // Until it reaches its first point — the one it
-        // flies in to — it is unclickable (at his word):
-        // clicks do nothing at all. Once it is meandering,
-        // a click before its first flower makes it lock
-        // onto one (at his word): it drops the meander
-        // and flies straight there — and no bounce plays
-        // for this. Once it is already on its way to that
-        // first flower, clicks do nothing again.
-        if ((st.visits || 0) < 1 && st.phase === 'wander') startBfApproach(st);
+        // Clickable from the start (at his word): a
+        // click before its first flower — while it flies
+        // in or while it meanders — makes it lock onto
+        // one: it drops what it was doing and flies
+        // straight there, and no bounce plays for this.
+        // Once it is already on its way to that first
+        // flower, clicks do nothing.
+        if ((st.visits || 0) < 1 && (st.phase === 'enter' || st.phase === 'wander')) startBfApproach(st);
         return;
       }
       st.rewarded = true;
