@@ -2450,6 +2450,23 @@ body {
   animation: bf-bar-fill 5s steps(12) forwards;
 }
 
+/* The drop the finished bar earns (drop1.png, the same
+   16-unit box the plants' dew icons use): it appears
+   above the butterfly, bumps upward, then falls into
+   it — its path is worked out per tick in
+   positionBfDrop. */
+.bf-drop {
+  position: absolute;
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+  z-index: 66;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 @keyframes bf-bar-fill {
   from { background-position: 0 0; }
   to { background-position: calc(-192px * var(--scale)) 0; }
@@ -6483,6 +6500,21 @@ document.body.innerHTML = HG_MARKUP;
           // by 3, banked until a click pays it out.
           st.bars = (st.bars || 0) + 1;
           if (st.barEl) st.barEl.classList.remove('is-on');
+          // The drop animation plays (at his word), and
+          // the butterfly meanders off only once it ends.
+          startBfDrop(st);
+        }
+        return;
+      }
+      if (st.phase === 'drop') {
+        // The drop the finished bar earns: it appears
+        // above the butterfly, bumps upward, then falls
+        // into it — and only when the animation ends
+        // does the butterfly meander off (or leave, if
+        // that was its last flower).
+        positionBfDrop(st);
+        if (st.phaseMs >= st.dropMs) {
+          if (st.dropEl) { st.dropEl.remove(); st.dropEl = null; }
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6685,6 +6717,46 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
 
+    // The drop animation that follows a finished bar
+    // (at his word): a drop1 appears above the butterfly,
+    // bumps upward, then drops into it. The butterfly
+    // holds still to receive it, and meanders off only
+    // when the animation ends (see the drop branch of
+    // bfTick).
+    function startBfDrop(st) {
+      st.phase = 'drop';
+      st.phaseMs = 0;
+      st.dropMs = 720;
+      st.el.style.transform = ''; // it holds still to receive the drop
+      const drop = document.createElement('img');
+      drop.className = 'bf-drop';
+      drop.src = 'assets/drop1.png';
+      drop.alt = '';
+      drop.setAttribute('aria-hidden', 'true');
+      stageEl.appendChild(drop);
+      st.dropEl = drop;
+      positionBfDrop(st);
+    }
+
+    function positionBfDrop(st) {
+      if (!st.dropEl) return;
+      const t = Math.min(1, st.phaseMs / st.dropMs);
+      // The drop's ink centre: it appears above the
+      // butterfly, bumps 5 units up (easing out), then
+      // falls into the butterfly's body (speeding up).
+      let cy;
+      if (t < 0.35) {
+        const q = t / 0.35;
+        cy = st.y - 4 - 5 * (1 - (1 - q) * (1 - q));
+      } else {
+        const q = (t - 0.35) / 0.65;
+        cy = st.y - 9 + 17 * q * q;
+      }
+      // drop1.png's ink centres at (7.5, 8.5) of its 16.
+      st.dropEl.style.left = `calc(${st.x + 2.5}px * var(--scale))`;
+      st.dropEl.style.top = `calc(${cy - 8.5}px * var(--scale))`;
+    }
+
     function startLeaveButterfly() {
       const st = butterflyState;
       if (!st || st.leaving) return;
@@ -6694,6 +6766,7 @@ document.body.innerHTML = HG_MARKUP;
       st.el.style.transform = '';
       st.el.classList.remove('is-resting'); // flying again: the flap resumes
       if (st.barEl) st.barEl.classList.remove('is-on'); // the bar goes away as it leaves
+      if (st.dropEl) { st.dropEl.remove(); st.dropEl = null; } // and so does an unfinished drop
       // Out through the nearer edge of the screen. The
       // edge helper aims a 16-wide sprite; the butterfly
       // is 20 wide, so a left exit aims 4 further out.
@@ -6844,6 +6917,7 @@ document.body.innerHTML = HG_MARKUP;
       if (st.tickTimer) clearInterval(st.tickTimer);
       st.el.remove();
       if (st.barEl) st.barEl.remove();
+      if (st.dropEl) st.dropEl.remove();
       if (bfPointEl) bfPointEl.style.display = 'none';
     }
 
