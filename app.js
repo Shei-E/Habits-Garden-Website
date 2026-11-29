@@ -6879,10 +6879,19 @@ document.body.innerHTML = HG_MARKUP;
       // Not clickable until it has something banked (at
       // his word) — the dew count only goes up when a
       // float's bar animation ends, so clicks before the
-      // first bar finishes do nothing at all: no bounce,
-      // no gift, no count toward the day's two. That
-      // keeps the earliest click paying 3, as he asked.
-      if ((st.bars || 0) < 1) return;
+      // first bar finishes pay nothing: no gift, no count
+      // toward the day's two. That keeps the earliest
+      // click paying 3, as he asked.
+      if ((st.bars || 0) < 1) {
+        // But before it has first gone to a flower, a
+        // click makes it lock onto one (at his word): it
+        // drops the meander and flies straight there —
+        // and no bounce plays for this. Once it is
+        // already on its way to that first flower, clicks
+        // do nothing.
+        if ((st.visits || 0) < 1 && (st.phase === 'enter' || st.phase === 'wander')) startBfApproach(st);
+        return;
+      }
       st.rewarded = true;
       // A clicked encounter counts toward the day's two,
       // like the bee's first click and the worm's click.
