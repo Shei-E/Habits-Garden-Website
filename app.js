@@ -6555,7 +6555,7 @@ document.body.innerHTML = HG_MARKUP;
           // again (at his word).
           spawnBfSparkles(st);
           if (st.visits >= st.visitTarget) startLeaveButterfly();
-          else startBfWander(st, false);
+          else startBfWander(st);
         }
         return;
       }
@@ -6567,7 +6567,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       if (st.phase === 'enter') {
-        if (bfMove(st, 1) < 5 || st.phaseMs > 60000) startBfWander(st, true);
+        // Straight to its first flower (at his word): no
+        // meander first — the meanders come between
+        // flowers.
+        if (bfMove(st, 1) < 5 || st.phaseMs > 60000) startBfApproach(st);
         return;
       }
       if (st.phase === 'wander') {
@@ -6637,14 +6640,13 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
 
-    function startBfWander(st, first) {
+    function startBfWander(st) {
       st.phase = 'wander';
       st.phaseMs = 0;
-      // The first meander of a visit is a flat 5 seconds
-      // (at his word): the butterfly always heads to its
-      // first flower 5 seconds after it appears. Later
-      // meanders run 10–15 seconds.
-      st.wanderMs = first ? 5000 : 10000 + Math.random() * 5000;
+      // Meanders run 10–15 seconds, between flowers —
+      // the first flower is flown to straight away, with
+      // no meander first (at his word).
+      st.wanderMs = 10000 + Math.random() * 5000;
       // Set up the meander's Lissajous: a centre, a size,
       // a wave ratio (2:3 and its kin draw the loopy
       // figures), and random phases so no two meanders
