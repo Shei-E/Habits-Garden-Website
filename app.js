@@ -2450,10 +2450,11 @@ body {
   animation: bf-bar-fill 5s steps(12) forwards;
 }
 
-/* The drop the finished bar earns (drop1.png, the same
-   16-unit box the plants' dew icons use): it appears
-   above the butterfly, bumps upward, then falls into
-   it — its path is worked out per tick in
+/* The specks of the collecting animation that follows
+   a finished bar (drop2.png / drop3.png — a single
+   pixel of ink in a 16-unit box each): a scatter of
+   them fades in around the butterfly and is sucked
+   into it — their paths are worked out per tick in
    positionBfDrop. */
 .bf-drop {
   position: absolute;
@@ -6500,21 +6501,23 @@ document.body.innerHTML = HG_MARKUP;
           // by 3, banked until a click pays it out.
           st.bars = (st.bars || 0) + 1;
           if (st.barEl) st.barEl.classList.remove('is-on');
-          // The drop animation plays (at his word), and
-          // the butterfly meanders off only once it ends.
+          // The collecting animation plays (at his
+          // word), and the butterfly meanders off only
+          // once it ends.
           startBfDrop(st);
         }
         return;
       }
       if (st.phase === 'drop') {
-        // The drop the finished bar earns: it appears
-        // above the butterfly, bumps upward, then falls
-        // into it — and only when the animation ends
-        // does the butterfly meander off (or leave, if
-        // that was its last flower).
+        // The collecting animation the finished bar
+        // earns: a scatter of little drops fades in
+        // around the butterfly and is sucked into it —
+        // and only when the animation ends does the
+        // butterfly meander off (or leave, if that was
+        // its last flower).
         positionBfDrop(st);
         if (st.phaseMs >= st.dropMs) {
-          if (st.dropEl) { st.dropEl.remove(); st.dropEl = null; }
+          clearBfDrops(st);
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
         }
@@ -6717,44 +6720,64 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
 
-    // The drop animation that follows a finished bar
-    // (at his word): a drop1 appears above the butterfly,
-    // bumps upward, then drops into it. The butterfly
-    // holds still to receive it, and meanders off only
-    // when the animation ends (see the drop branch of
-    // bfTick).
+    // The collecting animation that follows a finished
+    // bar (at his word): a scatter of drop2/drop3 specks
+    // fades in around the butterfly and is sucked into
+    // it. The butterfly holds still while it happens,
+    // and meanders off only when the animation ends
+    // (see the drop branch of bfTick).
     function startBfDrop(st) {
       st.phase = 'drop';
       st.phaseMs = 0;
       st.dropMs = 720;
-      st.el.style.transform = ''; // it holds still to receive the drop
-      const drop = document.createElement('img');
-      drop.className = 'bf-drop';
-      drop.src = 'assets/drop1.png';
-      drop.alt = '';
-      drop.setAttribute('aria-hidden', 'true');
-      stageEl.appendChild(drop);
-      st.dropEl = drop;
+      st.el.style.transform = ''; // it holds still while the drops are sucked in
+      st.dropEls = [];
+      const cx = st.x + 10; // the butterfly's centre
+      const cy = st.y + 8.5;
+      for (let i = 0; i < 8; i++) {
+        const el = document.createElement('img');
+        el.className = 'bf-drop';
+        const isTwo = Math.random() < 0.5;
+        el.src = isTwo ? 'assets/drop2.png' : 'assets/drop3.png';
+        el.alt = '';
+        el.setAttribute('aria-hidden', 'true');
+        el.style.opacity = '0';
+        stageEl.appendChild(el);
+        const a = Math.random() * Math.PI * 2;
+        const r = 10 + Math.random() * 10;
+        st.dropEls.push({
+          el,
+          // Each sprite is a single speck of ink in its
+          // 16x16: drop2's at (7, 8), drop3's at (6, 9).
+          ix: isTwo ? 7 : 6,
+          iy: isTwo ? 8 : 9,
+          sx: cx + Math.cos(a) * r,
+          sy: cy + Math.sin(a) * r * 0.7,
+          f: 0.65 + Math.random() * 0.35, // each speck lands at its own moment
+        });
+      }
       positionBfDrop(st);
     }
 
     function positionBfDrop(st) {
-      if (!st.dropEl) return;
-      const t = Math.min(1, st.phaseMs / st.dropMs);
-      // The drop's ink centre: it appears above the
-      // butterfly, bumps 5 units up (easing out), then
-      // falls into the butterfly's body (speeding up).
-      let cy;
-      if (t < 0.35) {
-        const q = t / 0.35;
-        cy = st.y - 4 - 5 * (1 - (1 - q) * (1 - q));
-      } else {
-        const q = (t - 0.35) / 0.65;
-        cy = st.y - 9 + 17 * q * q;
+      if (!st.dropEls) return;
+      const cx = st.x + 10;
+      const cy = st.y + 8.5;
+      for (const d of st.dropEls) {
+        const q = Math.min(1, st.phaseMs / (st.dropMs * d.f));
+        const e = Math.pow(q, 1.6); // speeding up as it is sucked in
+        d.el.style.left = `calc(${d.sx + (cx - d.sx) * e - d.ix}px * var(--scale))`;
+        d.el.style.top = `calc(${d.sy + (cy - d.sy) * e - d.iy}px * var(--scale))`;
+        // Fading in over the first stretch of the flight,
+        // gone the moment it lands in the butterfly.
+        d.el.style.opacity = q >= 1 ? '0' : String(Math.min(1, q / 0.3));
       }
-      // drop1.png's ink centres at (7.5, 8.5) of its 16.
-      st.dropEl.style.left = `calc(${st.x + 2.5}px * var(--scale))`;
-      st.dropEl.style.top = `calc(${cy - 8.5}px * var(--scale))`;
+    }
+
+    function clearBfDrops(st) {
+      if (!st.dropEls) return;
+      for (const d of st.dropEls) d.el.remove();
+      st.dropEls = null;
     }
 
     function startLeaveButterfly() {
@@ -6766,7 +6789,7 @@ document.body.innerHTML = HG_MARKUP;
       st.el.style.transform = '';
       st.el.classList.remove('is-resting'); // flying again: the flap resumes
       if (st.barEl) st.barEl.classList.remove('is-on'); // the bar goes away as it leaves
-      if (st.dropEl) { st.dropEl.remove(); st.dropEl = null; } // and so does an unfinished drop
+      clearBfDrops(st); // and so do any unfinished drops
       // Out through the nearer edge of the screen. The
       // edge helper aims a 16-wide sprite; the butterfly
       // is 20 wide, so a left exit aims 4 further out.
@@ -6917,7 +6940,7 @@ document.body.innerHTML = HG_MARKUP;
       if (st.tickTimer) clearInterval(st.tickTimer);
       st.el.remove();
       if (st.barEl) st.barEl.remove();
-      if (st.dropEl) st.dropEl.remove();
+      clearBfDrops(st);
       if (bfPointEl) bfPointEl.style.display = 'none';
     }
 
