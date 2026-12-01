@@ -5561,31 +5561,67 @@ document.body.innerHTML = HG_MARKUP;
       pot._dewIconEl = icon;
     }
 
+    // Is the given game day one of this plant's due days?
+    // Mirrors how calculateStreak builds its opportunities.
+    function isDueOn(pot, t) {
+      const type = pot.dataset.repeatType || 'daily';
+      if (type === 'weekly') {
+        let days = [];
+        try { if (pot.dataset.repeatDays) days = JSON.parse(pot.dataset.repeatDays); } catch (e) { }
+        if (!days.length && pot.dataset.repeat) days = pot.dataset.repeat.split(/\s+/).filter(Boolean);
+        if (!days.length) return true; // no days recorded: every day is due
+        const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+        return days.map(d => d.toLowerCase()).includes(names[t.getDay()]);
+      }
+      if (type === 'monthly') {
+        let dayNum = parseInt(pot.dataset.repeatDayNum, 10);
+        if (isNaN(dayNum) || dayNum < 1) dayNum = 1;
+        const maxD = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+        return t.getDate() === Math.min(dayNum, maxD);
+      }
+      if (type === 'yearly') {
+        let monthIdx = parseInt(pot.dataset.repeatMonth, 10);
+        if (isNaN(monthIdx) || monthIdx < 0 || monthIdx > 11) monthIdx = 0;
+        let dayNum = parseInt(pot.dataset.repeatDayNum, 10);
+        if (isNaN(dayNum) || dayNum < 1) dayNum = 1;
+        const maxD = new Date(t.getFullYear(), monthIdx + 1, 0).getDate();
+        return t.getMonth() === monthIdx && t.getDate() === Math.min(dayNum, maxD);
+      }
+      return true; // daily: every day is a due day
+    }
+
+    function isDueTomorrow(pot) {
+      const t = getGameDate();
+      t.setDate(t.getDate() + 1);
+      return isDueOn(pot, t);
+    }
+
     // The "about to grow" sparkles: a living bud whose
     // growth counter sits exactly one below its target — so
     // the next counting watering is the one that grows it.
-    // Once it is one away, the sparkles PERSIST (at his
-    // word): they stay every day until the plant either
-    // grows or dies. (They used to show only on the day
-    // before the growing watering could happen.) Five
-    // sparkle1 dots on and around the plant, each swelling
-    // from size 0 and shrinking back at its own pace (the
-    // dew drops' scatter recipe, with the pulse running
-    // 0 -> 1 -> 0 instead). Rebuilt only when the state
-    // actually changes, like renderDew; refreshed from
-    // updateDewDrops, which every watering, unwatering,
-    // restore and day rollover runs through.
+    // The sparkles show up the day BEFORE that watering can
+    // happen (at his word) and keep sparkling on the day of
+    // the watering itself; they stop only when the plant
+    // either grows or dies. Five sparkle1 dots on and around
+    // the plant, each swelling from size 0 and shrinking
+    // back at its own pace (the dew drops' scatter recipe,
+    // with the pulse running 0 -> 1 -> 0 instead). Rebuilt
+    // only when the state actually changes, like renderDew;
+    // refreshed from updateDewDrops, which every watering,
+    // unwatering, restore and day rollover runs through.
     // Whether the plant is one counting watering away from
-    // growing. This is the grow-hint sparkles' condition,
-    // and the details popup's "(about to grow)" label reads
-    // it too, so the two always agree.
+    // growing AND that watering can happen tomorrow or can
+    // happen today. This is the grow-hint sparkles'
+    // condition, and the details popup's "(about to grow)"
+    // label reads it too, so the two always agree.
     function isAboutToGrow(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return false;
       if (pot.dataset.stage !== 'bud') return false;
       const wc = parseInt(pot.dataset.waterCount || '0', 10) || 0;
       const th = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
       return wc === th - 1
-        && getMissedOpportunitiesCount(pot) === 0;
+        && getMissedOpportunitiesCount(pot) === 0
+        && (isDueOn(pot, getGameDate()) || isDueTomorrow(pot));
     }
 
     function renderGrowHint(pot) {
