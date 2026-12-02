@@ -2544,30 +2544,36 @@ body {
 }
 
 /* The name sits centred in the sprite's body (ink x
-   71..167, y 36..60, measured); the flip variants centre
-   it in the mirrored body instead. */
+   81..157, y 36..53, measured); the flip variants centre
+   it in the mirrored body instead. The font is the game's
+   own — Tiny5 at 8 units, like the dew counter (at his
+   word) — and a long name scrolls inside the tag, like
+   the details popup's title. */
 .np-name {
   position: absolute;
-  left: calc(77px * var(--scale));
-  top: calc(38px * var(--scale));
-  width: calc(84px * var(--scale));
-  height: calc(20px * var(--scale));
-  line-height: calc(20px * var(--scale));
-  font-size: calc(10px * var(--scale));
+  left: calc(85px * var(--scale));
+  top: calc(36px * var(--scale));
+  width: calc(68px * var(--scale));
+  height: calc(17px * var(--scale));
+  line-height: calc(17px * var(--scale));
+  font-family: "Tiny5", monospace;
+  font-size: calc(8px * var(--scale));
   color: #000;
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   text-overflow: ellipsis;
   pointer-events: none;
 }
 
 .name-popup.np-flip-x .np-name {
-  left: calc(75px * var(--scale));
+  left: calc(83px * var(--scale));
 }
 
 .name-popup.np-flip-y .np-name {
-  top: calc(66px * var(--scale));
+  top: calc(71px * var(--scale));
 }
 
 @keyframes bf-bar-fill {
@@ -9970,9 +9976,9 @@ document.body.innerHTML = HG_MARKUP;
     // the item pointing down at it instead of below it
     // pointing up.
     // Sprite geometry (measured from his files): canvas
-    // 236x124, body ink x 71..167, y 36..60; the left
-    // file's spike tip is at (91, 31) pointing up, the
-    // mid file's spike is centred at (119, 31).
+    // 236x124, body ink x 81..157, y 36..53, spike tip at
+    // (97, 31) pointing up — both files currently carry
+    // this same drawing.
     const namePopupEl = document.createElement('div');
     namePopupEl.className = 'name-popup';
     namePopupEl.setAttribute('aria-hidden', 'true');
@@ -9991,6 +9997,28 @@ document.body.innerHTML = HG_MARKUP;
       pre.src = src;
     }
     let npTarget = null;
+    let npInkBox = null;
+    let npCloseTimer = null;
+
+    function clearNpClose() {
+      if (npCloseTimer) { clearTimeout(npCloseTimer); npCloseTimer = null; }
+    }
+
+    // Is a stage point (design units) inside the tag's
+    // visible ink? The ink box is the sprite's whole ink
+    // bounding box, mirrored with the flips — the same
+    // pattern as the details popup's pdInkBox.
+    function pointInNpInkDesign(dx, dy) {
+      if (!npInkBox) return false;
+      return dx >= npInkBox.x0 && dx <= npInkBox.x1 && dy >= npInkBox.y0 && dy <= npInkBox.y1;
+    }
+
+    function pointInNpInk(clientX, clientY) {
+      const rect = stageEl.getBoundingClientRect();
+      const dx = (clientX - rect.left) * (256 / (rect.width || 1));
+      const dy = (clientY - rect.top) * (144 / (rect.height || 1));
+      return pointInNpInkDesign(dx, dy);
+    }
 
     function namePopupConfig(item, isBin) {
       const pos = isBin ? getBinPos(item) : getPotPos(item);
@@ -9999,13 +10027,13 @@ document.body.innerHTML = HG_MARKUP;
       let spike;
       if (centre < 98) {
         bg = 'assets/ui-popup-name-left.png';
-        spike = 91;
+        spike = 97;
       } else if (centre > 158) {
         bg = 'assets/ui-popup-name-left.png';
-        spike = 236 - 91; // the spike, mirrored
+        spike = 236 - 97; // the spike, mirrored
       } else {
         bg = 'assets/ui-popup-name-mid.png';
-        spike = 119; // the mid sprite's spike is centred
+        spike = 97;
       }
       const rowTop = SLOT_ROW_TOP[pos.row];
       const flipY = pos.row === 'bottom';
@@ -10023,6 +10051,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function showNamePopup(item, isBin, name) {
+      clearNpClose();
       const cfg = namePopupConfig(item, isBin);
       npBg.style.backgroundImage = `url("${cfg.bg}")`;
       namePopupEl.style.left = `calc(${cfg.left}px * var(--scale))`;
@@ -10030,16 +10059,25 @@ document.body.innerHTML = HG_MARKUP;
       namePopupEl.classList.toggle('np-flip-x', cfg.flipX);
       namePopupEl.classList.toggle('np-flip-y', cfg.flipY);
       npName.textContent = name;
+      npName.scrollLeft = 0;
+      npInkBox = {
+        x0: cfg.left + (cfg.flipX ? 79 : 81),
+        x1: cfg.left + (cfg.flipX ? 155 : 157),
+        y0: cfg.top + (cfg.flipY ? 71 : 31),
+        y1: cfg.top + (cfg.flipY ? 93 : 53),
+      };
       namePopupEl.classList.add('is-on');
       namePopupEl.setAttribute('aria-hidden', 'false');
       npTarget = item;
     }
 
     function hideNamePopup() {
+      clearNpClose();
       if (!npTarget && !namePopupEl.classList.contains('is-on')) return;
       namePopupEl.classList.remove('is-on');
       namePopupEl.setAttribute('aria-hidden', 'true');
       npTarget = null;
+      npInkBox = null;
     }
 
     function updateNamePopup(clientX, clientY) {
@@ -10049,15 +10087,27 @@ document.body.innerHTML = HG_MARKUP;
       if (pdHoverBlocked() || currentDetailsPot) { hideNamePopup(); return; }
       const bin = binAtPoint(clientX, clientY);
       if (bin && bin.classList.contains('has-flower')) {
+        clearNpClose();
         if (npTarget !== bin) showNamePopup(bin, true, bin.dataset.flowerName || '');
         return;
       }
       const pot = potAtPoint(clientX, clientY, isInPlantZone);
       if (pot && pot.classList.contains('has-plant')) {
+        clearNpClose();
         if (npTarget !== pot) showNamePopup(pot, false, pot.dataset.plantName || 'Plant Name');
         return;
       }
-      hideNamePopup();
+      // Hovering the tag itself keeps it open (at his
+      // word, like the petal popup): the pointer can move
+      // from the item onto the tag — to read a long name,
+      // or scroll it — without the tag closing.
+      if (npTarget && pointInNpInk(clientX, clientY)) { clearNpClose(); return; }
+      // Off both the item and the tag: close after a
+      // short grace (the petal popup's 120ms pattern), so
+      // crossing the gap between them doesn't flicker it.
+      if (npTarget && !npCloseTimer) {
+        npCloseTimer = setTimeout(() => { npCloseTimer = null; hideNamePopup(); }, 120);
+      }
     }
 
     // The bin half of the hover tick: entering a bin's jar
@@ -10077,6 +10127,16 @@ document.body.innerHTML = HG_MARKUP;
     });
 
     document.addEventListener('mouseleave', () => { hideNamePopup(); });
+
+    // Scrolling while hovering the name tag scrolls a
+    // long name inside it (at his word), like the
+    // details popup's title scrolls.
+    document.addEventListener('wheel', (e) => {
+      if (!npTarget || !pointInNpInk(e.clientX, e.clientY)) return;
+      if (npName.scrollWidth <= npName.clientWidth) return;
+      e.preventDefault();
+      npName.scrollLeft += (e.deltaY || e.deltaX || 0);
+    }, { passive: false });
 
     // Pot overlay effects (the watering pour, the sparkle
     // burst) are drawn for a full-size plant; on a smaller
