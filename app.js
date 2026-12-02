@@ -9970,9 +9970,9 @@ document.body.innerHTML = HG_MARKUP;
     // the item pointing down at it instead of below it
     // pointing up.
     // Sprite geometry (measured from his files): canvas
-    // 236x124, body ink x 71..167, y 36..60, spike tip at
-    // (91, 31) pointing up. (The mid file is currently the
-    // same drawing as the left one.)
+    // 236x124, body ink x 71..167, y 36..60; the left
+    // file's spike tip is at (91, 31) pointing up, the
+    // mid file's spike is centred at (119, 31).
     const namePopupEl = document.createElement('div');
     namePopupEl.className = 'name-popup';
     namePopupEl.setAttribute('aria-hidden', 'true');
@@ -10005,7 +10005,7 @@ document.body.innerHTML = HG_MARKUP;
         spike = 236 - 91; // the spike, mirrored
       } else {
         bg = 'assets/ui-popup-name-mid.png';
-        spike = 91;
+        spike = 119; // the mid sprite's spike is centred
       }
       const rowTop = SLOT_ROW_TOP[pos.row];
       const flipY = pos.row === 'bottom';
