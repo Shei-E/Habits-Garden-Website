@@ -2544,7 +2544,7 @@ body {
 }
 
 /* The name sits centred in the sprite's body (ink x
-   85..153, y 36..49, measured); the flip variants centre
+   88..150, y 38..45, measured); the flip variants centre
    it in the mirrored body instead. The font is the game's
    own — Tiny5 at 5 units (at his word) — and a long name
    scrolls inside the tag, like the details popup's
@@ -2552,10 +2552,10 @@ body {
 .np-name {
   position: absolute;
   left: calc(89px * var(--scale));
-  top: calc(36px * var(--scale));
+  top: calc(38px * var(--scale));
   width: calc(60px * var(--scale));
-  height: calc(13px * var(--scale));
-  line-height: calc(13px * var(--scale));
+  height: calc(8px * var(--scale));
+  line-height: calc(8px * var(--scale));
   font-family: "Tiny5", monospace;
   font-size: calc(5px * var(--scale));
   color: #000;
@@ -2573,7 +2573,7 @@ body {
 }
 
 .name-popup.np-flip-y .np-name {
-  top: calc(75px * var(--scale));
+  top: calc(79px * var(--scale));
 }
 
 @keyframes bf-bar-fill {
@@ -7937,6 +7937,7 @@ document.body.innerHTML = HG_MARKUP;
     // What a click on a bin does: a filled bin opens its page,
     // an empty one opens the Add Flower menu.
     function openBin(bin) {
+      hideNamePopup(); // clicking a bin closes the name tag (at his word)
       if (bin.classList.contains('has-flower')) openBinPage(bin);
       else openFlowerModal(bin);
     }
@@ -9679,6 +9680,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function openPlantDetailsModal(pot) {
       currentDetailsPot = pot;
+      hideNamePopup(); // the details popup replaces the name tag
 
       const cfg = getPopupConfig(pot);
 
@@ -9912,6 +9914,12 @@ document.body.innerHTML = HG_MARKUP;
       if (!pdModal.classList.contains('is-open')) return;
       pdModal.classList.remove('is-open');
       pdModal.setAttribute('aria-hidden', 'true');
+      // Forget the pot too: the name tag stays hidden
+      // while a details popup is open because it checks
+      // currentDetailsPot, so leaving it set here kept
+      // the tag hidden forever after the popup closed
+      // (his bug report).
+      currentDetailsPot = null;
 
       // Reset remove button confirm state
       if (pdRemove) {
@@ -9976,8 +9984,8 @@ document.body.innerHTML = HG_MARKUP;
     // the item pointing down at it instead of below it
     // pointing up.
     // Sprite geometry (measured from his files): canvas
-    // 236x124, body ink x 85..153, y 36..49, spike tip at
-    // (99, 31) pointing up — both files currently carry
+    // 236x124, body ink x 88..150, y 38..45, spike tip at
+    // (99, 33) pointing up — both files currently carry
     // this same drawing.
     const namePopupEl = document.createElement('div');
     namePopupEl.className = 'name-popup';
@@ -10045,8 +10053,8 @@ document.body.innerHTML = HG_MARKUP;
       // top, 20 units below the row top; a pot's is its
       // rim — the pot sprite's ink top.
       const top = flipY
-        ? (isBin ? rowTop + 20 : rowTop + potInkBox(item).top) + 4 - (124 - 31)
-        : rowTop + 32 - 4 - 31;
+        ? (isBin ? rowTop + 20 : rowTop + potInkBox(item).top) + 4 - (124 - 33)
+        : rowTop + 32 - 4 - 33;
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
 
@@ -10061,10 +10069,10 @@ document.body.innerHTML = HG_MARKUP;
       npName.textContent = name;
       npName.scrollLeft = 0;
       npInkBox = {
-        x0: cfg.left + (cfg.flipX ? 83 : 85),
-        x1: cfg.left + (cfg.flipX ? 151 : 153),
-        y0: cfg.top + (cfg.flipY ? 75 : 31),
-        y1: cfg.top + (cfg.flipY ? 93 : 49),
+        x0: cfg.left + (cfg.flipX ? 86 : 88),
+        x1: cfg.left + (cfg.flipX ? 148 : 150),
+        y0: cfg.top + (cfg.flipY ? 79 : 33),
+        y1: cfg.top + (cfg.flipY ? 91 : 45),
       };
       namePopupEl.classList.add('is-on');
       namePopupEl.setAttribute('aria-hidden', 'false');
@@ -10254,6 +10262,7 @@ document.body.innerHTML = HG_MARKUP;
     // details when planted). Called for the starting pot at load and
     // for each pot the button adds.
     function handlePotClick(pot, e) {
+        hideNamePopup(); // clicking a plant closes the name tag (at his word)
         if (suppressNextPotClick) {
           suppressNextPotClick = false;
           return; // was a drag, not a click
