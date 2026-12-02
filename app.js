@@ -9983,6 +9983,13 @@ document.body.innerHTML = HG_MARKUP;
     namePopupEl.appendChild(npBg);
     namePopupEl.appendChild(npName);
     stageEl.appendChild(namePopupEl);
+    // Preload both sprites, so the first hover shows the
+    // whole tag at once instead of the name appearing a
+    // beat before its bubble.
+    for (const src of ['assets/ui-popup-name-left.png', 'assets/ui-popup-name-mid.png']) {
+      const pre = new Image();
+      pre.src = src;
+    }
     let npTarget = null;
 
     function namePopupConfig(item, isBin) {
