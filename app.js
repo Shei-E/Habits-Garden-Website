@@ -10012,10 +10012,12 @@ document.body.innerHTML = HG_MARKUP;
       // The spike tip lands 4 units inside the item: from
       // its bottom edge on the top shelf (tag below the
       // item), from its top on the bottom shelf (tag
-      // above). A bin's visible top is its jar's top, 20
-      // units below the row top; a pot's is the row top.
+      // above, moved down so the spike touches the pot —
+      // at his word). A bin's visible top is its jar's
+      // top, 20 units below the row top; a pot's is its
+      // rim — the pot sprite's ink top.
       const top = flipY
-        ? (isBin ? rowTop + 20 : rowTop) + 4 - (124 - 31)
+        ? (isBin ? rowTop + 20 : rowTop + potInkBox(item).top) + 4 - (124 - 31)
         : rowTop + 32 - 4 - 31;
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
