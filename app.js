@@ -2490,6 +2490,86 @@ body {
   animation: sparkle-fade-shift 1.35s ease-out both;
 }
 
+/* The hover name tag (his ui-popup-name sprites): a
+   small popup that shows a plant's or bin flower's name
+   while the pointer hovers over it. Same 236x124 box as
+   the details popup; the sprite inside flips with the
+   item's location (see namePopupConfig), and the name
+   itself is positioned in the flipped body's coordinates
+   so it always reads the right way round. It never takes
+   pointer events — hovering is tracked from the pointer's
+   position, and clicking still opens the item's own
+   screen underneath. */
+.name-popup {
+  position: absolute;
+  width: calc(236px * var(--scale));
+  height: calc(124px * var(--scale));
+  z-index: 68;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease-out, visibility 0.15s;
+}
+
+.name-popup.is-on {
+  opacity: 1;
+  visibility: visible;
+}
+
+.np-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.name-popup.np-flip-x .np-bg {
+  transform: scaleX(-1);
+}
+
+.name-popup.np-flip-y .np-bg {
+  transform: scaleY(-1);
+}
+
+.name-popup.np-flip-x.np-flip-y .np-bg {
+  transform: scale(-1, -1);
+}
+
+/* The name sits centred in the sprite's body (ink x
+   71..167, y 36..60, measured); the flip variants centre
+   it in the mirrored body instead. */
+.np-name {
+  position: absolute;
+  left: calc(77px * var(--scale));
+  top: calc(38px * var(--scale));
+  width: calc(84px * var(--scale));
+  height: calc(20px * var(--scale));
+  line-height: calc(20px * var(--scale));
+  font-size: calc(10px * var(--scale));
+  color: #000;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.name-popup.np-flip-x .np-name {
+  left: calc(75px * var(--scale));
+}
+
+.name-popup.np-flip-y .np-name {
+  top: calc(66px * var(--scale));
+}
+
 @keyframes bf-bar-fill {
   from { background-position: 0 0; }
   to { background-position: calc(-192px * var(--scale)) 0; }
@@ -9877,6 +9957,100 @@ document.body.innerHTML = HG_MARKUP;
         || binPage.classList.contains('is-open'));
     }
 
+    // ---------- Hover name tag ----------
+    // Hovering over a plant or a filled bin shows his
+    // ui-popup-name popup with the plant's / flower's name
+    // in it (at his request); clicking still opens the
+    // item's own screen (the details popup / the bin page),
+    // which hides the tag again. The tag's sprite flips
+    // with the item's location, like the details popup:
+    // the left file for the outer columns (mirrored on the
+    // right), the mid file in the middle, and a vertical
+    // flip for the bottom shelf, where the tag sits above
+    // the item pointing down at it instead of below it
+    // pointing up.
+    // Sprite geometry (measured from his files): canvas
+    // 236x124, body ink x 71..167, y 36..60, spike tip at
+    // (91, 31) pointing up. (The mid file is currently the
+    // same drawing as the left one.)
+    const namePopupEl = document.createElement('div');
+    namePopupEl.className = 'name-popup';
+    namePopupEl.setAttribute('aria-hidden', 'true');
+    const npBg = document.createElement('div');
+    npBg.className = 'np-bg';
+    const npName = document.createElement('span');
+    npName.className = 'np-name';
+    namePopupEl.appendChild(npBg);
+    namePopupEl.appendChild(npName);
+    stageEl.appendChild(namePopupEl);
+    let npTarget = null;
+
+    function namePopupConfig(item, isBin) {
+      const pos = isBin ? getBinPos(item) : getPotPos(item);
+      const centre = pos.left + 16;
+      let bg;
+      let spike;
+      if (centre < 98) {
+        bg = 'assets/ui-popup-name-left.png';
+        spike = 91;
+      } else if (centre > 158) {
+        bg = 'assets/ui-popup-name-left.png';
+        spike = 236 - 91; // the spike, mirrored
+      } else {
+        bg = 'assets/ui-popup-name-mid.png';
+        spike = 91;
+      }
+      const rowTop = SLOT_ROW_TOP[pos.row];
+      const flipY = pos.row === 'bottom';
+      // The spike tip lands 4 units inside the item: from
+      // its bottom edge on the top shelf (tag below the
+      // item), from its top on the bottom shelf (tag
+      // above). A bin's visible top is its jar's top, 20
+      // units below the row top; a pot's is the row top.
+      const top = flipY
+        ? (isBin ? rowTop + 20 : rowTop) + 4 - (124 - 31)
+        : rowTop + 32 - 4 - 31;
+      return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
+    }
+
+    function showNamePopup(item, isBin, name) {
+      const cfg = namePopupConfig(item, isBin);
+      npBg.style.backgroundImage = `url("${cfg.bg}")`;
+      namePopupEl.style.left = `calc(${cfg.left}px * var(--scale))`;
+      namePopupEl.style.top = `calc(${cfg.top}px * var(--scale))`;
+      namePopupEl.classList.toggle('np-flip-x', cfg.flipX);
+      namePopupEl.classList.toggle('np-flip-y', cfg.flipY);
+      npName.textContent = name;
+      namePopupEl.classList.add('is-on');
+      namePopupEl.setAttribute('aria-hidden', 'false');
+      npTarget = item;
+    }
+
+    function hideNamePopup() {
+      if (!npTarget && !namePopupEl.classList.contains('is-on')) return;
+      namePopupEl.classList.remove('is-on');
+      namePopupEl.setAttribute('aria-hidden', 'true');
+      npTarget = null;
+    }
+
+    function updateNamePopup(clientX, clientY) {
+      // No tag while anything else owns the screen: a
+      // drag, a panel, the bin page, or the details popup
+      // that a click on the item opened.
+      if (pdHoverBlocked() || currentDetailsPot) { hideNamePopup(); return; }
+      const bin = binAtPoint(clientX, clientY);
+      if (bin && bin.classList.contains('has-flower')) {
+        if (npTarget !== bin) showNamePopup(bin, true, bin.dataset.flowerName || '');
+        return;
+      }
+      const pot = potAtPoint(clientX, clientY, isInPlantZone);
+      if (pot && pot.classList.contains('has-plant')) {
+        if (npTarget !== pot) showNamePopup(pot, false, pot.dataset.plantName || 'Plant Name');
+        return;
+      }
+      hideNamePopup();
+    }
+
     // The bin half of the hover tick: entering a bin's jar
     // ticks once; leaving and coming back ticks again.
     let sfxHoverBin = null;
@@ -9890,7 +10064,10 @@ document.body.innerHTML = HG_MARKUP;
     document.addEventListener('pointermove', (e) => {
       if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
       noteSfxBinHover(e.clientX, e.clientY);
+      updateNamePopup(e.clientX, e.clientY);
     });
+
+    document.addEventListener('mouseleave', () => { hideNamePopup(); });
 
     // Pot overlay effects (the watering pour, the sparkle
     // burst) are drawn for a full-size plant; on a smaller
