@@ -2544,20 +2544,20 @@ body {
 }
 
 /* The name sits centred in the sprite's body (ink x
-   81..157, y 36..53, measured); the flip variants centre
+   85..153, y 36..49, measured); the flip variants centre
    it in the mirrored body instead. The font is the game's
-   own — Tiny5 at 8 units, like the dew counter (at his
-   word) — and a long name scrolls inside the tag, like
-   the details popup's title. */
+   own — Tiny5 at 5 units (at his word) — and a long name
+   scrolls inside the tag, like the details popup's
+   title. */
 .np-name {
   position: absolute;
-  left: calc(85px * var(--scale));
+  left: calc(89px * var(--scale));
   top: calc(36px * var(--scale));
-  width: calc(68px * var(--scale));
-  height: calc(17px * var(--scale));
-  line-height: calc(17px * var(--scale));
+  width: calc(60px * var(--scale));
+  height: calc(13px * var(--scale));
+  line-height: calc(13px * var(--scale));
   font-family: "Tiny5", monospace;
-  font-size: calc(8px * var(--scale));
+  font-size: calc(5px * var(--scale));
   color: #000;
   text-align: center;
   white-space: nowrap;
@@ -2569,11 +2569,11 @@ body {
 }
 
 .name-popup.np-flip-x .np-name {
-  left: calc(83px * var(--scale));
+  left: calc(87px * var(--scale));
 }
 
 .name-popup.np-flip-y .np-name {
-  top: calc(71px * var(--scale));
+  top: calc(75px * var(--scale));
 }
 
 @keyframes bf-bar-fill {
@@ -9976,9 +9976,9 @@ document.body.innerHTML = HG_MARKUP;
     // the item pointing down at it instead of below it
     // pointing up.
     // Sprite geometry (measured from his files): canvas
-    // 236x124, body ink x 81..157, y 36..53; the left
-    // file's spike tip is at (97, 31) pointing up, the
-    // mid file's spike is centred at (119, 31).
+    // 236x124, body ink x 85..153, y 36..49, spike tip at
+    // (99, 31) pointing up — both files currently carry
+    // this same drawing.
     const namePopupEl = document.createElement('div');
     namePopupEl.className = 'name-popup';
     namePopupEl.setAttribute('aria-hidden', 'true');
@@ -10027,13 +10027,13 @@ document.body.innerHTML = HG_MARKUP;
       let spike;
       if (centre < 98) {
         bg = 'assets/ui-popup-name-left.png';
-        spike = 97;
+        spike = 99;
       } else if (centre > 158) {
         bg = 'assets/ui-popup-name-left.png';
-        spike = 236 - 97; // the spike, mirrored
+        spike = 236 - 99; // the spike, mirrored
       } else {
         bg = 'assets/ui-popup-name-mid.png';
-        spike = 119; // the mid sprite's spike is centred
+        spike = 99;
       }
       const rowTop = SLOT_ROW_TOP[pos.row];
       const flipY = pos.row === 'bottom';
@@ -10061,10 +10061,10 @@ document.body.innerHTML = HG_MARKUP;
       npName.textContent = name;
       npName.scrollLeft = 0;
       npInkBox = {
-        x0: cfg.left + (cfg.flipX ? 79 : 81),
-        x1: cfg.left + (cfg.flipX ? 155 : 157),
-        y0: cfg.top + (cfg.flipY ? 71 : 31),
-        y1: cfg.top + (cfg.flipY ? 93 : 53),
+        x0: cfg.left + (cfg.flipX ? 83 : 85),
+        x1: cfg.left + (cfg.flipX ? 151 : 153),
+        y0: cfg.top + (cfg.flipY ? 75 : 31),
+        y1: cfg.top + (cfg.flipY ? 93 : 49),
       };
       namePopupEl.classList.add('is-on');
       namePopupEl.setAttribute('aria-hidden', 'false');
