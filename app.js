@@ -4844,7 +4844,16 @@ document.body.innerHTML = HG_MARKUP;
       return {
         bg,
         left: Math.round(potCentre - spike),
-        top: pos.row === 'bottom' ? 20 : 28, // bottom-shelf popups sit 25 lower (at his word)
+        // On the bottom shelf the popup is upside down,
+        // and its height follows the plant (at his word):
+        // the spike tip sits 5 units above the plant's
+        // highest visible pixel. The rendered tip is at
+        // top - 20 + (124 - 31), so top = the pixel's
+        // stage height - 5 - 73. A pot with no plant
+        // anchors on the pot's own top.
+        top: pos.row === 'bottom'
+          ? SLOT_ROW_TOP.bottom + ((plantInkBox(pot) || potInkBox(pot)).top) - 78
+          : 28,
         flipX: potCentre > 158,
         flipY: pos.row === 'bottom',
       };
@@ -9689,6 +9698,10 @@ document.body.innerHTML = HG_MARKUP;
 
     function openPlantDetailsModal(pot) {
       currentDetailsPot = pot;
+      // The tag disappears at once (at his word): no
+      // fade-out under the opening popup. showNamePopup
+      // restores the transition for the next show.
+      namePopupEl.style.transition = 'none';
       hideNamePopup(); // the details popup replaces the name tag
 
       const cfg = getPopupConfig(pot);
@@ -10053,22 +10066,34 @@ document.body.innerHTML = HG_MARKUP;
         spike = 119; // the mid sprite's spike is centred
       }
       const flipY = pos.row === 'bottom';
-      // The triangle shows up in the same location as
-      // the details popup's (at his word). That popup's
-      // dialog sits at a fixed top per shelf (28 on top,
-      // 20 on the bottom) with its spike tip 31 units
-      // into the sprite — mirrored, and shifted up 20,
-      // on the bottom shelf — so its tip lands at stage
-      // y 59 on the top shelf and 93 on the bottom,
-      // whatever the plant. This tag's tip (33 into its
-      // sprite; mirrored to 124 - 33 on the bottom
-      // shelf) is put on the same point.
-      const top = flipY ? 93 - (124 - 33) : 59 - 33;
+      // Top shelf: the triangle shows up in the same
+      // location as the details popup's — that dialog
+      // sits at top 28 with its spike tip 31 units into
+      // the sprite, so its tip lands at stage y 59, and
+      // this tag's tip (33 into its sprite) goes on the
+      // same point. Bottom shelf: the popup is upside
+      // down, and its height follows the plant (at his
+      // word, for both popups) — the tip sits 5 units
+      // above the item's highest visible pixel: the
+      // plant's ink top for a pot, the flower/stem/jar
+      // ink top for a bin (whose box starts 16 above
+      // the row top). The rendered tip is at
+      // top + (124 - 33).
+      let top;
+      if (!flipY) {
+        top = 59 - 33;
+      } else if (isBin) {
+        top = SLOT_ROW_TOP.bottom - 16 + binInkBox(item).y - 5 - (124 - 33);
+      } else {
+        const ink = plantInkBox(item) || potInkBox(item);
+        top = SLOT_ROW_TOP.bottom + ink.top - 5 - (124 - 33);
+      }
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
 
     function showNamePopup(item, isBin, name) {
       clearNpClose();
+      namePopupEl.style.transition = '';
       const cfg = namePopupConfig(item, isBin);
       npBg.style.backgroundImage = `url("${cfg.bg}")`;
       namePopupEl.style.left = `calc(${cfg.left}px * var(--scale))`;
@@ -10110,6 +10135,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       const pot = potAtPoint(clientX, clientY, isInPlantZone);
       if (pot && pot.classList.contains('has-plant')) {
+        // No tag while dew waits on the plant (at his
+        // word): the drop icon owns the hover there.
+        if (potHasDew(pot)) { hideNamePopup(); return; }
         clearNpClose();
         if (npTarget !== pot) showNamePopup(pot, false, pot.dataset.plantName || 'Plant Name');
         return;
@@ -10118,7 +10146,11 @@ document.body.innerHTML = HG_MARKUP;
       // word, like the petal popup): the pointer can move
       // from the item onto the tag — to read a long name,
       // or scroll it — without the tag closing.
-      if (npTarget && pointInNpInk(clientX, clientY)) { clearNpClose(); return; }
+      if (npTarget && pointInNpInk(clientX, clientY)) {
+        if (npTarget.classList.contains('pot') && potHasDew(npTarget)) { hideNamePopup(); return; }
+        clearNpClose();
+        return;
+      }
       // Off both the item and the tag: close after a
       // short grace (the petal popup's 120ms pattern), so
       // crossing the gap between them doesn't flicker it.
