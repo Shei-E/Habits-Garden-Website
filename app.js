@@ -4114,11 +4114,20 @@ document.body.innerHTML = HG_MARKUP;
 
     // The topmost pot whose given zone contains the pointer, or
     // null when the point is in no pot's zone.
+    // Where pots overlap, the one in front wins (at his
+    // word): the paint order is the z-order — the size
+    // tiers with the last-dragged pot of a tier in front
+    // — so hovering and clicking pick the plant you can
+    // actually see. Ties keep the old last-in-array win.
     function potAtPoint(clientX, clientY, zoneFn) {
+      let best = null;
+      let bestZ = -Infinity;
       for (let i = pots.length - 1; i >= 0; i--) {
-        if (zoneFn(pots[i], clientX, clientY)) return pots[i];
+        if (!zoneFn(pots[i], clientX, clientY)) continue;
+        const z = parseInt(pots[i].style.zIndex, 10) || 0;
+        if (z > bestZ) { best = pots[i]; bestZ = z; }
       }
-      return null;
+      return best;
     }
 
     // Does this plant have dew drops waiting to be collected?
@@ -9984,9 +9993,9 @@ document.body.innerHTML = HG_MARKUP;
     // the item pointing down at it instead of below it
     // pointing up.
     // Sprite geometry (measured from his files): canvas
-    // 236x124, body ink x 88..150, y 38..45, spike tip at
-    // (99, 33) pointing up — both files currently carry
-    // this same drawing.
+    // 236x124, body ink x 88..150, y 38..45; the left
+    // file's spike tip is at (99, 33) pointing up, the
+    // mid file's spike is centred at (119, 33).
     const namePopupEl = document.createElement('div');
     namePopupEl.className = 'name-popup';
     namePopupEl.setAttribute('aria-hidden', 'true');
@@ -10041,20 +10050,20 @@ document.body.innerHTML = HG_MARKUP;
         spike = 236 - 99; // the spike, mirrored
       } else {
         bg = 'assets/ui-popup-name-mid.png';
-        spike = 99;
+        spike = 119; // the mid sprite's spike is centred
       }
-      const rowTop = SLOT_ROW_TOP[pos.row];
       const flipY = pos.row === 'bottom';
-      // The spike tip lands 4 units inside the item: from
-      // its bottom edge on the top shelf (tag below the
-      // item), from its top on the bottom shelf (tag
-      // above, moved down so the spike touches the pot —
-      // at his word). A bin's visible top is its jar's
-      // top, 20 units below the row top; a pot's is its
-      // rim — the pot sprite's ink top.
-      const top = flipY
-        ? (isBin ? rowTop + 20 : rowTop + potInkBox(item).top) + 4 - (124 - 33)
-        : rowTop + 32 - 4 - 33;
+      // The triangle shows up in the same location as
+      // the details popup's (at his word). That popup's
+      // dialog sits at a fixed top per shelf (28 on top,
+      // -5 on the bottom) with its spike tip 31 units
+      // into the sprite — mirrored, and shifted up 20,
+      // on the bottom shelf — so its tip lands at stage
+      // y 59 on the top shelf and 68 on the bottom,
+      // whatever the plant. This tag's tip (33 into its
+      // sprite; mirrored to 124 - 33 on the bottom
+      // shelf) is put on the same point.
+      const top = flipY ? 68 - (124 - 33) : 59 - 33;
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
 
