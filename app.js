@@ -4847,12 +4847,18 @@ document.body.innerHTML = HG_MARKUP;
         // On the bottom shelf the popup is upside down,
         // and its height follows the plant (at his word):
         // the spike tip sits 5 units above the plant's
-        // highest visible pixel. The rendered tip is at
-        // top - 20 + (124 - 31), so top = the pixel's
-        // stage height - 5 - 73. A pot with no plant
-        // anchors on the pot's own top.
+        // highest visible pixel. The bg sprite flips
+        // around its own centre, so the rendered tip is
+        // at top + (124 - 31) = top + 93 — the -20
+        // translate on .pd-content moves only the text
+        // layer, NOT the sprite (an earlier formula
+        // wrongly subtracted it and put the tip 20
+        // units too low, down by the pot's bottom).
+        // So top = the pixel's stage height - 5 - 93.
+        // A pot with no plant anchors on the pot's own
+        // top.
         top: pos.row === 'bottom'
-          ? SLOT_ROW_TOP.bottom + ((plantInkBox(pot) || potInkBox(pot)).top) - 78
+          ? SLOT_ROW_TOP.bottom + ((plantInkBox(pot) || potInkBox(pot)).top) - 98
           : 28,
         flipX: potCentre > 158,
         flipY: pos.row === 'bottom',
