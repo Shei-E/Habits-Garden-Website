@@ -2552,7 +2552,7 @@ body {
 .np-name {
   position: absolute;
   left: calc(89px * var(--scale));
-  top: calc(38px * var(--scale));
+  top: calc(37px * var(--scale)); /* raised 1 unit (at his word) */
   width: calc(60px * var(--scale));
   height: calc(8px * var(--scale));
   line-height: calc(8px * var(--scale));
@@ -4844,7 +4844,7 @@ document.body.innerHTML = HG_MARKUP;
       return {
         bg,
         left: Math.round(potCentre - spike),
-        top: pos.row === 'bottom' ? -5 : 28,
+        top: pos.row === 'bottom' ? 5 : 28, // bottom-shelf popups sit 10 lower (at his word)
         flipX: potCentre > 158,
         flipY: pos.row === 'bottom',
       };
@@ -10056,14 +10056,14 @@ document.body.innerHTML = HG_MARKUP;
       // The triangle shows up in the same location as
       // the details popup's (at his word). That popup's
       // dialog sits at a fixed top per shelf (28 on top,
-      // -5 on the bottom) with its spike tip 31 units
+      // 5 on the bottom) with its spike tip 31 units
       // into the sprite — mirrored, and shifted up 20,
       // on the bottom shelf — so its tip lands at stage
-      // y 59 on the top shelf and 68 on the bottom,
+      // y 59 on the top shelf and 78 on the bottom,
       // whatever the plant. This tag's tip (33 into its
       // sprite; mirrored to 124 - 33 on the bottom
       // shelf) is put on the same point.
-      const top = flipY ? 68 - (124 - 33) : 59 - 33;
+      const top = flipY ? 78 - (124 - 33) : 59 - 33;
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
 
