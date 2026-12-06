@@ -5355,6 +5355,23 @@ document.body.innerHTML = HG_MARKUP;
       return missed;
     }
 
+    // The dead-plant sprites a grown plant can end up as.
+    // Each plant rolls ONE of these when it is planted and
+    // keeps it for life (dataset.deadPlantImg, saved with
+    // the garden), so a plant always dies into the same
+    // sprite. (There is no dead-plant-2; the numbers are
+    // the file names as uploaded.)
+    const DEAD_PLANT_IMGS = [
+      'assets/dead-plant-1.png',
+      'assets/dead-plant-3.png',
+      'assets/dead-plant-4.png',
+      'assets/dead-plant-5.png',
+    ];
+
+    function rollDeadPlantImg() {
+      return DEAD_PLANT_IMGS[Math.floor(Math.random() * DEAD_PLANT_IMGS.length)];
+    }
+
     function updatePotVisuals(pot, holdRevive) {
       if (!pot || !pot.classList.contains('has-plant')) return;
       const potPlant = pot.querySelector('.pot-plant');
@@ -5374,23 +5391,21 @@ document.body.innerHTML = HG_MARKUP;
       const normalImg = isGrown ? (pot.dataset.grownPlantImg || 'assets/bud-4.png') : 'assets/bud-4.png';
 
       if (missedCount >= 1) {
-        // Missed once -> dead
+        // Missed once -> dead. A grown plant shows the dead
+        // sprite rolled for it when it was planted — the
+        // same one every time it dies. A plant planted
+        // before that was stored rolls its own here, once,
+        // and keeps it from then on. A bud that dies shows
+        // the dead bud instead; the plant's rolled sprite
+        // is left untouched for when it dies grown.
         if (isGrown) {
-          // Dead grown plant (pick random from the 4 dead plants if not already assigned)
           if (!pot.dataset.deadPlantImg || pot.dataset.deadPlantImg === 'assets/dead-bud.png') {
-            const deadPlantOptions = [
-              'assets/dead-plant-1.png',
-              'assets/dead-plant-3.png',
-              'assets/dead-plant-4.png',
-              'assets/dead-plant-5.png'
-            ];
-            pot.dataset.deadPlantImg = deadPlantOptions[Math.floor(Math.random() * deadPlantOptions.length)];
+            pot.dataset.deadPlantImg = rollDeadPlantImg();
           }
+          potPlant.src = pot.dataset.deadPlantImg;
         } else {
-          // Dead bud
-          pot.dataset.deadPlantImg = 'assets/dead-bud.png';
+          potPlant.src = 'assets/dead-bud.png';
         }
-        potPlant.src = pot.dataset.deadPlantImg;
         potPlant.alt = `${pot.dataset.plantName || 'Plant'} (dead)`;
         potPlant.classList.add('is-dead');
         pot.dataset.plantState = 'dead';
@@ -5399,8 +5414,9 @@ document.body.innerHTML = HG_MARKUP;
         // the plant keeps its dead look until the caller runs
         // this again a moment later (once the water has hit).
       } else {
-        // Healthy, missed once, or revived
-        delete pot.dataset.deadPlantImg;
+        // Healthy, missed once, or revived. The plant's
+        // rolled dead sprite is NOT cleared — it stays the
+        // plant's own for whenever it dies again.
         potPlant.src = normalImg;
         potPlant.alt = isGrown ? (pot.dataset.plantName || '') : `${pot.dataset.plantName || ''} (bud)`;
         potPlant.classList.remove('is-dead');
@@ -5565,8 +5581,10 @@ document.body.innerHTML = HG_MARKUP;
     // bottom). Used to sit the dew icon and the dew scatter on
     // the plant itself, and for the plant's click/collect zone
     // (plantInkBox). Keyed by a substring of the plant sprite's
-    // file name; the dead-plant row covers all four dead-plant
-    // variants with their union box.
+    // file name. Each dead-plant variant has its own row
+    // (measured from its file) so a dead plant's box hugs its
+    // own sprite; the generic dead-plant row stays as a
+    // fallback and must come after the specific ones.
     const PLANT_INK = [
       ['bud-4', 3, 2, 14],
       ['cactus', 16, 9, 8],
@@ -5578,6 +5596,10 @@ document.body.innerHTML = HG_MARKUP;
       ['droopy', 19, 18, 6],
       ['tree', 18, 14, 7],
       ['dead-bud', 3, 2, 14],
+      ['dead-plant-1', 11, 8, 9],
+      ['dead-plant-3', 9, 8, 12],
+      ['dead-plant-4', 7, 8, 11],
+      ['dead-plant-5', 8, 13, 14],
       ['dead-plant', 13, 13, 9],
     ];
 
@@ -6157,7 +6179,7 @@ document.body.innerHTML = HG_MARKUP;
     // The dataset fields that carry a plant. Streak, dead/healthy
     // state and dew drops are all worked out from these, so they
     // do not need saving of their own.
-    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost'];
+    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg'];
 
     // ---------- The bee ----------
     // A rare visitor. Time runs in 22-minute cycles and the
@@ -10564,6 +10586,12 @@ document.body.innerHTML = HG_MARKUP;
           } else {
             activePot.dataset.stage = 'bud';
             activePot.dataset.growThreshold = calculateGrowThreshold(currentRepeat, parsedDays).toString();
+            // Roll this plant's dead sprite now, at planting;
+            // it stays the plant's own for life. (An edit of
+            // a plant that already has one keeps it.)
+            if (!activePot.dataset.deadPlantImg) {
+              activePot.dataset.deadPlantImg = rollDeadPlantImg();
+            }
             if (!activePot.dataset.waterCount) {
               activePot.dataset.waterCount = '0';
             }
@@ -10990,7 +11018,8 @@ document.body.innerHTML = HG_MARKUP;
         pot.dataset.stage = 'grown';
         pot.dataset.plantState = 'healthy';
         delete pot.dataset.wormBoost;
-        delete pot.dataset.deadPlantImg;
+        // The plant's rolled dead sprite stays — it is the
+        // plant's own for life, dev-grown or not.
         if (pot.dataset.growThreshold) {
           pot.dataset.waterCount = pot.dataset.growThreshold;
         }
