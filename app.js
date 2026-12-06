@@ -2114,6 +2114,19 @@ body {
   cursor: pointer;
 }
 
+/* The decor picker (his word): clicking a decor pot
+   opens this page with ONLY the two carousels — the
+   plant carousel and the pot stepper. Everything else
+   goes away. */
+.ap-modal.is-decor .ap-header,
+.ap-modal.is-decor .ap-label--name,
+.ap-modal.is-decor .ap-input,
+.ap-modal.is-decor .ap-repeat-row,
+.ap-modal.is-decor .ap-label--choose,
+.ap-modal.is-decor .ap-commit {
+  display: none;
+}
+
 .ap-commit:focus-visible {
   outline: 1px dashed #000;
   outline-offset: 2px;
@@ -4510,10 +4523,12 @@ document.body.innerHTML = HG_MARKUP;
     potPrevBtn?.addEventListener('click', () => {
       const prevIdx = (selectedPotIndex - 1 + potOptions.length) % potOptions.length;
       setSelectedPot(prevIdx);
+      applyDecorPotType();
     });
     potNextBtn?.addEventListener('click', () => {
       const nextIdx = (selectedPotIndex + 1) % potOptions.length;
       setSelectedPot(nextIdx);
+      applyDecorPotType();
     });
 
     // ---------- Drag-and-drop pots (free position on the shelf) ----------
@@ -4853,6 +4868,23 @@ document.body.innerHTML = HG_MARKUP;
     // is confirmed.
     // (lsGet/ssGet are defined with the accounts code; they
     // are hoisted and safe to call here.)
+    // The shop button appears on the garden's second day —
+    // the first morning dew drops (at his word). The unlock
+    // is sticky once it happens, and it rides the garden
+    // bundle so it follows the account.
+    const SHOP_UNLOCK_KEY = 'hg.shopUnlocked.v1';
+    let shopUnlocked = !!lsGet(SHOP_UNLOCK_KEY);
+    function refreshShopButton() {
+      const shopBtn = document.getElementById('ui-shop');
+      if (shopBtn) shopBtn.classList.toggle('is-visible', hasMovedFirstPot && shopUnlocked);
+    }
+    function unlockShop() {
+      if (shopUnlocked) return;
+      shopUnlocked = true;
+      lsSet(SHOP_UNLOCK_KEY, '1');
+      refreshShopButton();
+    }
+
     const tutorialFinished = !!lsGet('hg.tutorialDone.v1') && !!ssGet('hg.cloudEmail.v1');
     let hasPlantedFirstPlant = tutorialFinished;
     let hasWateredFirstPlant = tutorialFinished;
@@ -4873,8 +4905,7 @@ document.body.innerHTML = HG_MARKUP;
         if (addPotBtn) addPotBtn.classList.add('is-visible');
         const addBinBtn = document.getElementById('ui-addbin');
         if (addBinBtn) addBinBtn.classList.add('is-visible');
-        const shopBtn = document.getElementById('ui-shop');
-        if (shopBtn) shopBtn.classList.add('is-visible');
+        refreshShopButton();
         const currencyBtn = document.getElementById('ui-currency');
         if (currencyBtn) currencyBtn.classList.add('is-visible');
         const signInText = document.getElementById('ui-signin');
@@ -5544,8 +5575,56 @@ document.body.innerHTML = HG_MARKUP;
       checkCommitReady();
     }
 
+    // A decor plant is applied the moment it is picked:
+    // grown from the start, no name, no schedule, no
+    // watering — pure decoration (at his word).
+    function applyDecorPlant(btn) {
+      if (!activePot) return;
+      const type = btn.dataset.plant;
+      const sprite = btn.querySelector('.ap-plant-sprite');
+      if (!type || !sprite) return;
+      activePot.classList.add('has-plant');
+      let potPlant = activePot.querySelector('.pot-plant');
+      if (!potPlant) {
+        potPlant = document.createElement('img');
+        potPlant.className = 'pot-plant';
+        activePot.appendChild(potPlant);
+      }
+      activePot.dataset.plantType = type;
+      activePot.dataset.grownPlantImg = sprite.getAttribute('src') || sprite.src;
+      activePot.dataset.stage = 'grown';
+      potPlant.src = activePot.dataset.grownPlantImg;
+      updatePotVisuals(activePot);
+      saveGarden();
+    }
+
+    // The pot stepper in the decor picker applies the
+    // design the moment it changes, like the plant picks.
+    function applyDecorPotType() {
+      if (!modal.classList.contains('is-decor') || !activePot) return;
+      applyPotType(activePot, potOptions[selectedPotIndex].id);
+      saveGarden();
+    }
+
     function openModal(pot, isEdit = false) {
       activePot = pot || null;
+      if (activePot && activePot.dataset.decor === 'true') {
+        // The decor picker: only the two carousels (the
+        // is-decor CSS hides everything else). Preselect
+        // the design and plant the pot already wears;
+        // picks apply at once, there is no commit.
+        modal.classList.add('is-decor');
+        const savedPotType = activePot.dataset.potType || 'clay';
+        const potIdx = potOptions.findIndex(p => p.id === savedPotType);
+        setSelectedPot(potIdx !== -1 ? potIdx : 0);
+        plantBtns.forEach(b => b.classList.toggle('is-selected',
+          !!activePot.dataset.plantType && b.dataset.plant === activePot.dataset.plantType));
+        modal.classList.remove('is-closing');
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        return;
+      }
+      modal.classList.remove('is-decor');
       if (isEdit && activePot) {
         if (apTitle) apTitle.textContent = 'Edit Plant';
         if (apRemove) apRemove.hidden = false;
@@ -5674,6 +5753,7 @@ document.body.innerHTML = HG_MARKUP;
       if (sfxSuppressNextClose) sfxSuppressNextClose = false;
       else playSfx('close');
       modal.classList.remove('is-open');
+      modal.classList.remove('is-decor');
       modal.classList.add('is-closing');
       modal.setAttribute('aria-hidden', 'true');
 
@@ -5927,6 +6007,16 @@ document.body.innerHTML = HG_MARKUP;
       if (!pot || !pot.classList.contains('has-plant')) return;
       const potPlant = pot.querySelector('.pot-plant');
       if (!potPlant) return;
+      if (pot.dataset.decor === 'true') {
+        // A decor plant is pure decoration: always its
+        // grown sprite, never dead, never thirsty.
+        if (pot.dataset.grownPlantImg) {
+          potPlant.src = pot.dataset.grownPlantImg;
+          potPlant.classList.remove('is-dead');
+        }
+        pot.dataset.plantState = 'healthy';
+        return;
+      }
 
       const todayStr = getGameDayStr();
       const isWateredToday = (pot.dataset.wateredToday === 'true') && (pot.dataset.lastWateredDate === todayStr);
@@ -6078,6 +6168,7 @@ document.body.innerHTML = HG_MARKUP;
       let assigned = false;
       pots.forEach(pot => {
         if (!pot.classList.contains('has-plant')) return;
+        if (pot.dataset.decor === 'true') return; // decor plants never earn or owe dew
         if (pot.dataset.dewDay === todayStr) return; // decided for today — collected stays collected
         // This plant's day has not been decided yet: a new game
         // day, a freshly restored garden from an earlier day, or
@@ -6110,6 +6201,10 @@ document.body.innerHTML = HG_MARKUP;
         }
         pot.dataset.dewDay = todayStr;
         assigned = true;
+        // The first morning a plant is owed anything at
+        // all — a drop to collect, or a dead plant's −2 —
+        // is the garden's second day: the shop opens.
+        if (rate !== 0) unlockShop();
       });
       if (assigned) saveGarden();
       const el = document.getElementById('ui-currency-count');
@@ -6769,8 +6864,11 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // The flowers the bee can visit: grown and alive.
+    // (Decor plants are grown too, but they are not
+    // really plants — no encounters.)
     function beeFlowers() {
       return pots.filter(pot => pot.classList.contains('has-plant')
+        && pot.dataset.decor !== 'true'
         && pot.dataset.stage === 'grown'
         && getMissedOpportunitiesCount(pot) === 0);
     }
@@ -8249,6 +8347,7 @@ document.body.innerHTML = HG_MARKUP;
           potType: pot.dataset.potType || null,
           plant: null,
         };
+        if (pot.dataset.decor === 'true') entry.decor = true;
         if (pot.classList.contains('has-plant')) {
           const plant = {};
           PLANT_DATA_KEYS.forEach(k => { if (pot.dataset[k] !== undefined) plant[k] = pot.dataset[k]; });
@@ -8292,6 +8391,9 @@ document.body.innerHTML = HG_MARKUP;
       // So does today's shop spending, for the same reason.
       const spent = dewSpentToday();
       if (spent > 0) entries.push({ dewSpent: { day: getLocalDateStr(getGameDate()), amount: spent } });
+      // And the shop unlock, so the button is there on
+      // every device once dew has dropped anywhere.
+      if (shopUnlocked) entries.push({ shopUnlocked: true });
       return entries;
     }
 
@@ -8361,7 +8463,7 @@ document.body.innerHTML = HG_MARKUP;
       // The bundle is the pot entries followed by any bin entries.
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.butterflyDew) && !(e && e.dewSpent));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -8391,6 +8493,11 @@ document.body.innerHTML = HG_MARKUP;
           dewSpentState = { day: d.day || '', amount: d.amount || 0 };
         }
       }
+      // The shop unlock rides the bundle too.
+      if (entries.some(e => e && e.shopUnlocked)) {
+        shopUnlocked = true;
+        lsSet(SHOP_UNLOCK_KEY, '1');
+      }
       restoringGarden = true;
       while (pots.length > potEntries.length) {
         const extra = pots[pots.length - 1];
@@ -8410,6 +8517,8 @@ document.body.innerHTML = HG_MARKUP;
         pot.dataset.homeLeft = entry.homeLeft;
         pot.dataset.homeRow = entry.homeRow;
         if (entry.potType) applyPotType(pot, entry.potType);
+        if (entry.decor) pot.dataset.decor = 'true';
+        else delete pot.dataset.decor;
         if (entry.plant) {
           anyPlant = true;
           pot.classList.add('has-plant');
@@ -8463,6 +8572,14 @@ document.body.innerHTML = HG_MARKUP;
         hasMovedFirstPot = true;
         updateHint();
       }
+      // A garden from before the shop unlock existed: any
+      // plant planted before today means dew has already
+      // dropped here — the shop is open.
+      if (!shopUnlocked && pots.some(p => p.classList.contains('has-plant')
+        && p.dataset.createdDate && p.dataset.createdDate < getLocalDateStr(getGameDate()))) {
+        unlockShop();
+      }
+      refreshShopButton();
       // A garden restored on a new day: its bin flowers have
       // grown their petals back overnight.
       resetBinPetalsForNewDay();
@@ -9008,6 +9125,7 @@ document.body.innerHTML = HG_MARKUP;
     // exactly what the streak bar shows.
     function canTargetDate(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return null;
+      if (pot.dataset.decor === 'true') return null; // decor plants are never watered
       const streak = calculateStreak(pot);
       let opps = [];
       try { opps = JSON.parse(pot.dataset.streakOppDates || '[]'); } catch (e) { }
@@ -9372,6 +9490,7 @@ document.body.innerHTML = HG_MARKUP;
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
+      decor: 'A pot for decorational purposes only.',
     };
 
     // An item: { kind, id, src, h (its box height — the box
@@ -9393,7 +9512,20 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 7 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 }];
+      // Misc: the watering can, then all the pots again as
+      // pure decoration (6 drops each), starting one row
+      // below the can — the two nulls hold the rest of the
+      // can's row empty.
+      const decorPots = SHOP_POT_ORDER.map(id => {
+        const opt = potOptions.find(p => p.id === id);
+        const s = POT_SPRITE[id] || POT_SPRITE.clay;
+        return { kind: 'decor', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, price: 6, priceFont: 7 };
+      });
+      return [
+        { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
+        null, null,
+        ...decorPots,
+      ];
     }
 
     function shopPriceHTML(item) {
@@ -9409,6 +9541,7 @@ document.body.innerHTML = HG_MARKUP;
       if (shopPage >= pageCount) shopPage = pageCount - 1;
       const pageItems = items.slice(shopPage * SHOP_PAGE_SIZE, (shopPage + 1) * SHOP_PAGE_SIZE);
       pageItems.forEach((item, i) => {
+        if (!item) return; // an empty slot (the misc tab's first row)
         const col = i % 3;
         const row = Math.floor(i / 3);
         const left = SHOP_COL_LEFT[col];
@@ -9517,6 +9650,16 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const can = addCan();
         if (!can) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'decor') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        const pot = addPot();
+        if (!pot) return false; // both shelves are full
+        if (item.id !== 'clay') applyPotType(pot, item.id);
+        pot.dataset.decor = 'true';
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -11519,7 +11662,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pot = potAtPoint(clientX, clientY, isInPlantZone);
-      if (pot && pot.classList.contains('has-plant')) {
+      if (pot && pot.classList.contains('has-plant') && pot.dataset.decor !== 'true') {
         // No tag while dew waits on the plant (at his
         // word): the drop icon owns the hover there.
         if (potHasDew(pot)) { hideNamePopup(); return; }
@@ -11738,7 +11881,11 @@ document.body.innerHTML = HG_MARKUP;
           }
           return;
         }
-        if (target.classList.contains('has-plant')) {
+        if (target.dataset.decor === 'true') {
+          // A decor pot opens its stripped-down picker —
+          // no details popup, ever (at his word).
+          openModal(target);
+        } else if (target.classList.contains('has-plant')) {
           // A click on a plant opens its details popup,
           // mouse and keyboard alike. The popup's own edit
           // button leads on to the Edit Plant page. (A
@@ -12206,6 +12353,12 @@ document.body.innerHTML = HG_MARKUP;
     // wherever it is visible.
     plantBtns.forEach(btn => {
       btn.addEventListener('click', () => {
+        if (modal.classList.contains('is-decor')) {
+          // In the decor picker a pick applies at once.
+          plantBtns.forEach(b => b.classList.toggle('is-selected', b.dataset.plant === btn.dataset.plant));
+          applyDecorPlant(btn);
+          return;
+        }
         const wasSelected = btn.classList.contains('is-selected');
         plantBtns.forEach(b => b.classList.remove('is-selected'));
         if (!wasSelected) {
