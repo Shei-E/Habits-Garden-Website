@@ -3933,11 +3933,11 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
         <button class="shop-close" id="shop-close" type="button" aria-label="Close"></button>
         <div class="shop-grid" id="shop-grid"></div>
-        <button class="shop-arrow" id="shop-prev" type="button" aria-label="Previous page" hidden><img src="assets/ui-tiny-arrow.png" alt=""></button>
-        <button class="shop-arrow" id="shop-next" type="button" aria-label="Next page" hidden><img src="assets/ui-tiny-arrow.png" alt=""></button>
+        <button class="shop-arrow" id="shop-prev" type="button" aria-label="Previous page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
+        <button class="shop-arrow" id="shop-next" type="button" aria-label="Next page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
         <button class="shop-info-icon" id="shop-info-icon" type="button" aria-label="About this item" hidden><img src="assets/info.png" alt=""></button>
         <div class="shop-info" id="shop-info" hidden>
-          <img class="shop-info-frame" src="assets/ui-shop-unit3.png" alt="">
+          <img class="shop-info-frame" src="assets/ui-shop-unit.png" alt="">
           <img class="shop-info-img" id="shop-info-img" src="" alt="">
           <div class="shop-info-price" id="shop-info-price"></div>
           <button class="shop-back" id="shop-back" type="button"><img src="assets/ui-tiny-full-arrow.png" alt="">back</button>
