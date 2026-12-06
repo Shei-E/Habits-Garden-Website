@@ -451,16 +451,16 @@ body {
    real shop button sprite to the repo — then this becomes a
    background-image button like the others. Revealed with the
    rest of the corner stack when the intro finishes. */
-/* The shop button: his ui-shop-pill sprite (the currency
-   pill's shell with "Shop" written in it), shown exactly
-   like the dew pill — the same 36x24 box at the pill's own
-   right margin — below the add-a-pot / add-a-bin buttons. */
+/* The shop button: his ui-shop-pill sprite — a 17x17
+   potted-sprout icon (he replaced the pill artwork with
+   it) — shown at its natural size at the dew pill's right
+   margin, below the add-a-pot / add-a-bin buttons. */
 .ui-shop {
   position: fixed;
   top: calc(41px * var(--scale));
   right: calc(3.5px * var(--scale));
-  width: calc(36px * var(--scale));
-  height: calc(24px * var(--scale));
+  width: calc(17px * var(--scale));
+  height: calc(17px * var(--scale));
   padding: 0;
   border: 0;
   background: none;
