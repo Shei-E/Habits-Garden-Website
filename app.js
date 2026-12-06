@@ -1058,10 +1058,6 @@ body {
 .shop-container {
   position: absolute;
   inset: 0;
-  /* The whole menu sits 5 units left of the design's
-     placement (at his word) — everything inside shifts
-     together. */
-  transform: translateX(calc(-5px * var(--scale)));
 }
 
 .shop-panel {
