@@ -1329,6 +1329,14 @@ body {
   font-size: calc(7px * var(--scale));
   line-height: 1.35;
   color: #000;
+  /* A fixed one-line height (at his word): the divider
+     and the BUY button under it then sit at the design's
+     spots whatever the text's length, and a longer text
+     (the watering can's) scrolls inside the paragraph. */
+  height: calc(9.45px * var(--scale));
+  overflow-y: auto;
+  overflow-x: hidden;
+  pointer-events: auto;
 }
 
 /* The thin line under the description; it flows after the
