@@ -3975,7 +3975,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <div class="shop-info-text">
             <p class="shop-info-desc" id="shop-info-desc"></p>
             <div class="shop-info-line"></div>
-            <button class="shop-buy" id="shop-buy" type="button">BUY</button>
+            <button class="shop-buy" id="shop-buy" type="button">GET</button>
           </div>
         </div>
       </div>
