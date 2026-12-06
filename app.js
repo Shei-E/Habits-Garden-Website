@@ -9110,21 +9110,26 @@ document.body.innerHTML = HG_MARKUP;
     };
 
     // An item: { kind, id, src, h (its box height — the box
-    // is always 32 wide), inkRight (the rightmost visible
-    // pixel, from the box's left), price (in today's dew
-    // drops), priceFont (design units) }.
+    // is always 32 wide), inkTop (the first visible pixel's
+    // offset from the box's top), inkRight (the rightmost
+    // visible pixel, from the box's left), price (in today's
+    // dew drops), priceFont (design units) }. A pot's canvas
+    // is all ink, but the bin's jar sits at the bottom of
+    // its 48-tall box (ink from 36) and the can's ink starts
+    // 21 down its box — the hover "?" aligns to the ink, not
+    // the box, so it doesn't float above the artwork.
     function shopItemsFor(tab) {
       if (tab === 'pot') {
         return SHOP_POT_ORDER.map(id => {
           const opt = potOptions.find(p => p.id === id);
           const s = POT_SPRITE[id] || POT_SPRITE.clay;
-          return { kind: 'pot', id, src: opt.src, h: s.h, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
+          return { kind: 'pot', id, src: opt.src, h: s.h, inkTop: 0, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
         });
       }
       if (tab === 'bin') {
-        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkRight: 19, price: 0, priceFont: 8 }];
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkTop: 36, inkRight: 19, price: 0, priceFont: 8 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkRight: 25, price: 1, priceFont: 8 }];
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkTop: 21, inkRight: 25, price: 1, priceFont: 8 }];
     }
 
     function shopPriceHTML(item) {
@@ -9184,13 +9189,16 @@ document.body.innerHTML = HG_MARKUP;
     // hovered item — its ink starts 3 units right of the
     // item's rightmost visible pixel (the icon's own ink
     // starts 2 into its 8-unit box, so the box sits 1 unit
-    // past the ink gap), 1 unit below the item's top.
+    // past the ink gap), and its top sits 1 unit below the
+    // item's first visible pixel (the ink top, not the box
+    // top — the bin's and can's ink starts well down their
+    // boxes).
     function showShopInfoIcon(item, itemLeft, itemTop) {
       if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
       shopIconItem = item;
       if (!shopInfoIcon) return;
       shopInfoIcon.style.left = `calc(${itemLeft + item.inkRight + 1}px * var(--scale))`;
-      shopInfoIcon.style.top = `calc(${itemTop + 1}px * var(--scale))`;
+      shopInfoIcon.style.top = `calc(${itemTop + item.inkTop + 1}px * var(--scale))`;
       shopInfoIcon.hidden = false;
     }
 
