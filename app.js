@@ -9001,9 +9001,33 @@ document.body.innerHTML = HG_MARKUP;
       return pots.filter(pot => canTargetDate(pot));
     }
 
+    // The notice for a can click with nothing to water:
+    // the prompt's spot and style, gone again in a moment.
+    let canNoticeEl = null;
+    let canNoticeTimer = null;
+
+    function clearCanNotice() {
+      if (canNoticeTimer) { clearTimeout(canNoticeTimer); canNoticeTimer = null; }
+      if (canNoticeEl) { canNoticeEl.remove(); canNoticeEl = null; }
+    }
+
+    function showCanNotice(can) {
+      clearCanNotice();
+      const pos = getCanPos(can);
+      const el = document.createElement('div');
+      el.classList.add('can-prompt');
+      el.textContent = 'no plants to water!';
+      el.style.left = `calc(${pos.left + 16}px * var(--scale))`;
+      el.style.top = `calc(${SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5}px * var(--scale))`;
+      stageEl.appendChild(el);
+      canNoticeEl = el;
+      canNoticeTimer = setTimeout(clearCanNotice, 1600);
+    }
+
     function beginCanTarget(can) {
       const eligible = canEligiblePlants();
-      if (!eligible.length) return;
+      if (!eligible.length) { showCanNotice(can); return; }
+      clearCanNotice();
       endCanTarget();
       closePlantDetailsModal();
       hideNamePopup();
