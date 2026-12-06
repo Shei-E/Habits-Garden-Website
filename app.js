@@ -5160,21 +5160,16 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Where the delete marker sits for a drag that started at pos
-    // (design units): centred on the item. For a pot (his word),
-    // the visible X's bottom edge floats 5 units above the
-    // tallest visible pixel of the pot + flower; bins and cans
-    // keep the row-top placement with their lift.
-    function deleteXBox(pos, lift = 0, pot = null) {
-      if (pot) {
-        const inkBottom = (DELETE_X_SIZE - DELETE_X_INK) / 2 + DELETE_X_INK;
-        return {
-          left: pos.left + POT_SIZE / 2 - DELETE_X_SIZE / 2,
-          top: SLOT_ROW_TOP[pos.row] + potTallestTop(pot) - 5 - inkBottom,
-        };
-      }
+    // (design units): centred on the item, with the visible X's
+    // bottom edge floating 8 units above the item's tallest
+    // visible pixel — his rule for every draggable item (pots
+    // measure pot + flower, bins their jar/flower ink, cans
+    // their sprite ink). tallestTop is that pixel's stage top.
+    function deleteXBox(pos, tallestTop) {
+      const inkBottom = (DELETE_X_SIZE - DELETE_X_INK) / 2 + DELETE_X_INK;
       return {
         left: pos.left + POT_SIZE / 2 - DELETE_X_SIZE / 2,
-        top: SLOT_ROW_TOP[pos.row] - lift,
+        top: tallestTop - 8 - inkBottom,
       };
     }
 
@@ -5236,7 +5231,7 @@ document.body.innerHTML = HG_MARKUP;
         // intro tutorial: while it runs, the X never appears
         // (and never arms — arming keys off deleteShown).
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(dragState.origPos, 0, dragState.pot);
+          const box = deleteXBox(dragState.origPos, SLOT_ROW_TOP[dragState.origPos.row] + potTallestTop(dragState.pot));
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -5257,7 +5252,7 @@ document.body.innerHTML = HG_MARKUP;
       // (grown by 4 units so it is easy to hit) arms the delete;
       // releasing the drag then deletes the pot instead of dropping.
       if (dragState.deleteShown) {
-        const box = deleteXBox(orig, 0, dragState.pot);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + potTallestTop(dragState.pot));
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = dragState.startDesignX + dx;
         const py = dragState.startDesignY + dy;
@@ -8829,7 +8824,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during the
         // intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, 1); // bins: the X floats 1 unit higher than for pots
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] - 16 + binInkBox(bin).y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -8847,7 +8842,7 @@ document.body.innerHTML = HG_MARKUP;
       // Delete arming, same as the pots: the pointer inside the
       // marker's visible X (grown by 4 units) arms the delete.
       if (binDragState.deleteShown) {
-        const box = deleteXBox(orig, 5);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] - 16 + binInkBox(bin).y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = binDragState.startDesignX + dx;
         const py = binDragState.startDesignY + dy;
@@ -9359,7 +9354,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CAN_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -9373,7 +9368,7 @@ document.body.innerHTML = HG_MARKUP;
       can.style.zIndex = 50; // setCanPos restores the row z; keep the drag lift
       can.classList.toggle('is-blocked', !canSpotFree(left, row, can));
       if (canDragState.deleteShown) {
-        const box = deleteXBox(orig);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CAN_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = canDragState.startDesignX + dx;
         const py = canDragState.startDesignY + dy;
@@ -12536,7 +12531,7 @@ document.body.innerHTML = HG_MARKUP;
     // - type 'devdate' to toggle dev date popup
     // - type 'devgrw' to instantly grow all plants
     // - type 'devwrg' to turn all plants back to buds (water counter reset)
-    // - type 'devdew' to give every plant its dew drops
+    // - type 'devdew' for +10 dew
     // - type 'devreset' to reset the garden to the start of today
     let secretBuffer = '';
     const MAX_BUFFER_LEN = 12;
@@ -12590,23 +12585,13 @@ document.body.innerHTML = HG_MARKUP;
     // start), clearing any collected state — so collection can
     // be tested on demand instead of waiting for the next day
     // start.
-    function devGiveAllDew() {
-      const todayStr = getLocalDateStr(getGameDate());
-      document.querySelectorAll('.pot.has-plant').forEach(pot => {
-        const rate = dewDropRate(pot);
-        if (rate > 0) {
-          pot.dataset.dewToday = String(rate);
-          delete pot.dataset.dewCollected;
-          pot.dataset.dewDay = todayStr;
-        } else if (rate < 0) {
-          pot.dataset.dewToday = String(rate);
-          pot.dataset.dewCollected = 'true';
-          pot.dataset.dewDay = todayStr;
-        }
-        renderDew(pot);
-      });
+    // devdew: just +10 dew in today's tally (at his word,
+    // replacing the old give-every-plant-its-drops version).
+    // It rides the butterfly-gift counter, so it counts,
+    // displays and syncs like ordinary collected dew.
+    function devGiveDew() {
+      addButterflyDew(10);
       updateDewDrops();
-      saveGarden();
     }
 
     // Reset the garden to how it stood at the start of today.
@@ -12701,7 +12686,7 @@ document.body.innerHTML = HG_MARKUP;
           devBudAllPlants();
         } else if (secretBuffer.endsWith('devdew')) {
           secretBuffer = '';
-          devGiveAllDew();
+          devGiveDew();
         } else if (secretBuffer.endsWith('devbee')) {
           secretBuffer = '';
           forceBeeVisit();
