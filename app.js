@@ -446,6 +446,45 @@ body {
   transform: scale(1.1);
 }
 
+/* Shop button: a PLACEHOLDER under the add-a-pot button (same
+   column, one button-height below it) until Shusuke adds his
+   real shop button sprite to the repo — then this becomes a
+   background-image button like the others. Revealed with the
+   rest of the corner stack when the intro finishes. */
+.ui-shop {
+  position: fixed;
+  top: calc(41px * var(--scale));
+  right: calc(2.75px * var(--scale));
+  width: calc(21px * var(--scale));
+  height: calc(24px * var(--scale));
+  padding: 0;
+  border: calc(1px * var(--scale)) solid rgba(0, 0, 0, 0.4);
+  background: rgba(255, 255, 255, 0.4);
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  color: #000;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.ui-shop.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ui-shop:hover {
+  transform: scale(1.1);
+}
+
+/* While the shop is open, the currency pill rides above the
+   shop panel: the design shows the player's live drop count
+   at the panel's top right, which is the pill's own spot. */
+.home-screen.shop-open .ui-currency {
+  z-index: 110;
+}
+
 /* Account pill: top left of the SCREEN, mirroring the currency
    pill at the top right — same element top (-1), and its ink sits
    the same 5 units in from its screen edge and 4.25 units down
@@ -965,6 +1004,344 @@ body {
   margin-top: calc(-6px * var(--scale));
   font-size: calc(6px * var(--scale));
   color: #bda499;
+}
+
+/* ---------- The shop ----------
+   Shusuke's Figma design (frames Shop-Pots / Shop-Pots 2 /
+   Shop-Bins / Shop-Misc / Shop-Info): the standard panel with
+   three tab icons at the top left, the shop logo centred, the
+   currency pill showing through at the top right (see the
+   .shop-open rule above), items standing on little planks in
+   a 3x3 grid with their price underneath, page arrows at the
+   sides (shown only when a page exists that way), and an
+   info view with the item framed, its price, a description
+   and a back link. Children sit in STAGE coordinates (the
+   container covers the whole stage, the panel at 10,10). */
+.shop-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+}
+
+.shop-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  animation: ap-rise-fade-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.shop-modal.is-closing,
+.shop-modal.is-closing * {
+  pointer-events: none !important;
+}
+
+.shop-modal.is-closing {
+  visibility: visible;
+  animation: ap-fall-fade-out 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.shop-container {
+  position: absolute;
+  inset: 0;
+}
+
+.shop-panel {
+  position: absolute;
+  left: calc(10px * var(--scale));
+  top: calc(10px * var(--scale));
+  width: calc(236px * var(--scale));
+  height: calc(124px * var(--scale));
+  object-fit: cover;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-logo {
+  position: absolute;
+  left: calc(88.5px * var(--scale));
+  top: calc(14.03px * var(--scale));
+  width: calc(79px * var(--scale));
+  height: calc(26px * var(--scale));
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-tab {
+  position: absolute;
+  top: calc(15.35px * var(--scale));
+  width: calc(17px * var(--scale));
+  height: calc(17px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.shop-tab img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#shop-tab-pot {
+  left: calc(25.22px * var(--scale));
+}
+
+#shop-tab-bin {
+  left: calc(46.16px * var(--scale));
+}
+
+#shop-tab-misc {
+  left: calc(67.11px * var(--scale));
+}
+
+.shop-close {
+  position: absolute;
+  left: calc(227.85px * var(--scale));
+  top: calc(16.53px * var(--scale));
+  width: calc(11px * var(--scale));
+  height: calc(11px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: url("assets/ui-tiny-x.png") center / contain no-repeat;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.shop-grid,
+.shop-info {
+  position: absolute;
+  inset: 0;
+}
+
+.shop-plank {
+  position: absolute;
+  width: calc(36px * var(--scale));
+  height: calc(5px * var(--scale));
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-item {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.shop-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-price {
+  position: absolute;
+  width: calc(36px * var(--scale));
+  font-family: "Tiny5", monospace;
+  color: #000;
+  text-align: center;
+  pointer-events: none;
+}
+
+.shop-price img {
+  display: inline-block;
+  width: calc(6px * var(--scale));
+  height: calc(6px * var(--scale));
+  margin-left: calc(1px * var(--scale));
+  vertical-align: baseline;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-arrow {
+  position: absolute;
+  top: calc(67.83px * var(--scale));
+  width: calc(11px * var(--scale));
+  height: calc(11px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.shop-arrow img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#shop-prev {
+  left: calc(43.66px * var(--scale));
+}
+
+#shop-prev img {
+  transform: scaleX(-1);
+}
+
+#shop-next {
+  left: calc(201.34px * var(--scale));
+}
+
+.shop-arrow[hidden] {
+  display: none;
+}
+
+/* The "?" that appears beside a hovered item: its ink starts
+   3 units right of the item's rightmost visible pixel (the
+   positioning is done in JS, which knows each item's ink). */
+.shop-info-icon {
+  position: absolute;
+  width: calc(8px * var(--scale));
+  height: calc(8px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.shop-info-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-info-icon[hidden] {
+  display: none;
+}
+
+.shop-info-frame {
+  position: absolute;
+  left: calc(110px * var(--scale));
+  top: calc(39.48px * var(--scale));
+  width: calc(36px * var(--scale));
+  height: calc(37px * var(--scale));
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-info-img {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-info-price {
+  position: absolute;
+  left: calc(92px * var(--scale));
+  top: calc(76.48px * var(--scale));
+  width: calc(72px * var(--scale));
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  color: #000;
+  text-align: center;
+}
+
+.shop-info-price img {
+  display: inline-block;
+  width: calc(6px * var(--scale));
+  height: calc(6px * var(--scale));
+  margin-left: calc(1px * var(--scale));
+  vertical-align: baseline;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-back {
+  position: absolute;
+  left: calc(81.48px * var(--scale));
+  top: calc(68.48px * var(--scale));
+  display: flex;
+  align-items: center;
+  gap: calc(2px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  color: #bda499;
+  cursor: pointer;
+}
+
+.shop-back img {
+  width: calc(8px * var(--scale));
+  height: calc(8px * var(--scale));
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-info-text {
+  position: absolute;
+  left: calc(40.09px * var(--scale));
+  top: calc(88.97px * var(--scale));
+  width: calc(187.76px * var(--scale));
+}
+
+.shop-info-desc {
+  margin: 0;
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1.35;
+  color: #000;
+}
+
+/* The thin line under the description; it flows after the
+   text, so a long description (the watering can's) pushes
+   it down instead of crossing it. Its left edge sits 5.03
+   units left of the text's, per the design. */
+.shop-info-line {
+  margin-left: calc(-5.03px * var(--scale));
+  width: calc(192.79px * var(--scale));
+  height: calc(1px * var(--scale));
+  background: #bcad9f;
 }
 
 
@@ -2804,6 +3181,58 @@ body {
   outline: 2px dashed #e05656;
 }
 
+/* Watering cans on the shelf: a 32x32 sprite (ink 17x11 at
+   (8,21), flush with the bottom), a shelf item like the pots
+   and bins — bought in the shop, placed on a shelf row, and
+   dragged around the same way. What using one does comes
+   later; for now it is furniture. */
+.can {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  height: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: url("assets/watering-can.png");
+  background-position: bottom center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  transition: left 0.18s ease, top 0.18s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.can:focus-visible {
+  outline: 2px dashed #000;
+  outline-offset: 2px;
+}
+
+.can.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+
+/* The blocked-drop outline hugs the can's ink (17x11 at
+   (8,21)). */
+.can.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(8px * var(--scale));
+  bottom: calc(0px * var(--scale));
+  width: calc(17px * var(--scale));
+  height: calc(11px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+
 /* Add Flower menu: the Add Plant modal's frame with its own
    spacing — no repeat row, so "Customize flower" sits where
    the repeat row would be, and the picker arrows drop to the
@@ -3420,6 +3849,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
          Each press adds an empty bin (a jar for a bad-habit flower)
          to the first free shelf slot. -->
     <button class="ui-addbin" id="ui-addbin" type="button" aria-label="Add a bin"></button>
+    <button class="ui-shop" id="ui-shop" type="button" aria-label="Shop">shop</button>
 
     <!-- Account pill: top left of the screen, mirroring the
          currency pill's margins. Unlike the rest of the corner
@@ -3481,6 +3911,40 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <p class="si-line">signed in as <span id="si-account-email"></span></p>
           <p class="si-line si-line--saved">your plants are saved to your account.</p>
           <button class="si-btn" id="si-signout" type="button">sign out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The shop: opened from the shop button under add-a-pot.
+         Three tabs (pots / bins / misc) page a 3x3 grid of
+         items standing on planks; clicking an item buys it
+         (pots and bins are free, the watering can costs 1 of
+         today's dew drops) and the bought thing appears on
+         the shelf. Hovering an item shows a "?" beside it
+         that opens the item's info view. The grid and the
+         info view are filled in by the shop code. -->
+    <div class="shop-modal" id="shop-modal" aria-hidden="true" role="dialog" aria-modal="true"
+      aria-label="Shop">
+      <div class="shop-container">
+        <img class="shop-panel" src="assets/ui-plant-1.png" alt="">
+        <img class="shop-logo" src="assets/shop-logo.png" alt="">
+        <button class="shop-tab" id="shop-tab-pot" type="button" aria-label="Pots"><img src="assets/ui-shop-pot.png" alt=""></button>
+        <button class="shop-tab" id="shop-tab-bin" type="button" aria-label="Bins"><img src="assets/ui-shop-bin.png" alt=""></button>
+        <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
+        <button class="shop-close" id="shop-close" type="button" aria-label="Close"></button>
+        <div class="shop-grid" id="shop-grid"></div>
+        <button class="shop-arrow" id="shop-prev" type="button" aria-label="Previous page" hidden><img src="assets/ui-tiny-arrow.png" alt=""></button>
+        <button class="shop-arrow" id="shop-next" type="button" aria-label="Next page" hidden><img src="assets/ui-tiny-arrow.png" alt=""></button>
+        <button class="shop-info-icon" id="shop-info-icon" type="button" aria-label="About this item" hidden><img src="assets/info.png" alt=""></button>
+        <div class="shop-info" id="shop-info" hidden>
+          <img class="shop-info-frame" src="assets/ui-shop-unit3.png" alt="">
+          <img class="shop-info-img" id="shop-info-img" src="" alt="">
+          <div class="shop-info-price" id="shop-info-price"></div>
+          <button class="shop-back" id="shop-back" type="button"><img src="assets/ui-tiny-full-arrow.png" alt="">back</button>
+          <div class="shop-info-text">
+            <p class="shop-info-desc" id="shop-info-desc"></p>
+            <div class="shop-info-line"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3869,6 +4333,7 @@ document.body.innerHTML = HG_MARKUP;
     // Bins (bad-habit flower jars) share the shelf with the pots;
     // the bins code lives further down, past the garden saving.
     const bins = [];
+    const cans = [];
     const repeatVal = document.getElementById('ap-repeat-val');
     const daysPicker = document.getElementById('ap-days-picker');
     const monthlyPicker = document.getElementById('ap-monthly-picker');
@@ -4263,6 +4728,11 @@ document.body.innerHTML = HG_MARKUP;
       for (const b of bins) {
         if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (w + 4) / 2) return false;
       }
+      // Watering cans block pots too (a can's detection width
+      // is 15: its ink is 17 wide, shrunk by 2 like the pots).
+      for (const c of cans) {
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 15) / 2) return false;
+      }
       return true;
     }
 
@@ -4320,6 +4790,8 @@ document.body.innerHTML = HG_MARKUP;
         if (addPotBtn) addPotBtn.classList.add('is-visible');
         const addBinBtn = document.getElementById('ui-addbin');
         if (addBinBtn) addBinBtn.classList.add('is-visible');
+        const shopBtn = document.getElementById('ui-shop');
+        if (shopBtn) shopBtn.classList.add('is-visible');
         const currencyBtn = document.getElementById('ui-currency');
         if (currencyBtn) currencyBtn.classList.add('is-visible');
         const signInText = document.getElementById('ui-signin');
@@ -4486,7 +4958,7 @@ document.body.innerHTML = HG_MARKUP;
           if (spot) break;
         }
       }
-      if (!spot) return; // both shelves are full
+      if (!spot) return null; // both shelves are full
       stageEl.appendChild(pot);
       pots.push(pot);
       setPotPos(pot, spot.left, spot.row);
@@ -4497,6 +4969,7 @@ document.body.innerHTML = HG_MARKUP;
       wirePotClick(pot);
       // A new pot lands on the shelf: the place sound.
       playSfx('potplace');
+      return pot;
     }
 
     document.getElementById('ui-addplant')?.addEventListener('click', addPot);
@@ -4759,6 +5232,8 @@ document.body.innerHTML = HG_MARKUP;
         if (!isInDragZone(pot, e.clientX, e.clientY)) {
           const binTarget = binAtPoint(e.clientX, e.clientY);
           if (binTarget) { beginBinDrag(binTarget, e); return; }
+          const canTarget = canAtPoint(e.clientX, e.clientY);
+          if (canTarget) { beginCanDrag(canTarget, e); return; }
         }
         beginPotDrag(pot, e);
       });
@@ -4774,7 +5249,7 @@ document.body.innerHTML = HG_MARKUP;
       pot.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         // Don't hijack arrows while a modal is open.
-        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open')) return;
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
         e.preventDefault();
         const pos = getPotPos(pot);
         const step = e.shiftKey ? 10 : 2;
@@ -5508,6 +5983,9 @@ document.body.innerHTML = HG_MARKUP;
         }
       });
       total += butterflyDewToday();
+      // Dew spent in the shop today comes back out of the
+      // tally (see the dew-spend code by the butterfly's gift).
+      total -= dewSpentToday();
       return total;
     }
 
@@ -6519,6 +6997,33 @@ document.body.innerHTML = HG_MARKUP;
       // Saving carries the new count to the account, so
       // the other devices on it see the same dew total.
       saveGarden();
+    }
+
+    // Dew spent in the shop. There is no saved balance to
+    // spend from — the drop count is today's tally, reset at
+    // the 4am day start like everything else in it — so a
+    // purchase records how much of TODAY's tally was spent,
+    // and collectedDewTotal subtracts it. The record rides
+    // the garden bundle exactly like the butterfly's gift
+    // (same merge rule on restore), so every device on the
+    // account agrees on the count, and the local stamp is
+    // this device's seed for gardens saved before the record
+    // rode the bundle.
+    const DEW_SPENT_KEY = 'hg.dewSpent.v1';
+    let dewSpentState = null; // { day, amount }
+    function dewSpentToday() {
+      const today = getLocalDateStr(getGameDate());
+      if (dewSpentState) return dewSpentState.day === today ? (dewSpentState.amount || 0) : 0;
+      const raw = lsGet(DEW_SPENT_KEY);
+      if (typeof raw !== 'string') return 0;
+      const parts = raw.split(':');
+      return parts[0] === today ? (parseInt(parts[1], 10) || 0) : 0;
+    }
+    function spendDew(n) {
+      const today = getLocalDateStr(getGameDate());
+      if (!dewSpentState || dewSpentState.day !== today) dewSpentState = { day: today, amount: dewSpentToday() };
+      dewSpentState.amount += n;
+      lsSet(DEW_SPENT_KEY, today + ':' + dewSpentState.amount);
     }
 
 
@@ -7687,11 +8192,23 @@ document.body.innerHTML = HG_MARKUP;
           flower,
         });
       }
+      // Watering cans ride along too, after the bins: each
+      // one is a shelf item with a spot of its own.
+      for (const can of cans) {
+        entries.push({
+          can: true,
+          left: Number(can.dataset.canLeft),
+          row: can.dataset.canRow,
+        });
+      }
       // The butterfly's gift for today rides along as its
       // own entry, so the dew count is the same on every
       // device on the account.
       const bfDew = butterflyDewToday();
       if (bfDew > 0) entries.push({ butterflyDew: { day: getLocalDateStr(getGameDate()), amount: bfDew } });
+      // So does today's shop spending, for the same reason.
+      const spent = dewSpentToday();
+      if (spent > 0) entries.push({ dewSpent: { day: getLocalDateStr(getGameDate()), amount: spent } });
       return entries;
     }
 
@@ -7760,7 +8277,8 @@ document.body.innerHTML = HG_MARKUP;
       if (!Array.isArray(entries)) return;
       // The bundle is the pot entries followed by any bin entries.
       const binEntries = entries.filter(e => e && e.bin);
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.butterflyDew));
+      const canEntries = entries.filter(e => e && e.can);
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.butterflyDew) && !(e && e.dewSpent));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -7774,6 +8292,20 @@ document.body.innerHTML = HG_MARKUP;
           butterflyDewState = { day: today, amount: Math.max(d.amount || 0, butterflyDewToday()) };
         } else if (!butterflyDewState || butterflyDewState.day !== today) {
           butterflyDewState = { day: d.day || '', amount: d.amount || 0 };
+        }
+      }
+      // Today's shop spending merges the same way: for
+      // today, the higher of the bundle's record and this
+      // device's own wins, so a purchase made here just
+      // before a stale bundle arrives is never undone.
+      const spentEntry = entries.find(e => e && e.dewSpent);
+      if (spentEntry) {
+        const d = spentEntry.dewSpent || {};
+        const today = getLocalDateStr(getGameDate());
+        if (d.day === today) {
+          dewSpentState = { day: today, amount: Math.max(d.amount || 0, dewSpentToday()) };
+        } else if (!dewSpentState || dewSpentState.day !== today) {
+          dewSpentState = { day: d.day || '', amount: d.amount || 0 };
         }
       }
       restoringGarden = true;
@@ -7834,6 +8366,11 @@ document.body.innerHTML = HG_MARKUP;
           });
         }
       }
+      // Watering cans are rebuilt the same way.
+      while (cans.length) removeCan(cans[cans.length - 1]);
+      for (const ce of canEntries) {
+        createCan(ce.left, ce.row);
+      }
       restoringGarden = false;
       if (anyPlant) {
         // A saved garden means the intro is long finished: skip
@@ -7888,6 +8425,11 @@ document.body.innerHTML = HG_MARKUP;
       for (const p of pots) {
         const s = getPotPos(p);
         if (s.row === row && Math.abs(s.left - left) < (4 + getPotDetectWidth(p)) / 2) return false;
+      }
+      // Watering cans block bins too (the can's detection
+      // width is 15, the bin's side of the average is 4).
+      for (const c of cans) {
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 15) / 2) return false;
       }
       return true;
     }
@@ -8153,6 +8695,10 @@ document.body.innerHTML = HG_MARKUP;
         // whose clear box received the press.
         const target = binAtPoint(e.clientX, e.clientY);
         if (target) { beginBinDrag(target, e); return; }
+        // A press on a watering can's artwork belongs to the
+        // can, like the bin's jar above.
+        const canTarget = canAtPoint(e.clientX, e.clientY);
+        if (canTarget) { beginCanDrag(canTarget, e); return; }
         // Clear canvas over a pot: the press is the pot's (dew
         // collection first, exactly like pressing the pot).
         const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
@@ -8176,7 +8722,7 @@ document.body.innerHTML = HG_MARKUP;
       bin.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         // Don't hijack arrows while a modal is open.
-        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open')) return;
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
         e.preventDefault();
         const pos = getBinPos(bin);
         const step = e.shiftKey ? 10 : 2;
@@ -8213,6 +8759,560 @@ document.body.innerHTML = HG_MARKUP;
       if (i >= 0) bins.splice(i, 1);
       bin.remove();
     }
+
+    // ---------- Watering cans: a third shelf item ----------
+    // Bought in the shop for 1 of today's dew drops. For now
+    // a can is furniture, exactly like a pot or a bin: it
+    // sits on a shelf row, drags with the same rules (delete
+    // X included), blocks and is blocked by pots and bins,
+    // and rides the garden bundle. What using one does is
+    // Shusuke's to specify later; a click on a can does
+    // nothing yet.
+    // The can's artwork inside its 32x32 box: ink 17x11 at
+    // (8,21), flush with the bottom edge. Its detection
+    // width is 15 (the ink shrunk by 1 unit per side, like
+    // the pots).
+    const CAN_INK = { x: 8, y: 21, w: 17, h: 11 };
+    const CAN_DETECT = 15;
+
+    function getCanPos(can) {
+      return { left: Number(can.dataset.canLeft) || 0, row: can.dataset.canRow || 'top' };
+    }
+
+    function setCanPos(can, left, row) {
+      can.dataset.canLeft = String(left);
+      can.dataset.canRow = row;
+      can.style.left = `calc(${left}px * var(--scale))`;
+      can.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      can.style.zIndex = row === 'top' ? '3' : '13';
+    }
+
+    function canSpotFree(left, row, exceptCan) {
+      for (const c of cans) {
+        if (c === exceptCan) continue;
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < CAN_DETECT) return false;
+      }
+      for (const p of pots) {
+        const s = getPotPos(p);
+        if (s.row === row && Math.abs(s.left - left) < (CAN_DETECT + getPotDetectWidth(p)) / 2) return false;
+      }
+      for (const b of bins) {
+        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CAN_DETECT + 4) / 2) return false;
+      }
+      return true;
+    }
+
+    // Resolve a can drop like a pot drop: the point itself
+    // if free, else the nearest free spot on the row, else
+    // null (row full — the can snaps back).
+    function resolveCanDrop(left, row, can) {
+      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      if (canSpotFree(lo, row, can)) return { left: lo, row };
+      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+        if (lo - d >= POT_MIN_LEFT && canSpotFree(lo - d, row, can)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && canSpotFree(lo + d, row, can)) return { left: lo + d, row };
+      }
+      return null;
+    }
+
+    // The first free designed slot, then the nearest free
+    // spot to the first slot — the bins' search, with the
+    // can's own blocking.
+    function findCanSpot() {
+      for (const row of ['top', 'bottom']) {
+        for (const left of SLOT_COL_LEFT) {
+          if (canSpotFree(left, row)) return { left, row };
+        }
+      }
+      for (const row of ['top', 'bottom']) {
+        const lo = SLOT_COL_LEFT[0];
+        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+          if (lo - d >= POT_MIN_LEFT && canSpotFree(lo - d, row)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && canSpotFree(lo + d, row)) return { left: lo + d, row };
+        }
+      }
+      return null; // both shelves are full
+    }
+
+    // Presses and clicks count only on the can's artwork,
+    // like the bins' jar — the rest of the box is clear
+    // canvas and lets whatever is beneath take the press.
+    function pointInCanInk(can, designX, designY) {
+      const pos = getCanPos(can);
+      const x = designX - pos.left;
+      const y = designY - SLOT_ROW_TOP[pos.row];
+      return x >= CAN_INK.x && x <= CAN_INK.x + CAN_INK.w && y >= CAN_INK.y && y <= CAN_INK.y + CAN_INK.h;
+    }
+
+    // The topmost can whose artwork contains the client
+    // point, or null. Later cans paint above earlier ones.
+    function canAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = cans.length - 1; i >= 0; i--) {
+        if (pointInCanInk(cans[i], designX, designY)) return cans[i];
+      }
+      return null;
+    }
+
+    function createCan(left, row) {
+      const can = document.createElement('button');
+      can.classList.add('can');
+      can.setAttribute('type', 'button');
+      setCanPos(can, left, row);
+      can.setAttribute('aria-label', 'Watering can');
+      can.addEventListener('click', (e) => {
+        if (suppressCanClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // a can click does nothing yet
+        // Route the click to whatever's artwork was actually
+        // clicked, like the bins do: the can itself swallows
+        // it (nothing to open yet), a bin or plant under the
+        // can's clear canvas takes it instead.
+        if (canAtPoint(e.clientX, e.clientY)) return;
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(can);
+      cans.push(can);
+      wireCanDrag(can);
+      return can;
+    }
+
+    function addCan() {
+      const spot = findCanSpot();
+      if (!spot) return null;
+      return createCan(spot.left, spot.row);
+    }
+
+    function removeCan(can) {
+      const i = cans.indexOf(can);
+      if (i >= 0) cans.splice(i, 1);
+      can.remove();
+    }
+
+    // Removes a can from the shelf for good. Only called
+    // from a drop on the delete marker.
+    function deleteCan(can) {
+      removeCan(can);
+      saveGarden();
+    }
+
+    // ---------- Drag-and-drop cans (like the bins) ----------
+    let canDragState = null;
+    let suppressCanClick = false;
+    function armCanClickSuppression() {
+      suppressCanClick = true;
+    }
+
+    function canDesignDelta(e) {
+      const w = canDragState.stageRect.width || 1;
+      const h = canDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - canDragState.startClientX) * (256 / w),
+        dy: (e.clientY - canDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function beginCanDrag(can, e) {
+      if (dragState || binDragState || canDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      canDragState = {
+        can,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getCanPos(can),
+        stageRect,
+      };
+      try { can.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function moveCanDrag(e) {
+      if (!canDragState) return;
+      const { dx, dy } = canDesignDelta(e);
+      if (!canDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const can = canDragState.can;
+      const orig = canDragState.origPos;
+      if (!canDragState.moved) {
+        canDragState.moved = true;
+        armCanClickSuppression();
+        closePlantDetailsModal();
+        can.classList.add('is-dragging');
+        can.style.zIndex = 50;
+        // Same rule as the pots: no delete marker during
+        // the intro tutorial.
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox(orig);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          canDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const row = dragRow(getCanPos(can).row, canDragState.startDesignY + dy);
+      setCanPos(can, left, row);
+      can.style.zIndex = 50; // setCanPos restores the row z; keep the drag lift
+      can.classList.toggle('is-blocked', !canSpotFree(left, row, can));
+      if (canDragState.deleteShown) {
+        const box = deleteXBox(orig);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = canDragState.startDesignX + dx;
+        const py = canDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        canDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endCanDrag(cancelled, e) {
+      if (!canDragState) return;
+      const state = canDragState;
+      canDragState = null;
+      const can = state.can;
+      // The bins' fast-flick case: no pointermove events,
+      // but the release landed far from the press.
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      can.classList.remove('is-dragging', 'is-blocked');
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) setCanPos(can, state.origPos.left, state.origPos.row);
+        return; // plain click — the click handler decides (nothing, for now)
+      }
+      armCanClickSuppression();
+      if (state.deleteArmed) {
+        deleteCan(can);
+        return;
+      }
+      const pos = getCanPos(can);
+      const target = resolveCanDrop(pos.left, pos.row, can);
+      if (!target) {
+        setCanPos(can, state.origPos.left, state.origPos.row); // row full — snap back
+        return;
+      }
+      setCanPos(can, target.left, target.row);
+      saveGarden();
+    }
+
+    function wireCanDrag(can) {
+      can.addEventListener('pointerdown', (e) => {
+        // Only a press on a can's artwork starts a can drag —
+        // routed to the can actually under the pointer.
+        const target = canAtPoint(e.clientX, e.clientY);
+        if (target) { beginCanDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there — dew first, then a bin, then a
+        // pot, exactly like pressing the shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      can.addEventListener('pointermove', (e) => {
+        if (canDragState && canDragState.can === can) moveCanDrag(e);
+      });
+      can.addEventListener('pointerup', (e) => {
+        if (canDragState && canDragState.can === can) endCanDrag(false, e);
+      });
+      can.addEventListener('pointercancel', () => {
+        if (canDragState && canDragState.can === can) endCanDrag(true);
+      });
+      can.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        // Don't hijack arrows while a modal is open.
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getCanPos(can);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let row = pos.row;
+        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
+        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowUp') row = 'top';
+        if (e.key === 'ArrowDown') row = 'bottom';
+        if (left === pos.left && row === pos.row) return;
+        if (row !== pos.row) {
+          const target = resolveCanDrop(left, row, can);
+          if (!target) return;
+          setCanPos(can, target.left, target.row);
+        } else {
+          if (!canSpotFree(left, row, can)) return;
+          setCanPos(can, left, row);
+        }
+        saveGarden();
+      });
+    }
+
+    // ---------- The shop ----------
+    // The stock: the pots tab sells every pot design (the
+    // design's colour-major order — a colour per row, the
+    // three sizes across, clay last), the bins tab the one
+    // bin, the misc tab the watering can. Prices: pots and
+    // bins are free; the can costs 1 of today's dew drops.
+    // Buying puts the thing on the shelf there and then (an
+    // empty pot of the design / a bin / a can) and the shop
+    // stays open.
+    const shopModal = document.getElementById('shop-modal');
+    const shopGrid = document.getElementById('shop-grid');
+    const shopInfo = document.getElementById('shop-info');
+    const shopInfoIcon = document.getElementById('shop-info-icon');
+    const shopPrevBtn = document.getElementById('shop-prev');
+    const shopNextBtn = document.getElementById('shop-next');
+    let shopTab = 'pot';
+    let shopPage = 0;
+    let shopInfoItem = null; // the item on the info view, or null on the grid
+    let shopIconItem = null; // the item the hover "?" currently belongs to
+    let shopIconTimer = null;
+
+    const SHOP_COL_LEFT = [64.87, 113, 159.13];
+    const SHOP_PLANK_TOP = [54.84, 83.33, 112.33];
+    const SHOP_PAGE_SIZE = 9;
+    const SHOP_POT_ORDER = [
+      'orange', 'orange-smaller', 'orange-smallest',
+      'white', 'white-smaller', 'white-smallest',
+      'yellow', 'yellow-smaller', 'yellow-smallest',
+      'blue', 'blue-smaller', 'blue-smallest',
+      'grey', 'grey-smaller', 'grey-smallest',
+      'clay',
+    ];
+    const SHOP_INFO_TEXT = {
+      pot: 'A pot for growing your good habits.',
+      bin: 'A bin for fixing your bad habits.',
+      can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
+    };
+
+    // An item: { kind, id, src, h (its box height — the box
+    // is always 32 wide), inkRight (the rightmost visible
+    // pixel, from the box's left), price (in today's dew
+    // drops), priceFont (design units) }.
+    function shopItemsFor(tab) {
+      if (tab === 'pot') {
+        return SHOP_POT_ORDER.map(id => {
+          const opt = potOptions.find(p => p.id === id);
+          const s = POT_SPRITE[id] || POT_SPRITE.clay;
+          return { kind: 'pot', id, src: opt.src, h: s.h, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
+        });
+      }
+      if (tab === 'bin') {
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkRight: 19, price: 0, priceFont: 8 }];
+      }
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkRight: 25, price: 1, priceFont: 8 }];
+    }
+
+    function shopPriceHTML(item) {
+      if (item.price === 0) return 'FREE';
+      return String(item.price) + '<img src="assets/bullet-point.png" alt="">';
+    }
+
+    function renderShop() {
+      if (!shopGrid) return;
+      shopGrid.innerHTML = '';
+      hideShopInfoIcon();
+      const items = shopItemsFor(shopTab);
+      const pageCount = Math.max(1, Math.ceil(items.length / SHOP_PAGE_SIZE));
+      if (shopPage >= pageCount) shopPage = pageCount - 1;
+      const pageItems = items.slice(shopPage * SHOP_PAGE_SIZE, (shopPage + 1) * SHOP_PAGE_SIZE);
+      pageItems.forEach((item, i) => {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const left = SHOP_COL_LEFT[col];
+        const plankTop = SHOP_PLANK_TOP[row];
+        const plank = document.createElement('img');
+        plank.classList.add('shop-plank');
+        plank.src = 'assets/ui-shop-unit2.png';
+        plank.alt = '';
+        plank.style.left = `calc(${left - 2}px * var(--scale))`;
+        plank.style.top = `calc(${plankTop}px * var(--scale))`;
+        shopGrid.appendChild(plank);
+        const btn = document.createElement('button');
+        btn.classList.add('shop-item');
+        btn.setAttribute('type', 'button');
+        btn.style.left = `calc(${left}px * var(--scale))`;
+        btn.style.top = `calc(${plankTop - item.h}px * var(--scale))`;
+        btn.style.height = `calc(${item.h}px * var(--scale))`;
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = '';
+        btn.appendChild(img);
+        btn.addEventListener('click', () => buyShopItem(item));
+        btn.addEventListener('pointerenter', () => showShopInfoIcon(item, left, plankTop - item.h));
+        btn.addEventListener('pointerleave', scheduleHideShopInfoIcon);
+        shopGrid.appendChild(btn);
+        const price = document.createElement('div');
+        price.classList.add('shop-price');
+        price.style.left = `calc(${left - 2}px * var(--scale))`;
+        price.style.top = `calc(${plankTop + 2.5}px * var(--scale))`;
+        price.style.fontSize = `calc(${item.priceFont}px * var(--scale))`;
+        price.innerHTML = shopPriceHTML(item);
+        shopGrid.appendChild(price);
+      });
+      // The page arrows appear only when there is a page to
+      // scroll to (at his word).
+      if (shopPrevBtn) shopPrevBtn.hidden = !(shopPage > 0);
+      if (shopNextBtn) shopNextBtn.hidden = !(shopPage < pageCount - 1);
+    }
+
+    // The hover "?": one shared button, moved beside the
+    // hovered item — its ink starts 3 units right of the
+    // item's rightmost visible pixel (the icon's own ink
+    // starts 2 into its 8-unit box, so the box sits 1 unit
+    // past the ink gap), 1 unit below the item's top.
+    function showShopInfoIcon(item, itemLeft, itemTop) {
+      if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
+      shopIconItem = item;
+      if (!shopInfoIcon) return;
+      shopInfoIcon.style.left = `calc(${itemLeft + item.inkRight + 1}px * var(--scale))`;
+      shopInfoIcon.style.top = `calc(${itemTop + 1}px * var(--scale))`;
+      shopInfoIcon.hidden = false;
+    }
+
+    function scheduleHideShopInfoIcon() {
+      if (shopIconTimer) clearTimeout(shopIconTimer);
+      // A short grace, like the petal popup's, so the pointer
+      // can cross onto the "?" itself without it vanishing.
+      shopIconTimer = setTimeout(hideShopInfoIcon, 120);
+    }
+
+    function hideShopInfoIcon() {
+      if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
+      shopIconItem = null;
+      if (shopInfoIcon) shopInfoIcon.hidden = true;
+    }
+
+    function openShopInfo(item) {
+      shopInfoItem = item;
+      hideShopInfoIcon();
+      const img = document.getElementById('shop-info-img');
+      if (img) {
+        img.src = item.src;
+        // The item stands in the frame: a pot's base sits on
+        // the frame's inner shelf (32.5 down the frame), the
+        // bin nearly fills it (base 35 down), the can centres.
+        let top;
+        if (item.kind === 'bin') top = 39.48 + 35 - item.h;
+        else if (item.kind === 'can') top = 39.48 + (37 - item.h) / 2;
+        else top = 39.48 + 32.5 - item.h;
+        img.style.left = 'calc(112px * var(--scale))';
+        img.style.top = `calc(${top}px * var(--scale))`;
+        img.style.width = 'calc(32px * var(--scale))';
+        img.style.height = `calc(${item.h}px * var(--scale))`;
+      }
+      const price = document.getElementById('shop-info-price');
+      if (price) price.innerHTML = shopPriceHTML(item);
+      const desc = document.getElementById('shop-info-desc');
+      if (desc) desc.textContent = SHOP_INFO_TEXT[item.kind];
+      if (shopGrid) shopGrid.hidden = true;
+      if (shopPrevBtn) shopPrevBtn.hidden = true;
+      if (shopNextBtn) shopNextBtn.hidden = true;
+      if (shopInfo) shopInfo.hidden = false;
+    }
+
+    function closeShopInfo() {
+      shopInfoItem = null;
+      if (shopInfo) shopInfo.hidden = true;
+      if (shopGrid) shopGrid.hidden = false;
+      renderShop(); // restores the page arrows for the grid
+    }
+
+    function buyShopItem(item) {
+      if (item.kind === 'pot') {
+        const pot = addPot();
+        if (!pot) return; // both shelves are full
+        if (item.id !== 'clay') applyPotType(pot, item.id);
+        saveGarden();
+      } else if (item.kind === 'bin') {
+        addBin(); // saves itself; a full shelf just says no
+      } else if (item.kind === 'can') {
+        if (collectedDewTotal() < item.price) return; // not enough of today's dew
+        const can = addCan();
+        if (!can) return; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+      }
+    }
+
+    function setShopTab(tab) {
+      shopTab = tab;
+      shopPage = 0;
+      if (shopInfoItem) closeShopInfo();
+      else renderShop();
+    }
+
+    function openShopModal() {
+      if (!shopModal) return;
+      closePlantDetailsModal();
+      hideNamePopup();
+      shopTab = 'pot';
+      shopPage = 0;
+      shopInfoItem = null;
+      if (shopInfo) shopInfo.hidden = true;
+      if (shopGrid) shopGrid.hidden = false;
+      renderShop();
+      shopModal.classList.remove('is-closing');
+      shopModal.classList.add('is-open');
+      shopModal.setAttribute('aria-hidden', 'false');
+      if (stageEl) stageEl.classList.add('shop-open');
+    }
+
+    function closeShopModal() {
+      if (!shopModal || !shopModal.classList.contains('is-open') || shopModal.classList.contains('is-closing')) return;
+      playSfx('close');
+      hideShopInfoIcon();
+      shopModal.classList.remove('is-open');
+      shopModal.classList.add('is-closing');
+      shopModal.setAttribute('aria-hidden', 'true');
+      if (stageEl) stageEl.classList.remove('shop-open');
+      function onAnimationEnd(e) {
+        if (e.animationName === 'ap-fall-fade-out') {
+          shopModal.classList.remove('is-closing');
+          shopModal.removeEventListener('animationend', onAnimationEnd);
+        }
+      }
+      shopModal.addEventListener('animationend', onAnimationEnd);
+    }
+
+    document.getElementById('ui-shop')?.addEventListener('click', openShopModal);
+    document.getElementById('shop-close')?.addEventListener('click', closeShopModal);
+    document.getElementById('shop-tab-pot')?.addEventListener('click', () => setShopTab('pot'));
+    document.getElementById('shop-tab-bin')?.addEventListener('click', () => setShopTab('bin'));
+    document.getElementById('shop-tab-misc')?.addEventListener('click', () => setShopTab('misc'));
+    if (shopPrevBtn) shopPrevBtn.addEventListener('click', () => { if (shopPage > 0) { shopPage--; renderShop(); } });
+    if (shopNextBtn) shopNextBtn.addEventListener('click', () => { shopPage++; renderShop(); });
+    if (shopInfoIcon) {
+      shopInfoIcon.addEventListener('pointerenter', () => { if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; } });
+      shopInfoIcon.addEventListener('pointerleave', scheduleHideShopInfoIcon);
+      shopInfoIcon.addEventListener('click', () => { if (shopIconItem) openShopInfo(shopIconItem); });
+    }
+    document.getElementById('shop-back')?.addEventListener('click', closeShopInfo);
 
     // One day's drops, kept as a list of records — one per
     // fallen petal: { t, b, note }, when the petal was picked
@@ -10008,10 +11108,11 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState
+      return !!(dragState || binDragState || canDragState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
-        || binPage.classList.contains('is-open'));
+        || binPage.classList.contains('is-open')
+        || shopModal.classList.contains('is-open'));
     }
 
     // ---------- Hover name tag ----------
