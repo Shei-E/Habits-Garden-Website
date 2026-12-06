@@ -3258,6 +3258,17 @@ body {
   font-size: calc(5px * var(--scale));
   line-height: 1;
   color: #000;
+  /* A 1-unit outline in his tan, so the text reads
+     against the plants and shelves behind it. */
+  text-shadow:
+    calc(1px * var(--scale)) 0 0 #e1bf89,
+    calc(-1px * var(--scale)) 0 0 #e1bf89,
+    0 calc(1px * var(--scale)) 0 #e1bf89,
+    0 calc(-1px * var(--scale)) 0 #e1bf89,
+    calc(1px * var(--scale)) calc(1px * var(--scale)) 0 #e1bf89,
+    calc(-1px * var(--scale)) calc(1px * var(--scale)) 0 #e1bf89,
+    calc(1px * var(--scale)) calc(-1px * var(--scale)) 0 #e1bf89,
+    calc(-1px * var(--scale)) calc(-1px * var(--scale)) 0 #e1bf89;
   white-space: nowrap;
   pointer-events: none;
   /* Bobbing like the tutorial text (hint-bob), with the
