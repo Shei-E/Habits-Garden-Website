@@ -1137,7 +1137,7 @@ body {
 
 /* The shop's own dew display, at the design's top right:
    the ui-currency2 drop on its own (no pill bar behind it),
-   with a "x<count>" beside it, centred on the drop's ink. */
+   with the count beside it, centred on the drop's ink. */
 .shop-dew {
   position: absolute;
   left: calc(173.68px * var(--scale));
@@ -3975,7 +3975,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <div class="shop-container">
         <img class="shop-panel" src="assets/ui-plant-1.png" alt="">
         <img class="shop-logo" src="assets/shop-logo.png" alt="">
-        <div class="shop-dew"><img src="assets/ui-currency2.png" alt=""><span class="shop-dew-count" id="shop-dew-count">×0</span></div>
+        <div class="shop-dew"><img src="assets/ui-currency2.png" alt=""><span class="shop-dew-count" id="shop-dew-count">0</span></div>
         <button class="shop-tab" id="shop-tab-pot" type="button" aria-label="Pots"><img src="assets/ui-shop-pot.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-bin" type="button" aria-label="Bins"><img src="assets/ui-shop-bin.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
@@ -9160,26 +9160,27 @@ document.body.innerHTML = HG_MARKUP;
     };
 
     // An item: { kind, id, src, h (its box height — the box
-    // is always 32 wide), inkTop (the first visible pixel's
-    // offset from the box's top), inkRight (the rightmost
-    // visible pixel, from the box's left), price (in today's
-    // dew drops), priceFont (design units) }. A pot's canvas
-    // is all ink, but the bin's jar sits at the bottom of
-    // its 48-tall box (ink from 36) and the can's ink starts
-    // 21 down its box — the hover "?" aligns to the ink, not
-    // the box, so it doesn't float above the artwork.
+    // is always 32 wide), inkLeft / inkTop / inkW / inkH (the
+    // visible ink's box inside the item box), inkRight (the
+    // rightmost visible pixel, from the box's left), price
+    // (in today's dew drops), priceFont (design units) }.
+    // A pot's canvas is all ink, but the bin's jar is a
+    // small 6x12 at the bottom of its 48-tall box and the
+    // can's ink is 17x11 starting 21 down — the item's
+    // hitbox is clipped to the ink (see renderShop), and the
+    // hover "?" aligns to the ink, not the box.
     function shopItemsFor(tab) {
       if (tab === 'pot') {
         return SHOP_POT_ORDER.map(id => {
           const opt = potOptions.find(p => p.id === id);
           const s = POT_SPRITE[id] || POT_SPRITE.clay;
-          return { kind: 'pot', id, src: opt.src, h: s.h, inkTop: 0, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
+          return { kind: 'pot', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
         });
       }
       if (tab === 'bin') {
-        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkTop: 36, inkRight: 19, price: 0, priceFont: 8 }];
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, inkRight: 19, price: 0, priceFont: 8 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkTop: 21, inkRight: 25, price: 1, priceFont: 8 }];
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkLeft: 8, inkTop: 21, inkW: 17, inkH: 11, inkRight: 25, price: 1, priceFont: 8 }];
     }
 
     function shopPriceHTML(item) {
@@ -9195,7 +9196,7 @@ document.body.innerHTML = HG_MARKUP;
     function syncShopDew() {
       const el = document.getElementById('shop-dew-count');
       if (!el) return;
-      el.textContent = '×' + String(collectedDewTotal() - dewInFlight);
+      el.textContent = String(collectedDewTotal() - dewInFlight);
       if (pots.some(pot => (parseInt(pot.dataset.dewToday || '0', 10) || 0) < 0)) {
         el.classList.add('is-penalty');
       } else {
@@ -9229,6 +9230,10 @@ document.body.innerHTML = HG_MARKUP;
         btn.style.left = `calc(${left}px * var(--scale))`;
         btn.style.top = `calc(${plankTop - item.h}px * var(--scale))`;
         btn.style.height = `calc(${item.h}px * var(--scale))`;
+        // The clickable area is the visible sprite, not the
+        // whole box — the bin's jar is only 6x12 of its 32x48
+        // box, so most of the box is empty air.
+        btn.style.clipPath = `inset(calc(${item.inkTop}px * var(--scale)) calc(${32 - item.inkLeft - item.inkW}px * var(--scale)) calc(${item.h - item.inkTop - item.inkH}px * var(--scale)) calc(${item.inkLeft}px * var(--scale)))`;
         const img = document.createElement('img');
         img.src = item.src;
         img.alt = '';
