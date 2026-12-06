@@ -9144,6 +9144,9 @@ document.body.innerHTML = HG_MARKUP;
 
     const SHOP_COL_LEFT = [64.87, 113, 159.13];
     const SHOP_PLANK_TOP = [54.84, 83.33, 112.33];
+    // The hover "?"'s top for each row, from his design —
+    // one fixed value per row, whichever item is hovered.
+    const SHOP_INFO_TOP = [44.68, 73.33, 102.82];
     const SHOP_PAGE_SIZE = 9;
     const SHOP_POT_ORDER = [
       'orange', 'orange-smaller', 'orange-smallest',
@@ -9239,7 +9242,7 @@ document.body.innerHTML = HG_MARKUP;
         img.alt = '';
         btn.appendChild(img);
         btn.addEventListener('click', () => buyShopItem(item));
-        btn.addEventListener('pointerenter', () => showShopInfoIcon(item, left, plankTop - item.h));
+        btn.addEventListener('pointerenter', () => showShopInfoIcon(item, left, row));
         btn.addEventListener('pointerleave', scheduleHideShopInfoIcon);
         shopGrid.appendChild(btn);
         const price = document.createElement('div');
@@ -9260,16 +9263,15 @@ document.body.innerHTML = HG_MARKUP;
     // hovered item — its ink starts 3 units right of the
     // item's rightmost visible pixel (the icon's own ink
     // starts 2 into its 8-unit box, so the box sits 1 unit
-    // past the ink gap), and its top sits 1 unit below the
-    // item's first visible pixel (the ink top, not the box
-    // top — the bin's and can's ink starts well down their
-    // boxes).
-    function showShopInfoIcon(item, itemLeft, itemTop) {
+    // past the ink gap), and its top is the hovered row's
+    // fixed value from the design (SHOP_INFO_TOP), the same
+    // for every item in the row.
+    function showShopInfoIcon(item, itemLeft, row) {
       if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
       shopIconItem = item;
       if (!shopInfoIcon) return;
       shopInfoIcon.style.left = `calc(${itemLeft + item.inkRight + 1}px * var(--scale))`;
-      shopInfoIcon.style.top = `calc(${itemTop + item.inkTop + 1}px * var(--scale))`;
+      shopInfoIcon.style.top = `calc(${SHOP_INFO_TOP[row] || SHOP_INFO_TOP[0]}px * var(--scale))`;
       shopInfoIcon.hidden = false;
     }
 
