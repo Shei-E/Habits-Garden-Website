@@ -458,7 +458,7 @@ body {
 .ui-shop {
   position: fixed;
   top: calc(21px * var(--scale));
-  right: calc(3.5px * var(--scale));
+  right: calc(8.5px * var(--scale));
   width: calc(36px * var(--scale));
   height: calc(24px * var(--scale));
   padding: 0;
