@@ -453,15 +453,17 @@ body {
    rest of the corner stack when the intro finishes. */
 /* The shop button: his ui-shop-pill sprite — a 17x17
    potted-sprout icon (he replaced the pill artwork with
-   it) — at x1 (its natural 17 units), sitting left of the
-   currency pill, vertically centred on it (at his marked
-   spot). It reveals with the corner stack. */
+   it) — at x0.75 like the pills (the currency and account
+   pills are 48-wide artwork shown at 36), so 12.75 units,
+   sitting left of the currency pill, vertically centred
+   on it (at his marked spot). It reveals with the corner
+   stack. */
 .ui-shop {
   position: fixed;
-  top: calc(2.5px * var(--scale));
-  right: calc(41px * var(--scale));
-  width: calc(17px * var(--scale));
-  height: calc(17px * var(--scale));
+  top: calc(4.625px * var(--scale));
+  right: calc(43.125px * var(--scale));
+  width: calc(12.75px * var(--scale));
+  height: calc(12.75px * var(--scale));
   padding: 0;
   border: 0;
   background: none;
