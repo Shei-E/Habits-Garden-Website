@@ -460,8 +460,8 @@ body {
    stack. */
 .ui-shop {
   position: fixed;
-  top: calc(4.625px * var(--scale));
-  right: calc(43.125px * var(--scale));
+  top: calc(3.625px * var(--scale));
+  right: calc(39.125px * var(--scale));
   width: calc(12.75px * var(--scale));
   height: calc(12.75px * var(--scale));
   padding: 0;
