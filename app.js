@@ -453,16 +453,15 @@ body {
    rest of the corner stack when the intro finishes. */
 /* The shop button: his ui-shop-pill sprite — a 17x17
    potted-sprout icon (he replaced the pill artwork with
-   it) — in the same 36x24 box as the other pills (the
-   square icon fits inside it undistorted), its left edge
-   2 units left of the currency pill's left edge, below
-   the add-a-pot / add-a-bin buttons. */
+   it) — at x1 (its natural 17 units), sitting left of the
+   currency pill, vertically centred on it (at his marked
+   spot). It reveals with the corner stack. */
 .ui-shop {
   position: fixed;
-  top: calc(41px * var(--scale));
-  right: calc(5.5px * var(--scale));
-  width: calc(36px * var(--scale));
-  height: calc(24px * var(--scale));
+  top: calc(2.5px * var(--scale));
+  right: calc(41px * var(--scale));
+  width: calc(17px * var(--scale));
+  height: calc(17px * var(--scale));
   padding: 0;
   border: 0;
   background: none;
@@ -476,7 +475,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   pointer-events: none;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -3207,11 +3205,12 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* Watering cans on the shelf: a 32x32 sprite (ink 17x11 at
-   (8,21), flush with the bottom), a shelf item like the pots
-   and bins — bought in the shop, placed on a shelf row, and
-   dragged around the same way. What using one does comes
-   later; for now it is furniture. */
+/* Watering cans on the shelf: a shelf item like the pots
+   and bins — bought in the shop, placed on a shelf row,
+   and dragged around the same way. Clicking one starts a
+   pick: water a plant whose previous due day went
+   unwatered, and that due date is marked as watered (see
+   the can code below). */
 .can {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3240,6 +3239,37 @@ body {
 .can:focus-visible {
   outline: 2px dashed #000;
   outline-offset: 2px;
+}
+
+/* The can's pick: a "choose a plant to water" prompt
+   floating above the can (its bottom 5 units above the
+   can's ink, centred on the can) and a down arrow over
+   each plant that can take the watering (its bottom 3
+   units above the plant's highest visible pixel). Both
+   are click-through — the pick's clicks are caught at
+   the document level. */
+.can-prompt {
+  position: absolute;
+  z-index: 67;
+  transform: translate(-50%, -100%);
+  font-family: "Tiny5", monospace;
+  font-size: calc(8px * var(--scale));
+  line-height: 1;
+  color: #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.can-arrow {
+  position: absolute;
+  z-index: 66;
+  width: calc(11px * var(--scale));
+  height: calc(11px * var(--scale));
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .can.is-dragging {
@@ -8792,12 +8822,11 @@ document.body.innerHTML = HG_MARKUP;
 
     // ---------- Watering cans: a third shelf item ----------
     // Bought in the shop for 1 of today's dew drops. For now
-    // a can is furniture, exactly like a pot or a bin: it
-    // sits on a shelf row, drags with the same rules (delete
-    // X included), blocks and is blocked by pots and bins,
-    // and rides the garden bundle. What using one does is
-    // Shusuke's to specify later; a click on a can does
-    // nothing yet.
+    // a can is a shelf item, exactly like a pot or a bin:
+    // it sits on a shelf row, drags with the same rules
+    // (delete X included), blocks and is blocked by pots
+    // and bins, and rides the garden bundle. Clicking one
+    // starts the watering pick described further down.
     // The can's artwork: his watering-can2.png is a 17x17
     // sprite (ink 10x7 at (4,10)) shown at x1, centred in
     // the 32x32 box and flush with its bottom, so its ink
@@ -8897,12 +8926,12 @@ document.body.innerHTML = HG_MARKUP;
         if (suppressCanClick) return; // the tail of a drag, not a click
         const isKeyboard = (!e.clientX && !e.clientY);
         if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
-        if (isKeyboard) return; // a can click does nothing yet
+        if (isKeyboard) { beginCanTarget(can); return; }
         // Route the click to whatever's artwork was actually
-        // clicked, like the bins do: the can itself swallows
-        // it (nothing to open yet), a bin or plant under the
-        // can's clear canvas takes it instead.
-        if (canAtPoint(e.clientX, e.clientY)) return;
+        // clicked, like the bins do: the can itself starts
+        // the watering pick, a bin or plant under the can's
+        // clear canvas takes the click instead.
+        if (canAtPoint(e.clientX, e.clientY)) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { openBin(bin); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
@@ -8932,6 +8961,166 @@ document.body.innerHTML = HG_MARKUP;
       removeCan(can);
       saveGarden();
     }
+
+    // ---------- Using a watering can (his spec) ----------
+    // Clicking a can starts a pick: a "choose a plant to
+    // water" prompt appears 5 units above the can, and a
+    // down arrow appears 3 units above the highest visible
+    // pixel of every eligible plant — one whose previous
+    // due day is marked as an x (it went unwatered).
+    // Clicking an eligible plant waters it: the watering
+    // and sparkle animations play, and the latest due date
+    // is marked as watered even though today is not a due
+    // day — the missed watering now counts, so a plant the
+    // miss killed revives and the growth counter goes up,
+    // exactly as the pd-water handler applies a watering.
+    // Clicking anything else (or Escape) cancels the pick.
+    let canTargetState = null;
+
+    // The most recent due date before today that went
+    // unwatered — the date a can watering would mark — or
+    // null when the plant's previous due day was watered
+    // (or it has no past due day yet). Reads the streak the
+    // game itself computes, so "marked as an x" means
+    // exactly what the streak bar shows.
+    function canTargetDate(pot) {
+      if (!pot || !pot.classList.contains('has-plant')) return null;
+      const streak = calculateStreak(pot);
+      let opps = [];
+      try { opps = JSON.parse(pot.dataset.streakOppDates || '[]'); } catch (e) { }
+      const todayIso = getLocalDateStr(getGameDate());
+      for (let i = opps.length - 1; i >= 0; i--) {
+        if (opps[i] < todayIso) return streak[i] === 'x' ? opps[i] : null;
+      }
+      return null;
+    }
+
+    function canEligiblePlants() {
+      return pots.filter(pot => canTargetDate(pot));
+    }
+
+    function beginCanTarget(can) {
+      const eligible = canEligiblePlants();
+      if (!eligible.length) return;
+      endCanTarget();
+      closePlantDetailsModal();
+      hideNamePopup();
+      const els = [];
+      const pos = getCanPos(can);
+      const prompt = document.createElement('div');
+      prompt.classList.add('can-prompt');
+      prompt.textContent = 'choose a plant to water';
+      prompt.style.left = `calc(${pos.left + 16}px * var(--scale))`;
+      prompt.style.top = `calc(${SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5}px * var(--scale))`;
+      stageEl.appendChild(prompt);
+      els.push(prompt);
+      eligible.forEach(pot => {
+        const ink = plantInkBox(pot);
+        if (!ink) return;
+        const p = getPotPos(pot);
+        const arrow = document.createElement('img');
+        arrow.classList.add('can-arrow');
+        arrow.src = 'assets/ui-arrow-down.png';
+        arrow.alt = '';
+        arrow.style.left = `calc(${p.left + ink.left + ink.w / 2 - 5.5}px * var(--scale))`;
+        arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + ink.top - 3 - 11}px * var(--scale))`;
+        stageEl.appendChild(arrow);
+        els.push(arrow);
+      });
+      canTargetState = { can, els };
+    }
+
+    function endCanTarget() {
+      if (!canTargetState) return;
+      canTargetState.els.forEach(el => el.remove());
+      canTargetState = null;
+    }
+
+    // Water a plant with the can: mark its latest missed
+    // due date as watered and apply what that watering
+    // would have done. Returns true when it watered.
+    function canWaterPlant(pot) {
+      const dateIso = canTargetDate(pot);
+      if (!dateIso) return false;
+      const isDead = getMissedOpportunitiesCount(pot) >= 1;
+      if (isDead) pot.dataset.waterCount = '0';
+      let history = [];
+      try { if (pot.dataset.waterHistory) history = JSON.parse(pot.dataset.waterHistory); } catch (e) { }
+      if (!history.includes(dateIso)) {
+        history.push(dateIso);
+        history.sort();
+        pot.dataset.waterHistory = JSON.stringify(history);
+      }
+      const [y, m, d] = dateIso.split('-').map(Number);
+      const marked = new Date(y, m - 1, d);
+      if (!pot.dataset.lastWateredDate || marked > new Date(pot.dataset.lastWateredDate)) {
+        pot.dataset.lastWateredDate = marked.toDateString();
+      }
+      pot.dataset.streak = JSON.stringify(calculateStreak(pot));
+      updatePotVisuals(pot, isDead);
+      const waterCount = (parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1;
+      pot.dataset.waterCount = String(waterCount);
+      const growThreshold = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
+      const shouldGrow = pot.dataset.stage === 'bud' && waterCount >= growThreshold;
+      playWateringAnimation(pot);
+      if (isDead) {
+        // The plant revives 0.7s after the water starts
+        // falling, like a normal watering's revive.
+        setTimeout(() => {
+          updatePotVisuals(pot);
+          const potPlant = pot.querySelector('.pot-plant');
+          if (potPlant) {
+            potPlant.classList.remove('plant-growing');
+            void potPlant.offsetWidth;
+            potPlant.classList.add('plant-growing');
+          }
+        }, 700);
+      }
+      if (shouldGrow) {
+        pot.dataset.stage = 'grown';
+        delete pot.dataset.wormBoost; // growing spends the worm's mark
+      }
+      setTimeout(() => {
+        playSparkleAnimation(pot);
+        if (shouldGrow) {
+          const potPlant = pot.querySelector('.pot-plant');
+          if (potPlant && pot.dataset.grownPlantImg) {
+            potPlant.src = pot.dataset.grownPlantImg;
+            potPlant.alt = pot.dataset.plantName || '';
+            potPlant.classList.remove('plant-growing');
+            void potPlant.offsetWidth;
+            potPlant.classList.add('plant-growing');
+          }
+        }
+      }, 700);
+      updateDewDrops();
+      saveGarden();
+      return true;
+    }
+
+    // The pick's click: an eligible plant takes the
+    // watering; anything else just cancels the pick.
+    function canTargetPick(pot) {
+      if (!canTargetState) return;
+      endCanTarget();
+      if (pot) canWaterPlant(pot);
+    }
+
+    // While the pick is up it owns the mouse: presses are
+    // swallowed so nothing drags or opens underneath, and
+    // the click resolves the pick (capture phase, so these
+    // run before the elements' own handlers).
+    document.addEventListener('pointerdown', (e) => {
+      if (canTargetState) e.stopPropagation();
+    }, true);
+    document.addEventListener('click', (e) => {
+      if (!canTargetState) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const pot = (e.clientX || e.clientY)
+        ? potAtPoint(e.clientX, e.clientY, isInPlantZone) : null;
+      canTargetPick(pot && canTargetDate(pot) ? pot : null);
+    }, true);
 
     // ---------- Drag-and-drop cans (like the bins) ----------
     let canDragState = null;
@@ -11135,7 +11324,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState
+      return !!(dragState || binDragState || canDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
@@ -11923,6 +12112,7 @@ document.body.innerHTML = HG_MARKUP;
     // Close on Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        endCanTarget();
         closeModal();
         closePlantDetailsModal();
       }
