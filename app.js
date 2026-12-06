@@ -3255,11 +3255,25 @@ body {
   z-index: 67;
   transform: translate(-50%, -100%);
   font-family: "Tiny5", monospace;
-  font-size: calc(8px * var(--scale));
+  font-size: calc(5px * var(--scale));
   line-height: 1;
   color: #000;
   white-space: nowrap;
   pointer-events: none;
+  /* Bobbing like the tutorial text (hint-bob), with the
+     centring baked into the keyframes. */
+  animation: can-bob 2s steps(1) infinite;
+}
+
+@keyframes can-bob {
+  0%,
+  100% {
+    transform: translate(-50%, -100%);
+  }
+
+  50% {
+    transform: translate(-50%, calc(-100% - 1px * var(--scale)));
+  }
 }
 
 .can-arrow {
@@ -3272,6 +3286,8 @@ body {
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  /* Bobbing like the tutorial text. */
+  animation: hint-bob 2s steps(1) infinite;
 }
 
 .can.is-dragging {
