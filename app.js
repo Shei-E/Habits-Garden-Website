@@ -453,14 +453,16 @@ body {
    rest of the corner stack when the intro finishes. */
 /* The shop button: his ui-shop-pill sprite — a 17x17
    potted-sprout icon (he replaced the pill artwork with
-   it) — shown at its natural size at the dew pill's right
-   margin, below the add-a-pot / add-a-bin buttons. */
+   it) — in the same 36x24 box as the other pills (the
+   square icon fits inside it undistorted), its left edge
+   2 units left of the currency pill's left edge, below
+   the add-a-pot / add-a-bin buttons. */
 .ui-shop {
   position: fixed;
   top: calc(41px * var(--scale));
-  right: calc(3.5px * var(--scale));
-  width: calc(17px * var(--scale));
-  height: calc(17px * var(--scale));
+  right: calc(5.5px * var(--scale));
+  width: calc(36px * var(--scale));
+  height: calc(24px * var(--scale));
   padding: 0;
   border: 0;
   background: none;
@@ -474,6 +476,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   pointer-events: none;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -3220,7 +3223,7 @@ body {
   padding: 0;
   border: 0;
   background-color: transparent;
-  background-image: url("assets/watering-can.png");
+  background-image: url("assets/watering-can2.png");
   background-position: bottom center;
   background-size: contain;
   background-repeat: no-repeat;
@@ -8797,12 +8800,13 @@ document.body.innerHTML = HG_MARKUP;
     // and rides the garden bundle. What using one does is
     // Shusuke's to specify later; a click on a can does
     // nothing yet.
-    // The can's artwork inside its 32x32 box: ink 17x11 at
-    // (8,21), flush with the bottom edge. Its detection
-    // width is 15 (the ink shrunk by 1 unit per side, like
-    // the pots).
-    const CAN_INK = { x: 8, y: 21, w: 17, h: 11 };
-    const CAN_DETECT = 15;
+    // The can's artwork: his watering-can2.png is a 17x17
+    // sprite (ink 10x7 at (4,10)) shown across the whole
+    // 32x32 box, so its ink lands at (7.5, 18.8), 18.8x13.2,
+    // flush with the bottom edge. Its detection width is
+    // the ink shrunk by 1 unit per side, like the pots.
+    const CAN_INK = { x: 7.5, y: 18.8, w: 18.8, h: 13.2 };
+    const CAN_DETECT = 17;
 
     function getCanPos(can) {
       return { left: Number(can.dataset.canLeft) || 0, row: can.dataset.canRow || 'top' };
@@ -9155,7 +9159,7 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 8 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkLeft: 8, inkTop: 21, inkW: 17, inkH: 11, price: 1, priceFont: 8 }];
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 7.5, inkTop: 18.8, inkW: 18.8, inkH: 13.2, price: 1, priceFont: 8 }];
     }
 
     function shopPriceHTML(item) {
