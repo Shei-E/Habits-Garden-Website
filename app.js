@@ -461,7 +461,7 @@ body {
 .ui-shop {
   position: fixed;
   top: calc(3.625px * var(--scale));
-  right: calc(39.125px * var(--scale));
+  right: calc(40.125px * var(--scale));
   width: calc(12.75px * var(--scale));
   height: calc(12.75px * var(--scale));
   padding: 0;
@@ -9391,7 +9391,7 @@ document.body.innerHTML = HG_MARKUP;
         });
       }
       if (tab === 'bin') {
-        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 8 }];
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 7 }];
       }
       return [{ kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 }];
     }
