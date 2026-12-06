@@ -1245,12 +1245,30 @@ body {
 
 
 
-.shop-info-frame {
+/* The framed item on the info page: the frame and the
+   item inside it are one unit — hovering grows both
+   (scale 1.1, like the pill), and clicking it buys the
+   item and closes the shop. */
+.shop-info-itembox {
   position: absolute;
   left: calc(110px * var(--scale));
   top: calc(39.48px * var(--scale));
   width: calc(36px * var(--scale));
   height: calc(37px * var(--scale));
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.shop-info-itembox:hover {
+  transform: scale(1.1);
+}
+
+.shop-info-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -1329,11 +1347,12 @@ body {
   font-size: calc(7px * var(--scale));
   line-height: 1.35;
   color: #000;
-  /* A fixed one-line height (at his word): the divider
-     and the BUY button under it then sit at the design's
-     spots whatever the text's length, and a longer text
-     (the watering can's) scrolls inside the paragraph. */
-  height: calc(9.45px * var(--scale));
+  /* The paragraph grows downward to fit its text (the
+     divider flows after it), but only so far: once it
+     would run off the panel it stops growing and scrolls
+     instead. The cap keeps the text's bottom (and the
+     divider under it) inside the panel. */
+  max-height: calc(40px * var(--scale));
   overflow-y: auto;
   overflow-x: hidden;
   pointer-events: auto;
@@ -1350,30 +1369,7 @@ body {
   background: #bcad9f;
 }
 
-/* The info page's BUY button: his design's plain "BUY"
-   text under the divider, flowing after it like the
-   divider flows after the description (for the pot's
-   one-line text it lands at the design's 107.97), centred
-   on the panel — the text column is centred 6 units right
-   of the panel's centre, so the button shifts back by
-   that much. Clicking it buys the item and closes the
-   shop. */
-.shop-buy {
-  display: block;
-  width: calc(187.76px * var(--scale));
-  margin-top: calc(8.56px * var(--scale));
-  margin-left: calc(-5.97px * var(--scale));
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: "Tiny5", monospace;
-  font-size: calc(12px * var(--scale));
-  line-height: 1;
-  color: #000;
-  text-align: center;
-  cursor: pointer;
-  pointer-events: auto;
-}
+
 
 
 
@@ -3946,13 +3942,13 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       </div>
     </div>
 
-    <!-- The shop: opened from the shop button under add-a-pot.
-         Three tabs (pots / bins / misc) page a 3x3 grid of
-         items standing on planks; clicking an item buys it
-         (pots and bins are free, the watering can costs 1 of
-         today's dew drops) and the bought thing appears on
-         the shelf. Hovering an item shows a "?" beside it
-         that opens the item's info view. The grid and the
+    <!-- The shop: opened from the shop pill under the add
+         buttons. Three tabs (pots / bins / misc) page a 3x3
+         grid of items standing on planks; clicking an item
+         opens its info view, and clicking the framed item
+         there buys it (pots and bins are free, the watering
+         can costs 1 of today's dew drops) and closes the
+         shop. The grid and the
          info view are filled in by the shop code. -->
     <div class="shop-modal" id="shop-modal" aria-hidden="true" role="dialog" aria-modal="true"
       aria-label="Shop">
@@ -3968,14 +3964,15 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         <button class="shop-arrow" id="shop-prev" type="button" aria-label="Previous page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
         <button class="shop-arrow" id="shop-next" type="button" aria-label="Next page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
         <div class="shop-info" id="shop-info" hidden>
-          <img class="shop-info-frame" src="assets/ui-shop-unit.png" alt="">
-          <img class="shop-info-img" id="shop-info-img" src="" alt="">
+          <div class="shop-info-itembox" id="shop-info-itembox">
+            <img class="shop-info-frame" src="assets/ui-shop-unit.png" alt="">
+            <img class="shop-info-img" id="shop-info-img" src="" alt="">
+          </div>
           <div class="shop-info-price" id="shop-info-price"></div>
           <button class="shop-back" id="shop-back" type="button"><img src="assets/ui-tiny-full-arrow.png" alt="">back</button>
           <div class="shop-info-text">
             <p class="shop-info-desc" id="shop-info-desc"></p>
             <div class="shop-info-line"></div>
-            <button class="shop-buy" id="shop-buy" type="button">GET</button>
           </div>
         </div>
       </div>
@@ -9109,10 +9106,10 @@ document.body.innerHTML = HG_MARKUP;
     // three sizes across, clay last), the bins tab the one
     // bin, the misc tab the watering can. Prices: pots and
     // bins are free; the can costs 1 of today's dew drops.
-    // Clicking an item opens its info page; the info page's
-    // BUY button buys the thing (an empty pot of the design
-    // / a bin / a can lands on the shelf) and closes the
-    // shop.
+    // Clicking an item opens its info page; clicking the
+    // framed item there buys the thing (an empty pot of
+    // the design / a bin / a can lands on the shelf) and
+    // closes the shop.
     const shopModal = document.getElementById('shop-modal');
     const shopGrid = document.getElementById('shop-grid');
     const shopInfo = document.getElementById('shop-info');
@@ -9220,15 +9217,13 @@ document.body.innerHTML = HG_MARKUP;
       const img = document.getElementById('shop-info-img');
       if (img) {
         img.src = item.src;
-        // The item stands in the frame: a pot's base sits on
-        // the frame's inner shelf (32.5 down the frame), the
-        // bin nearly fills it (base 35 down), the can centres.
-        let top;
-        if (item.kind === 'bin') top = 39.48 + 35 - item.h;
-        else if (item.kind === 'can') top = 39.48 + (37 - item.h) / 2;
-        else top = 39.48 + 32.5 - item.h;
-        img.style.left = 'calc(112px * var(--scale))';
-        img.style.top = `calc(${top}px * var(--scale))`;
+        // Every item stands in the frame the same way (at
+        // his word): its bottom 4 units above the frame's
+        // bottom — the frame is 37 tall, so the item's top
+        // (inside the item box) is 33 - h. The bin is taller
+        // than the frame, so it sticks out above it.
+        img.style.left = 'calc(2px * var(--scale))';
+        img.style.top = `calc(${33 - item.h}px * var(--scale))`;
         img.style.width = 'calc(32px * var(--scale))';
         img.style.height = `calc(${item.h}px * var(--scale))`;
       }
@@ -9320,10 +9315,10 @@ document.body.innerHTML = HG_MARKUP;
     if (shopPrevBtn) shopPrevBtn.addEventListener('click', () => { if (shopPage > 0) { shopPage--; renderShop(); } });
     if (shopNextBtn) shopNextBtn.addEventListener('click', () => { shopPage++; renderShop(); });
     document.getElementById('shop-back')?.addEventListener('click', closeShopInfo);
-    // The info page's BUY button: buys the item on show and
-    // closes the shop. A refused sale (full shelf, too
+    // Clicking the framed item on the info page buys it
+    // and closes the shop. A refused sale (full shelf, too
     // little dew) leaves the shop open on the info page.
-    document.getElementById('shop-buy')?.addEventListener('click', () => {
+    document.getElementById('shop-info-itembox')?.addEventListener('click', () => {
       if (shopInfoItem && buyShopItem(shopInfoItem)) closeShopModal();
     });
 
