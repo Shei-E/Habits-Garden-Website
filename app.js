@@ -478,12 +478,7 @@ body {
   transform: scale(1.1);
 }
 
-/* While the shop is open, the currency pill rides above the
-   shop panel: the design shows the player's live drop count
-   at the panel's top right, which is the pill's own spot. */
-.home-screen.shop-open .ui-currency {
-  z-index: 110;
-}
+
 
 /* Account pill: top left of the SCREEN, mirroring the currency
    pill at the top right — same element top (-1), and its ink sits
@@ -1126,6 +1121,50 @@ body {
 .shop-info {
   position: absolute;
   inset: 0;
+  /* The layers themselves take no clicks: they cover the
+     whole panel, and the tabs and close button sit UNDER
+     them in the markup — only their interactive children
+     (the items, the back link) catch the pointer, so the
+     chrome stays clickable. */
+  pointer-events: none;
+}
+
+/* The shop's own dew display, at the design's top right:
+   the currency pill's sprite at its natural 48x32, with the
+   live count right-aligned into its blank right half, like
+   the pill's own count. */
+.shop-dew {
+  position: absolute;
+  left: calc(173.68px * var(--scale));
+  top: calc(9.11px * var(--scale));
+  width: calc(48px * var(--scale));
+  height: calc(32px * var(--scale));
+  pointer-events: none;
+}
+
+.shop-dew img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.shop-dew-count {
+  position: absolute;
+  top: calc(16px * var(--scale));
+  right: calc(2.5px * var(--scale));
+  transform: translateY(-50%);
+  font-family: "Tiny5", monospace;
+  font-size: calc(8px * var(--scale));
+  line-height: 1;
+  color: #000;
+}
+
+.shop-dew-count.is-penalty {
+  color: #465456;
 }
 
 .shop-plank {
@@ -1146,6 +1185,7 @@ body {
   border: 0;
   background: none;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .shop-item img {
@@ -1297,6 +1337,7 @@ body {
   position: absolute;
   left: calc(81.48px * var(--scale));
   top: calc(68.48px * var(--scale));
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: calc(2px * var(--scale));
@@ -3928,6 +3969,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <div class="shop-container">
         <img class="shop-panel" src="assets/ui-plant-1.png" alt="">
         <img class="shop-logo" src="assets/shop-logo.png" alt="">
+        <div class="shop-dew"><img src="assets/ui-currency.png" alt=""><span class="shop-dew-count" id="shop-dew-count">0</span></div>
         <button class="shop-tab" id="shop-tab-pot" type="button" aria-label="Pots"><img src="assets/ui-shop-pot.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-bin" type="button" aria-label="Bins"><img src="assets/ui-shop-bin.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
@@ -6042,6 +6084,8 @@ document.body.innerHTML = HG_MARKUP;
           el.classList.remove('is-penalty');
         }
       }
+      // The shop's own dew display shows the same count.
+      syncShopDew();
       pots.forEach(pot => { renderDew(pot); renderGrowHint(pot); });
     }
 
@@ -9137,6 +9181,22 @@ document.body.innerHTML = HG_MARKUP;
       return String(item.price) + '<img src="assets/bullet-point.png" alt="">';
     }
 
+    // The shop's dew display mirrors the currency pill's
+    // count exactly (same tally, same hold-back for drops
+    // still in flight, same penalty colour). Called from
+    // updateDewDrops, so it stays live while the shop is
+    // open; the element only exists inside the shop panel.
+    function syncShopDew() {
+      const el = document.getElementById('shop-dew-count');
+      if (!el) return;
+      el.textContent = String(collectedDewTotal() - dewInFlight);
+      if (pots.some(pot => (parseInt(pot.dataset.dewToday || '0', 10) || 0) < 0)) {
+        el.classList.add('is-penalty');
+      } else {
+        el.classList.remove('is-penalty');
+      }
+    }
+
     function renderShop() {
       if (!shopGrid) return;
       shopGrid.innerHTML = '';
@@ -9285,10 +9345,10 @@ document.body.innerHTML = HG_MARKUP;
       if (shopInfo) shopInfo.hidden = true;
       if (shopGrid) shopGrid.hidden = false;
       renderShop();
+      syncShopDew();
       shopModal.classList.remove('is-closing');
       shopModal.classList.add('is-open');
       shopModal.setAttribute('aria-hidden', 'false');
-      if (stageEl) stageEl.classList.add('shop-open');
     }
 
     function closeShopModal() {
@@ -9298,7 +9358,6 @@ document.body.innerHTML = HG_MARKUP;
       shopModal.classList.remove('is-open');
       shopModal.classList.add('is-closing');
       shopModal.setAttribute('aria-hidden', 'true');
-      if (stageEl) stageEl.classList.remove('shop-open');
       function onAnimationEnd(e) {
         if (e.animationName === 'ap-fall-fade-out') {
           shopModal.classList.remove('is-closing');
