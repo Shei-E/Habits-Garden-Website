@@ -451,22 +451,34 @@ body {
    real shop button sprite to the repo — then this becomes a
    background-image button like the others. Revealed with the
    rest of the corner stack when the intro finishes. */
+/* The shop button: his ui-shop-pill sprite (the currency
+   pill's shell with "Shop" written in it), shown exactly
+   like the dew pill — the same 36x24 box at the pill's own
+   right margin — below the add-a-pot / add-a-bin buttons. */
 .ui-shop {
   position: fixed;
   top: calc(41px * var(--scale));
-  right: calc(2.75px * var(--scale));
-  width: calc(21px * var(--scale));
+  right: calc(3.5px * var(--scale));
+  width: calc(36px * var(--scale));
   height: calc(24px * var(--scale));
   padding: 0;
-  border: calc(1px * var(--scale)) solid rgba(0, 0, 0, 0.4);
-  background: rgba(255, 255, 255, 0.4);
-  font-family: "Tiny5", monospace;
-  font-size: calc(7px * var(--scale));
-  color: #000;
+  border: 0;
+  background: none;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.ui-shop-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .ui-shop.is-visible {
@@ -1043,6 +1055,10 @@ body {
 .shop-container {
   position: absolute;
   inset: 0;
+  /* The whole menu sits 5 units left of the design's
+     placement (at his word) — everything inside shifts
+     together. */
+  transform: translateX(calc(-5px * var(--scale)));
 }
 
 .shop-panel {
@@ -1133,44 +1149,6 @@ body {
      (the items, the back link) catch the pointer, so the
      chrome stays clickable. */
   pointer-events: none;
-}
-
-/* The shop's own dew display, at the design's top right:
-   the ui-currency2 drop on its own (no pill bar behind it),
-   with the count beside it, centred on the drop's ink. */
-.shop-dew {
-  position: absolute;
-  left: calc(173.68px * var(--scale));
-  top: calc(9.11px * var(--scale));
-  width: calc(48px * var(--scale));
-  height: calc(32px * var(--scale));
-  pointer-events: none;
-}
-
-.shop-dew img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: -webkit-crisp-edges;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-.shop-dew-count {
-  position: absolute;
-  left: calc(25px * var(--scale));
-  top: calc(15px * var(--scale));
-  transform: translateY(-50%);
-  font-family: "Tiny5", monospace;
-  font-size: calc(8px * var(--scale));
-  line-height: 1;
-  color: #000;
-  white-space: nowrap;
-}
-
-.shop-dew-count.is-penalty {
-  color: #465456;
 }
 
 .shop-plank {
@@ -1265,34 +1243,7 @@ body {
   display: none;
 }
 
-/* The "?" that appears beside a hovered item: its ink starts
-   3 units right of the item's rightmost visible pixel (the
-   positioning is done in JS, which knows each item's ink). */
-.shop-info-icon {
-  position: absolute;
-  width: calc(8px * var(--scale));
-  height: calc(8px * var(--scale));
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  z-index: 3;
-}
 
-.shop-info-icon img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  image-rendering: -webkit-crisp-edges;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-
-.shop-info-icon[hidden] {
-  display: none;
-}
 
 .shop-info-frame {
   position: absolute;
@@ -1389,6 +1340,31 @@ body {
   width: calc(192.79px * var(--scale));
   height: calc(1px * var(--scale));
   background: #bcad9f;
+}
+
+/* The info page's BUY button: his design's plain "BUY"
+   text under the divider, flowing after it like the
+   divider flows after the description (for the pot's
+   one-line text it lands at the design's 107.97), centred
+   on the panel — the text column is centred 6 units right
+   of the panel's centre, so the button shifts back by
+   that much. Clicking it buys the item and closes the
+   shop. */
+.shop-buy {
+  display: block;
+  width: calc(187.76px * var(--scale));
+  margin-top: calc(8.56px * var(--scale));
+  margin-left: calc(-5.97px * var(--scale));
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: "Tiny5", monospace;
+  font-size: calc(12px * var(--scale));
+  line-height: 1;
+  color: #000;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 
@@ -3896,7 +3872,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
          Each press adds an empty bin (a jar for a bad-habit flower)
          to the first free shelf slot. -->
     <button class="ui-addbin" id="ui-addbin" type="button" aria-label="Add a bin"></button>
-    <button class="ui-shop" id="ui-shop" type="button" aria-label="Shop">shop</button>
+    <button class="ui-shop" id="ui-shop" type="button" aria-label="Shop"><img class="ui-shop-img" src="assets/ui-shop-pill.png" alt=""></button>
 
     <!-- Account pill: top left of the screen, mirroring the
          currency pill's margins. Unlike the rest of the corner
@@ -3975,7 +3951,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <div class="shop-container">
         <img class="shop-panel" src="assets/ui-plant-1.png" alt="">
         <img class="shop-logo" src="assets/shop-logo.png" alt="">
-        <div class="shop-dew"><img src="assets/ui-currency2.png" alt=""><span class="shop-dew-count" id="shop-dew-count">0</span></div>
+
         <button class="shop-tab" id="shop-tab-pot" type="button" aria-label="Pots"><img src="assets/ui-shop-pot.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-bin" type="button" aria-label="Bins"><img src="assets/ui-shop-bin.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
@@ -3983,7 +3959,6 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         <div class="shop-grid" id="shop-grid"></div>
         <button class="shop-arrow" id="shop-prev" type="button" aria-label="Previous page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
         <button class="shop-arrow" id="shop-next" type="button" aria-label="Next page" hidden><img src="assets/ui-tiny-arrow-1.png" alt=""></button>
-        <button class="shop-info-icon" id="shop-info-icon" type="button" aria-label="About this item" hidden><img src="assets/info.png" alt=""></button>
         <div class="shop-info" id="shop-info" hidden>
           <img class="shop-info-frame" src="assets/ui-shop-unit.png" alt="">
           <img class="shop-info-img" id="shop-info-img" src="" alt="">
@@ -3992,6 +3967,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <div class="shop-info-text">
             <p class="shop-info-desc" id="shop-info-desc"></p>
             <div class="shop-info-line"></div>
+            <button class="shop-buy" id="shop-buy" type="button">BUY</button>
           </div>
         </div>
       </div>
@@ -6090,8 +6066,6 @@ document.body.innerHTML = HG_MARKUP;
           el.classList.remove('is-penalty');
         }
       }
-      // The shop's own dew display shows the same count.
-      syncShopDew();
       pots.forEach(pot => { renderDew(pot); renderGrowHint(pot); });
     }
 
@@ -9127,26 +9101,21 @@ document.body.innerHTML = HG_MARKUP;
     // three sizes across, clay last), the bins tab the one
     // bin, the misc tab the watering can. Prices: pots and
     // bins are free; the can costs 1 of today's dew drops.
-    // Buying puts the thing on the shelf there and then (an
-    // empty pot of the design / a bin / a can) and the shop
-    // stays open.
+    // Clicking an item opens its info page; the info page's
+    // BUY button buys the thing (an empty pot of the design
+    // / a bin / a can lands on the shelf) and closes the
+    // shop.
     const shopModal = document.getElementById('shop-modal');
     const shopGrid = document.getElementById('shop-grid');
     const shopInfo = document.getElementById('shop-info');
-    const shopInfoIcon = document.getElementById('shop-info-icon');
     const shopPrevBtn = document.getElementById('shop-prev');
     const shopNextBtn = document.getElementById('shop-next');
     let shopTab = 'pot';
     let shopPage = 0;
     let shopInfoItem = null; // the item on the info view, or null on the grid
-    let shopIconItem = null; // the item the hover "?" currently belongs to
-    let shopIconTimer = null;
 
     const SHOP_COL_LEFT = [64.87, 113, 159.13];
     const SHOP_PLANK_TOP = [54.84, 83.33, 112.33];
-    // The hover "?"'s top for each row, from his design —
-    // one fixed value per row, whichever item is hovered.
-    const SHOP_INFO_TOP = [44.68, 73.33, 102.82];
     const SHOP_PAGE_SIZE = 9;
     const SHOP_POT_ORDER = [
       'orange', 'orange-smaller', 'orange-smallest',
@@ -9164,26 +9133,24 @@ document.body.innerHTML = HG_MARKUP;
 
     // An item: { kind, id, src, h (its box height — the box
     // is always 32 wide), inkLeft / inkTop / inkW / inkH (the
-    // visible ink's box inside the item box), inkRight (the
-    // rightmost visible pixel, from the box's left), price
-    // (in today's dew drops), priceFont (design units) }.
+    // visible ink's box inside the item box), price (in
+    // today's dew drops), priceFont (design units) }.
     // A pot's canvas is all ink, but the bin's jar is a
     // small 6x12 at the bottom of its 48-tall box and the
     // can's ink is 17x11 starting 21 down — the item's
-    // hitbox is clipped to the ink (see renderShop), and the
-    // hover "?" aligns to the ink, not the box.
+    // hitbox is clipped to the ink (see renderShop).
     function shopItemsFor(tab) {
       if (tab === 'pot') {
         return SHOP_POT_ORDER.map(id => {
           const opt = potOptions.find(p => p.id === id);
           const s = POT_SPRITE[id] || POT_SPRITE.clay;
-          return { kind: 'pot', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, inkRight: (32 + s.w) / 2, price: 0, priceFont: 7 };
+          return { kind: 'pot', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, price: 0, priceFont: 7 };
         });
       }
       if (tab === 'bin') {
-        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, inkRight: 19, price: 0, priceFont: 8 }];
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 8 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkLeft: 8, inkTop: 21, inkW: 17, inkH: 11, inkRight: 25, price: 1, priceFont: 8 }];
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can.png', h: 32, inkLeft: 8, inkTop: 21, inkW: 17, inkH: 11, price: 1, priceFont: 8 }];
     }
 
     function shopPriceHTML(item) {
@@ -9191,26 +9158,9 @@ document.body.innerHTML = HG_MARKUP;
       return String(item.price) + '<img src="assets/bullet-point.png" alt="">';
     }
 
-    // The shop's dew display mirrors the currency pill's
-    // count exactly (same tally, same hold-back for drops
-    // still in flight, same penalty colour). Called from
-    // updateDewDrops, so it stays live while the shop is
-    // open; the element only exists inside the shop panel.
-    function syncShopDew() {
-      const el = document.getElementById('shop-dew-count');
-      if (!el) return;
-      el.textContent = String(collectedDewTotal() - dewInFlight);
-      if (pots.some(pot => (parseInt(pot.dataset.dewToday || '0', 10) || 0) < 0)) {
-        el.classList.add('is-penalty');
-      } else {
-        el.classList.remove('is-penalty');
-      }
-    }
-
     function renderShop() {
       if (!shopGrid) return;
       shopGrid.innerHTML = '';
-      hideShopInfoIcon();
       const items = shopItemsFor(shopTab);
       const pageCount = Math.max(1, Math.ceil(items.length / SHOP_PAGE_SIZE));
       if (shopPage >= pageCount) shopPage = pageCount - 1;
@@ -9241,9 +9191,7 @@ document.body.innerHTML = HG_MARKUP;
         img.src = item.src;
         img.alt = '';
         btn.appendChild(img);
-        btn.addEventListener('click', () => buyShopItem(item));
-        btn.addEventListener('pointerenter', () => showShopInfoIcon(item, left, row));
-        btn.addEventListener('pointerleave', scheduleHideShopInfoIcon);
+        btn.addEventListener('click', () => openShopInfo(item));
         shopGrid.appendChild(btn);
         const price = document.createElement('div');
         price.classList.add('shop-price');
@@ -9259,38 +9207,8 @@ document.body.innerHTML = HG_MARKUP;
       if (shopNextBtn) shopNextBtn.hidden = !(shopPage < pageCount - 1);
     }
 
-    // The hover "?": one shared button, moved beside the
-    // hovered item — its ink starts 3 units right of the
-    // item's rightmost visible pixel (the icon's own ink
-    // starts 2 into its 8-unit box, so the box sits 1 unit
-    // past the ink gap), and its top is the hovered row's
-    // fixed value from the design (SHOP_INFO_TOP), the same
-    // for every item in the row.
-    function showShopInfoIcon(item, itemLeft, row) {
-      if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
-      shopIconItem = item;
-      if (!shopInfoIcon) return;
-      shopInfoIcon.style.left = `calc(${itemLeft + item.inkRight + 1}px * var(--scale))`;
-      shopInfoIcon.style.top = `calc(${SHOP_INFO_TOP[row] || SHOP_INFO_TOP[0]}px * var(--scale))`;
-      shopInfoIcon.hidden = false;
-    }
-
-    function scheduleHideShopInfoIcon() {
-      if (shopIconTimer) clearTimeout(shopIconTimer);
-      // A short grace, like the petal popup's, so the pointer
-      // can cross onto the "?" itself without it vanishing.
-      shopIconTimer = setTimeout(hideShopInfoIcon, 120);
-    }
-
-    function hideShopInfoIcon() {
-      if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; }
-      shopIconItem = null;
-      if (shopInfoIcon) shopInfoIcon.hidden = true;
-    }
-
     function openShopInfo(item) {
       shopInfoItem = item;
-      hideShopInfoIcon();
       const img = document.getElementById('shop-info-img');
       if (img) {
         img.src = item.src;
@@ -9323,22 +9241,30 @@ document.body.innerHTML = HG_MARKUP;
       renderShop(); // restores the page arrows for the grid
     }
 
+    // Buys an item: the thing lands on the shelf. Returns
+    // whether the sale went through — a full shelf or too
+    // little of today's dew says no.
     function buyShopItem(item) {
       if (item.kind === 'pot') {
         const pot = addPot();
-        if (!pot) return; // both shelves are full
+        if (!pot) return false; // both shelves are full
         if (item.id !== 'clay') applyPotType(pot, item.id);
         saveGarden();
+        return true;
       } else if (item.kind === 'bin') {
+        const before = bins.length;
         addBin(); // saves itself; a full shelf just says no
+        return bins.length > before;
       } else if (item.kind === 'can') {
-        if (collectedDewTotal() < item.price) return; // not enough of today's dew
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const can = addCan();
-        if (!can) return; // both shelves are full
+        if (!can) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
+        return true;
       }
+      return false;
     }
 
     function setShopTab(tab) {
@@ -9358,7 +9284,6 @@ document.body.innerHTML = HG_MARKUP;
       if (shopInfo) shopInfo.hidden = true;
       if (shopGrid) shopGrid.hidden = false;
       renderShop();
-      syncShopDew();
       shopModal.classList.remove('is-closing');
       shopModal.classList.add('is-open');
       shopModal.setAttribute('aria-hidden', 'false');
@@ -9367,7 +9292,6 @@ document.body.innerHTML = HG_MARKUP;
     function closeShopModal() {
       if (!shopModal || !shopModal.classList.contains('is-open') || shopModal.classList.contains('is-closing')) return;
       playSfx('close');
-      hideShopInfoIcon();
       shopModal.classList.remove('is-open');
       shopModal.classList.add('is-closing');
       shopModal.setAttribute('aria-hidden', 'true');
@@ -9387,12 +9311,13 @@ document.body.innerHTML = HG_MARKUP;
     document.getElementById('shop-tab-misc')?.addEventListener('click', () => setShopTab('misc'));
     if (shopPrevBtn) shopPrevBtn.addEventListener('click', () => { if (shopPage > 0) { shopPage--; renderShop(); } });
     if (shopNextBtn) shopNextBtn.addEventListener('click', () => { shopPage++; renderShop(); });
-    if (shopInfoIcon) {
-      shopInfoIcon.addEventListener('pointerenter', () => { if (shopIconTimer) { clearTimeout(shopIconTimer); shopIconTimer = null; } });
-      shopInfoIcon.addEventListener('pointerleave', scheduleHideShopInfoIcon);
-      shopInfoIcon.addEventListener('click', () => { if (shopIconItem) openShopInfo(shopIconItem); });
-    }
     document.getElementById('shop-back')?.addEventListener('click', closeShopInfo);
+    // The info page's BUY button: buys the item on show and
+    // closes the shop. A refused sale (full shelf, too
+    // little dew) leaves the shop open on the info page.
+    document.getElementById('shop-buy')?.addEventListener('click', () => {
+      if (shopInfoItem && buyShopItem(shopInfoItem)) closeShopModal();
+    });
 
     // One day's drops, kept as a list of records — one per
     // fallen petal: { t, b, note }, when the petal was picked
