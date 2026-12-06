@@ -1136,9 +1136,8 @@ body {
 }
 
 /* The shop's own dew display, at the design's top right:
-   the currency pill's sprite at its natural 48x32, with the
-   live count right-aligned into its blank right half, like
-   the pill's own count. */
+   the ui-currency2 drop on its own (no pill bar behind it),
+   with a "x<count>" beside it, centred on the drop's ink. */
 .shop-dew {
   position: absolute;
   left: calc(173.68px * var(--scale));
@@ -1160,13 +1159,14 @@ body {
 
 .shop-dew-count {
   position: absolute;
-  top: calc(16px * var(--scale));
-  right: calc(2.5px * var(--scale));
+  left: calc(25px * var(--scale));
+  top: calc(15px * var(--scale));
   transform: translateY(-50%);
   font-family: "Tiny5", monospace;
   font-size: calc(8px * var(--scale));
   line-height: 1;
   color: #000;
+  white-space: nowrap;
 }
 
 .shop-dew-count.is-penalty {
@@ -3975,7 +3975,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <div class="shop-container">
         <img class="shop-panel" src="assets/ui-plant-1.png" alt="">
         <img class="shop-logo" src="assets/shop-logo.png" alt="">
-        <div class="shop-dew"><img src="assets/ui-currency.png" alt=""><span class="shop-dew-count" id="shop-dew-count">0</span></div>
+        <div class="shop-dew"><img src="assets/ui-currency2.png" alt=""><span class="shop-dew-count" id="shop-dew-count">×0</span></div>
         <button class="shop-tab" id="shop-tab-pot" type="button" aria-label="Pots"><img src="assets/ui-shop-pot.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-bin" type="button" aria-label="Bins"><img src="assets/ui-shop-bin.png" alt=""></button>
         <button class="shop-tab" id="shop-tab-misc" type="button" aria-label="Misc"><img src="assets/ui-shop-misc.png" alt=""></button>
@@ -9195,7 +9195,7 @@ document.body.innerHTML = HG_MARKUP;
     function syncShopDew() {
       const el = document.getElementById('shop-dew-count');
       if (!el) return;
-      el.textContent = String(collectedDewTotal() - dewInFlight);
+      el.textContent = '×' + String(collectedDewTotal() - dewInFlight);
       if (pots.some(pot => (parseInt(pot.dataset.dewToday || '0', 10) || 0) < 0)) {
         el.classList.add('is-penalty');
       } else {
