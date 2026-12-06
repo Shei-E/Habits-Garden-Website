@@ -904,19 +904,12 @@ body {
   z-index: 2;
 }
 
-/* The account view reaches the panel's bottom edge (34 + 100 =
-   134) so the sign-out button can anchor to it: centred on the
-   panel (the view is centred on it too), 4 units up from the
-   bottom. */
-.si-account {
-  height: calc(100px * var(--scale));
-}
-
+/* The sign-out button sits in the flow, directly under the
+   "your plants are saved to your account." line, with its
+   left edge aligned with the text (the same 6.3-unit indent
+   as the Google button). */
 .si-account .si-btn {
-  position: absolute;
-  left: 50%;
-  bottom: calc(4px * var(--scale));
-  transform: translateX(-50%);
+  margin-left: calc(6.3px * var(--scale));
 }
 
 .si-form[hidden],
