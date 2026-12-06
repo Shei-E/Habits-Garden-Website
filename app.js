@@ -5148,12 +5148,30 @@ document.body.innerHTML = HG_MARKUP;
     const DELETE_X_SIZE = 13.2;
     const DELETE_X_INK = 6;
 
+    // The tallest visible pixel of a pot and its plant
+    // together, as a top within the pot's own box: the pot
+    // sprite's ink top, or the plant's, whichever is higher.
+    function potTallestTop(pot) {
+      const potBox = potInkBox(pot);
+      let tallest = potBox ? potBox.top : POT_SIZE - 13;
+      const plantBox = plantInkBox(pot);
+      if (plantBox) tallest = Math.min(tallest, plantBox.top);
+      return tallest;
+    }
+
     // Where the delete marker sits for a drag that started at pos
-    // (design units): centred on the pot, its box top on the row's
-    // top edge, so the visible X floats about 9 units above the
-    // pot's sprite — half the distance it had when the box top sat
-    // 10 units above the row.
-    function deleteXBox(pos, lift = 0) {
+    // (design units): centred on the item. For a pot (his word),
+    // the visible X's bottom edge floats 5 units above the
+    // tallest visible pixel of the pot + flower; bins and cans
+    // keep the row-top placement with their lift.
+    function deleteXBox(pos, lift = 0, pot = null) {
+      if (pot) {
+        const inkBottom = (DELETE_X_SIZE - DELETE_X_INK) / 2 + DELETE_X_INK;
+        return {
+          left: pos.left + POT_SIZE / 2 - DELETE_X_SIZE / 2,
+          top: SLOT_ROW_TOP[pos.row] + potTallestTop(pot) - 5 - inkBottom,
+        };
+      }
       return {
         left: pos.left + POT_SIZE / 2 - DELETE_X_SIZE / 2,
         top: SLOT_ROW_TOP[pos.row] - lift,
@@ -5218,7 +5236,7 @@ document.body.innerHTML = HG_MARKUP;
         // intro tutorial: while it runs, the X never appears
         // (and never arms — arming keys off deleteShown).
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(dragState.origPos);
+          const box = deleteXBox(dragState.origPos, 0, dragState.pot);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -5239,7 +5257,7 @@ document.body.innerHTML = HG_MARKUP;
       // (grown by 4 units so it is easy to hit) arms the delete;
       // releasing the drag then deletes the pot instead of dropping.
       if (dragState.deleteShown) {
-        const box = deleteXBox(orig);
+        const box = deleteXBox(orig, 0, dragState.pot);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = dragState.startDesignX + dx;
         const py = dragState.startDesignY + dy;
