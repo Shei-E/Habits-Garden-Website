@@ -4737,7 +4737,12 @@ document.body.innerHTML = HG_MARKUP;
     // 4 units above the bottom shelf row's top edge
     // (81 − 4 = 77). Between the two lines it keeps the
     // row it is on. Applies to pots and bins alike.
-    const TOP_SNAP_POINTER_Y = SLOT_ROW_TOP.top + 4; // 25
+    // The top shelf takes the item once the grab point
+    // reaches the top shelf's own base line (the top row's
+    // bottom edge, 53 — at his word: the item should switch
+    // up when the cursor reaches the shelf, not only near
+    // the top of the row above it).
+    const TOP_SNAP_POINTER_Y = SLOT_ROW_TOP.top + 32; // 53
     const BOTTOM_SNAP_POINTER_Y = SLOT_ROW_TOP.bottom - 4; // 77
     function dragRow(currentRow, pointerY) {
       if (pointerY <= TOP_SNAP_POINTER_Y) return 'top';
