@@ -3221,7 +3221,9 @@ body {
   background-color: transparent;
   background-image: url("assets/watering-can2.png");
   background-position: bottom center;
-  background-size: contain;
+  /* His watering-can2 sprite at x1 (its natural 17 units),
+     not stretched across the box (at his word). */
+  background-size: calc(17px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -8797,12 +8799,12 @@ document.body.innerHTML = HG_MARKUP;
     // Shusuke's to specify later; a click on a can does
     // nothing yet.
     // The can's artwork: his watering-can2.png is a 17x17
-    // sprite (ink 10x7 at (4,10)) shown across the whole
-    // 32x32 box, so its ink lands at (7.5, 18.8), 18.8x13.2,
-    // flush with the bottom edge. Its detection width is
+    // sprite (ink 10x7 at (4,10)) shown at x1, centred in
+    // the 32x32 box and flush with its bottom, so its ink
+    // lands at (11.5, 25), 10x7. Its detection width is
     // the ink shrunk by 1 unit per side, like the pots.
-    const CAN_INK = { x: 7.5, y: 18.8, w: 18.8, h: 13.2 };
-    const CAN_DETECT = 17;
+    const CAN_INK = { x: 11.5, y: 25, w: 10, h: 7 };
+    const CAN_DETECT = 8;
 
     function getCanPos(can) {
       return { left: Number(can.dataset.canLeft) || 0, row: can.dataset.canRow || 'top' };
@@ -9155,7 +9157,7 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 8 }];
       }
-      return [{ kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 7.5, inkTop: 18.8, inkW: 18.8, inkH: 13.2, price: 1, priceFont: 8 }];
+      return [{ kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 }];
     }
 
     function shopPriceHTML(item) {
@@ -9195,6 +9197,14 @@ document.body.innerHTML = HG_MARKUP;
         const img = document.createElement('img');
         img.src = item.src;
         img.alt = '';
+        // The watering can's sprite shows at x1 (17 units),
+        // centred in its 32-wide box and flush with the
+        // plank, not stretched across the box (at his word).
+        if (item.kind === 'can') {
+          img.style.width = 'calc(17px * var(--scale))';
+          img.style.height = 'calc(17px * var(--scale))';
+          img.style.margin = 'calc(15px * var(--scale)) auto 0';
+        }
         btn.appendChild(img);
         btn.addEventListener('click', () => openShopInfo(item));
         shopGrid.appendChild(btn);
@@ -9221,11 +9231,20 @@ document.body.innerHTML = HG_MARKUP;
         // his word): its bottom 4 units above the frame's
         // bottom — the frame is 37 tall, so the item's top
         // (inside the item box) is 33 - h. The bin is taller
-        // than the frame, so it sticks out above it.
-        img.style.left = 'calc(2px * var(--scale))';
-        img.style.top = `calc(${33 - item.h}px * var(--scale))`;
-        img.style.width = 'calc(32px * var(--scale))';
-        img.style.height = `calc(${item.h}px * var(--scale))`;
+        // than the frame, so it sticks out above it. The
+        // can is the exception: its sprite shows at x1 (17
+        // units), centred, its bottom at the same line.
+        if (item.kind === 'can') {
+          img.style.left = 'calc(9.5px * var(--scale))';
+          img.style.top = 'calc(16px * var(--scale))';
+          img.style.width = 'calc(17px * var(--scale))';
+          img.style.height = 'calc(17px * var(--scale))';
+        } else {
+          img.style.left = 'calc(2px * var(--scale))';
+          img.style.top = `calc(${33 - item.h}px * var(--scale))`;
+          img.style.width = 'calc(32px * var(--scale))';
+          img.style.height = `calc(${item.h}px * var(--scale))`;
+        }
       }
       const price = document.getElementById('shop-info-price');
       if (price) price.innerHTML = shopPriceHTML(item);
