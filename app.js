@@ -1080,6 +1080,12 @@ body {
   border: 0;
   background: none;
   cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+/* Hovering grows a tab a touch, like the currency pill. */
+.shop-tab:hover {
+  transform: scale(1.1);
 }
 
 .shop-tab img {
