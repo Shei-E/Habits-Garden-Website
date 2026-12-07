@@ -1596,6 +1596,28 @@ body {
   min-width: calc(21px * var(--scale));
 }
 
+/* Editing a plant locks its schedule: the repeat row
+   stops taking pointer input and the "Repeat" label
+   greys out (the game's grey, like the unready COMMIT),
+   so it reads as set in stone. Adding a plant is
+   unaffected — the lock is edit-only. */
+.ap-modal.is-edit .ap-repeat-row {
+  pointer-events: none;
+}
+
+.ap-modal.is-edit .ap-label--repeat {
+  color: #bda499;
+}
+
+/* Editing also loses the pot carousel's steppers (at
+   his word): an existing plant keeps the pot it was
+   planted in — the design is chosen when the pot is
+   got, not while editing. The preview pots under the
+   plants still show the current design. */
+.ap-modal.is-edit .ap-mini {
+  display: none;
+}
+
 .ap-repeat-control {
   display: inline-flex;
   align-items: center;
@@ -5583,6 +5605,15 @@ document.body.innerHTML = HG_MARKUP;
 
     function openModal(pot, isEdit = false) {
       activePot = pot || null;
+      // Editing a plant locks its schedule (at his word):
+      // the is-edit CSS greys the "Repeat" label and the
+      // row stops taking pointer input, and the row's
+      // buttons and inputs are disabled outright so the
+      // due dates can't be changed by keyboard either.
+      // The settings still show — they just can't move.
+      modal.classList.toggle('is-edit', !!isEdit && !!activePot);
+      modal.querySelectorAll('.ap-repeat-row button, .ap-repeat-row input')
+        .forEach(el => { el.disabled = !!isEdit; });
       if (activePot && activePot.dataset.decor === 'true') {
         // The decor picker: only the two carousels (the
         // is-decor CSS hides everything else), a
