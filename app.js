@@ -4008,6 +4008,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Buds reward 1 drop per day</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Flowers reward 2 drops per day and a bonus on the day after watering your flower.</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dead plants subtract 2 from your dew drops.</p>
+          <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Plants you forgot to water will not produce any dew.</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dew drops are reset every day</p>
         </div>
       </div>
@@ -6073,23 +6074,35 @@ document.body.innerHTML = HG_MARKUP;
 
       const missedCount = isWateredToday ? 0 : getMissedOpportunitiesCount(pot);
 
-      if (missedCount >= 1) {
-        // Missing watering resets the growth counter
+      if (missedCount >= 2) {
+        // Two consecutive misses kill the plant, and
+        // death resets the growth counter. (One miss
+        // does not kill or reset anything — it only
+        // costs the plant its dew for the day; see
+        // dewDropRate.)
         pot.dataset.waterCount = '0';
       }
 
       const isGrown = pot.dataset.stage === 'grown';
       const normalImg = isGrown ? (pot.dataset.grownPlantImg || 'assets/bud-4.png') : 'assets/bud-4.png';
 
-      if (missedCount >= 1) {
-        // Missed once -> dead. A grown plant shows the dead
-        // sprite rolled for it when it was planted — the
-        // same one every time it dies. A plant planted
-        // before that was stored rolls its own here, once,
-        // and keeps it from then on. A bud that dies shows
-        // the dead bud instead; the plant's rolled sprite
-        // is left untouched for when it dies grown.
+      if (missedCount >= 2) {
+        // Dead. Death turns the plant back into a bud:
+        // the stage drops to 'bud' now, so the reset
+        // counter and the plant's shape agree and a
+        // revive brings back a bud. A plant that dies
+        // grown still wears the dead sprite rolled for
+        // it when it was planted while it lies dead —
+        // diedGrown remembers that it died grown (the
+        // same sprite every time it dies grown). A
+        // plant planted before that was stored rolls
+        // its own here, once, and keeps it from then
+        // on. A bud that dies shows the dead bud.
         if (isGrown) {
+          pot.dataset.diedGrown = 'true';
+          pot.dataset.stage = 'bud';
+        }
+        if (pot.dataset.diedGrown === 'true') {
           if (!pot.dataset.deadPlantImg || pot.dataset.deadPlantImg === 'assets/dead-bud.png') {
             pot.dataset.deadPlantImg = rollDeadPlantImg();
           }
@@ -6105,9 +6118,11 @@ document.body.innerHTML = HG_MARKUP;
         // the plant keeps its dead look until the caller runs
         // this again a moment later (once the water has hit).
       } else {
-        // Healthy, missed once, or revived. The plant's
-        // rolled dead sprite is NOT cleared — it stays the
-        // plant's own for whenever it dies again.
+        // Healthy, one miss, or revived. The plant's
+        // rolled dead sprite is NOT cleared — it stays
+        // the plant's own for whenever it dies grown
+        // again — but the died-grown mark is spent.
+        delete pot.dataset.diedGrown;
         potPlant.src = normalImg;
         potPlant.alt = isGrown ? (pot.dataset.plantName || '') : `${pot.dataset.plantName || ''} (bud)`;
         potPlant.classList.remove('is-dead');
@@ -6156,7 +6171,8 @@ document.body.innerHTML = HG_MARKUP;
 
     function dewDropRate(pot) {
       if (!pot.classList.contains('has-plant')) return 0;
-      if (getMissedOpportunitiesCount(pot) >= 1) return -2; // dead
+      if (getMissedOpportunitiesCount(pot) >= 2) return -2; // dead
+      if (getMissedOpportunitiesCount(pot) === 1) return 0; // one miss: no dew today
       if (pot.dataset.stage !== 'grown') return 1; // bud
       // A flower pays its big rate on the day after a watering.
       let history = [];
@@ -6451,7 +6467,7 @@ document.body.innerHTML = HG_MARKUP;
       const wc = parseInt(pot.dataset.waterCount || '0', 10) || 0;
       const th = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
       return wc === th - 1
-        && getMissedOpportunitiesCount(pot) === 0
+        && getMissedOpportunitiesCount(pot) < 2
         && (isDueOn(pot, getGameDate()) || isDueTomorrow(pot));
     }
 
@@ -6878,7 +6894,7 @@ document.body.innerHTML = HG_MARKUP;
     // The dataset fields that carry a plant. Streak, dead/healthy
     // state and dew drops are all worked out from these, so they
     // do not need saving of their own.
-    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg'];
+    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg', 'diedGrown'];
 
     // ---------- The bee ----------
     // A rare visitor. Time runs in 22-minute cycles and the
@@ -6920,7 +6936,7 @@ document.body.innerHTML = HG_MARKUP;
       return pots.filter(pot => pot.classList.contains('has-plant')
         && pot.dataset.decor !== 'true'
         && pot.dataset.stage === 'grown'
-        && getMissedOpportunitiesCount(pot) === 0);
+        && getMissedOpportunitiesCount(pot) < 2);
     }
 
     // Where the bee hovers for a pot, as a stage position for
@@ -7967,7 +7983,7 @@ document.body.innerHTML = HG_MARKUP;
     function wormEligiblePlants() {
       return pots.filter(pot => pot.classList.contains('has-plant')
         && pot.dataset.stage === 'bud'
-        && getMissedOpportunitiesCount(pot) === 0
+        && getMissedOpportunitiesCount(pot) < 2
         && (parseInt(pot.dataset.growThreshold || '0', 10) - parseInt(pot.dataset.waterCount || '0', 10)) >= 2);
     }
 
@@ -8214,7 +8230,7 @@ document.body.innerHTML = HG_MARKUP;
     function wormArrive(st) {
       const pot = st.target;
       if (pot && pot.classList.contains('has-plant') && pot.dataset.stage === 'bud'
-        && getMissedOpportunitiesCount(pot) === 0) {
+        && getMissedOpportunitiesCount(pot) < 2) {
         pot.dataset.waterCount = String((parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1);
         // The bud wears the worm's mark in its popup until
         // it grows (see openPlantDetailsModal) — one worm
@@ -9257,7 +9273,7 @@ document.body.innerHTML = HG_MARKUP;
     function canWaterPlant(pot) {
       const dateIso = canTargetDate(pot);
       if (!dateIso) return false;
-      const isDead = getMissedOpportunitiesCount(pot) >= 1;
+      const isDead = getMissedOpportunitiesCount(pot) >= 2;
       if (isDead) pot.dataset.waterCount = '0';
       let history = [];
       try { if (pot.dataset.waterHistory) history = JSON.parse(pot.dataset.waterHistory); } catch (e) { }
@@ -11981,6 +11997,7 @@ document.body.innerHTML = HG_MARKUP;
       delete pot.dataset.streakLastOppLabel;
       delete pot.dataset.plantState;
       delete pot.dataset.deadPlantImg;
+      delete pot.dataset.diedGrown;
       delete pot.dataset.dewToday;
       delete pot.dataset.dewCollected;
       delete pot.dataset.dewDay;
@@ -12038,14 +12055,17 @@ document.body.innerHTML = HG_MARKUP;
       // when the plant was dead (a revive always counts)
       // or due today.
       calculateStreak(pot);
-      const wasDeadAtStart = getMissedOpportunitiesCount(pot) >= 1;
+      const wasDeadAtStart = getMissedOpportunitiesCount(pot) >= 2;
       const counted = wasDeadAtStart
         || pot.dataset.streakLastOppLabel === 'today';
       if (counted) {
         const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
         pot.dataset.waterCount = String(wc);
-        // A revived plant keeps its stage (a dead flower
-        // comes back as a dead flower, not a dead bud).
+        // A revived plant keeps its stage — death already
+        // turned it back into a bud, so a revive watering
+        // that is taken back leaves the bud it brought
+        // back; only a live plant's own growing watering
+        // is un-grown here.
         if (!wasDeadAtStart && pot.dataset.stage === 'grown'
           && wc < (parseInt(pot.dataset.growThreshold || '5', 10) || 5)) {
           pot.dataset.stage = 'bud';
@@ -12204,7 +12224,7 @@ document.body.innerHTML = HG_MARKUP;
       // slot being "today". The exception: watering a dead plant
       // always counts, even when it is past its due date — that
       // watering is the one that revives it.
-      const isDead = getMissedOpportunitiesCount(pot) >= 1;
+      const isDead = getMissedOpportunitiesCount(pot) >= 2;
       calculateStreak(pot);
       const isDueToday = pot.dataset.streakLastOppLabel === 'today';
       const countsForGrowth = isFirstWaterToday && (isDueToday || isDead);
@@ -12668,15 +12688,15 @@ document.body.innerHTML = HG_MARKUP;
           // stood at day start: it counts when the plant is
           // dead (a revive always counts) or due today.
           calculateStreak(pot);
-          const wasDeadAtStart = getMissedOpportunitiesCount(pot) >= 1;
+          const wasDeadAtStart = getMissedOpportunitiesCount(pot) >= 2;
           const counted = wasDeadAtStart
             || pot.dataset.streakLastOppLabel === 'today';
           if (counted) {
             const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
             pot.dataset.waterCount = String(wc);
             // Only a live bud's growing watering is undone: a
-            // revived plant keeps its stage — a dead flower
-            // comes back as a dead flower, not a dead bud.
+            // revived plant keeps its stage (death already
+            // turned it back into a bud).
             if (!wasDeadAtStart && pot.dataset.stage === 'grown'
               && wc < (parseInt(pot.dataset.growThreshold || '5', 10) || 5)) {
               pot.dataset.stage = 'bud';
