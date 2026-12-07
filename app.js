@@ -408,8 +408,8 @@ body {
    currency and account pills are 48-wide artwork shown
    at 36), so 12.75 units. It REPLACED the add-a-pot
    button (at his word): it sits where that button sat,
-   below the currency pill — top aligned with the old
-   button's top (13) and its right side aligned with
+   below the currency pill — top 23 (the old button's
+   top, lowered 10 at his word) and its right side aligned with
    the old button's visible right edge: the sprite's
    ink is flush with the element's right edge, so a
    right offset of 5 puts the ink on the same line as
@@ -420,7 +420,7 @@ body {
    rest of the corner stack. */
 .ui-shop {
   position: fixed;
-  top: calc(13px * var(--scale));
+  top: calc(23px * var(--scale));
   right: calc(5px * var(--scale));
   width: calc(12.75px * var(--scale));
   height: calc(12.75px * var(--scale));
@@ -1597,16 +1597,31 @@ body {
 }
 
 /* Editing a plant locks its schedule: the repeat row
-   stops taking pointer input and the "Repeat" label
-   greys out (the game's grey, like the unready COMMIT),
-   so it reads as set in stone. Adding a plant is
-   unaffected — the lock is edit-only. */
+   stops taking pointer input, so it reads as set in
+   stone. Adding a plant is unaffected — the lock is
+   edit-only. */
 .ap-modal.is-edit .ap-repeat-row {
   pointer-events: none;
 }
 
-.ap-modal.is-edit .ap-label--repeat {
+/* In edit mode the row's controls hide and a one-line
+   summary in the game's grey says the schedule instead
+   ("Repeats daily", "Repeats every Sun Mon", ...). */
+.ap-repeat-summary {
+  font-family: "Tiny5", monospace;
+  font-weight: 400;
+  font-size: calc(7px * var(--scale));
+  line-height: normal;
+  white-space: nowrap;
   color: #bda499;
+}
+
+.ap-modal.is-edit .ap-label--repeat,
+.ap-modal.is-edit .ap-repeat-control,
+.ap-modal.is-edit .ap-days-picker,
+.ap-modal.is-edit .ap-monthly-picker,
+.ap-modal.is-edit .ap-yearly-picker {
+  display: none;
 }
 
 /* Editing also loses the pot carousel's steppers (at
@@ -4056,6 +4071,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         <!-- Repeat row -->
         <div class="ap-repeat-row">
           <span class="ap-label ap-label--repeat" id="repeat-label">Repeat</span>
+          <span class="ap-repeat-summary" id="ap-repeat-summary" hidden></span>
           <div class="ap-repeat-control">
             <button class="ap-step ap-step--prev" id="ap-repeat-prev" type="button"
               aria-label="Previous repeat option"></button>
@@ -4411,6 +4427,7 @@ document.body.innerHTML = HG_MARKUP;
     const modal = document.getElementById('add-plant-modal');
     const closeBtn = document.getElementById('ap-close');
     const apTitle = document.getElementById('ap-title');
+    const apRepeatSummary = document.getElementById('ap-repeat-summary');
     const apRemove = document.getElementById('ap-remove');
     const apUnwater = document.getElementById('ap-unwater');
     const plantInput = document.getElementById('plant-name');
@@ -5603,6 +5620,56 @@ document.body.innerHTML = HG_MARKUP;
       saveGarden();
     }
 
+    // The Edit Plant page's one-line schedule summary
+    // ("Repeats daily", "Repeats every Sun Mon", ...):
+    // editing can't change a plant's due dates, so the
+    // locked repeat row just says what the plant does.
+    // Reads the same dataset fields (with the same
+    // legacy-string fallbacks) as the edit preselection.
+    function repeatSummaryText(pot) {
+      let rType = pot.dataset.repeatType;
+      if (!rType) {
+        const rep = pot.dataset.repeat || '';
+        if (rep === 'daily' || rep === 'weekly' || rep === 'monthly' || rep === 'yearly') rType = rep;
+        else if (rep.startsWith('on the ')) rType = 'monthly';
+        else if (rep.startsWith('on ')) rType = 'yearly';
+        else if (rep.length > 0) rType = 'weekly';
+        else rType = 'daily';
+      }
+      if (rType === 'weekly') {
+        let days = [];
+        try { if (pot.dataset.repeatDays) days = JSON.parse(pot.dataset.repeatDays); } catch (e) { }
+        if (!days.length && pot.dataset.repeat) days = pot.dataset.repeat.split(/\s+/).filter(Boolean);
+        const order = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+        const names = order
+          .filter(d => days.some(x => String(x).toLowerCase() === d))
+          .map(d => d[0].toUpperCase() + d.slice(1));
+        return names.length ? 'Repeats every ' + names.join(' ') : 'Repeats weekly';
+      }
+      if (rType === 'monthly' || rType === 'yearly') {
+        let num = pot.dataset.repeatDayNum;
+        if (!num && pot.dataset.repeat) {
+          const match = pot.dataset.repeat.match(/\d+/);
+          if (match) num = match[0];
+        }
+        const day = parseInt(num, 10) || 1;
+        if (rType === 'monthly') return 'Repeats monthly on the ' + day + getOrdinalSuffix(day);
+        let mi = parseInt(pot.dataset.repeatMonth, 10);
+        if (isNaN(mi) || mi < 0 || mi > 11) {
+          mi = 0;
+          if (pot.dataset.repeat) {
+            const mm = pot.dataset.repeat.match(/on\s+([A-Za-z]+)/);
+            if (mm) {
+              const idx = monthNames.findIndex(m => m.toLowerCase() === mm[1].toLowerCase());
+              if (idx !== -1) mi = idx;
+            }
+          }
+        }
+        return 'Repeats yearly on ' + monthNames[mi] + ' ' + day + getOrdinalSuffix(day);
+      }
+      return 'Repeats daily';
+    }
+
     function openModal(pot, isEdit = false) {
       activePot = pot || null;
       // Editing a plant locks its schedule (at his word):
@@ -5614,6 +5681,7 @@ document.body.innerHTML = HG_MARKUP;
       modal.classList.toggle('is-edit', !!isEdit && !!activePot);
       modal.querySelectorAll('.ap-repeat-row button, .ap-repeat-row input')
         .forEach(el => { el.disabled = !!isEdit; });
+      if (apRepeatSummary) apRepeatSummary.hidden = !(isEdit && activePot);
       if (activePot && activePot.dataset.decor === 'true') {
         // The decor picker: only the two carousels (the
         // is-decor CSS hides everything else), a
@@ -5714,6 +5782,9 @@ document.body.innerHTML = HG_MARKUP;
           }
           updateYearMonth();
         }
+
+        // The locked repeat row just says the schedule.
+        if (apRepeatSummary) apRepeatSummary.textContent = repeatSummaryText(activePot);
 
         // Match plant
         plantBtns.forEach(b => b.classList.remove('is-selected'));
