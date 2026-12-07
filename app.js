@@ -3934,7 +3934,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
 
     <!-- The page starts with a single pot; more are added with the
          shop button (below) once the intro hint flow is done. -->
-    <button class="pot pot--h1 pot--c1 pot--top" type="button" aria-label="Add a plant"></button>
+    <button class="pot pot--h1 pot--c1 pot--top pot--orange" type="button" data-pot-type="orange" aria-label="Add a plant"></button>
 
     <p class="hint">click to add a plant!</p>
     <img class="hint-arrow" src="assets/ui-arrow-down.png" alt="">
