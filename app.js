@@ -2512,6 +2512,33 @@ body {
   image-rendering: crisp-edges;
 }
 
+/* The watering can's target day in the details popup:
+   while a can pick is showing the plant, the missed
+   day's box is clickable — hovering grows its X sprite
+   — and a down arrow bobs above the box, pointing at
+   it. Clicking the box marks the day as watered. */
+.pd-streak-day--can-target {
+  cursor: pointer;
+}
+
+.pd-streak-day--can-target > img:not(.can-x-arrow) {
+  transition: transform 0.15s ease;
+}
+
+.pd-streak-day--can-target:hover > img:not(.can-x-arrow) {
+  transform: scale(1.3);
+}
+
+.can-x-arrow {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 3px * var(--scale));
+  width: calc(11px * var(--scale));
+  height: calc(11px * var(--scale));
+  pointer-events: none;
+  animation: hint-bob 2s steps(1) infinite;
+}
+
 .pd-streak-day--1 {
   left: calc(72px * var(--scale));
 }
@@ -9060,14 +9087,18 @@ document.body.innerHTML = HG_MARKUP;
     // water" prompt appears 5 units above the can, and a
     // down arrow appears 3 units above the highest visible
     // pixel of every eligible plant — one whose previous
-    // due day is marked as an x (it went unwatered).
-    // Clicking an eligible plant waters it: the watering
-    // and sparkle animations play, and the latest due date
-    // is marked as watered even though today is not a due
-    // day — the missed watering now counts, so a plant the
-    // miss killed revives and the growth counter goes up,
-    // exactly as the pd-water handler applies a watering.
-    // Clicking anything else (or Escape) cancels the pick.
+    // due day is marked as an x (it went unwatered) —
+    // centred on the pot itself. Clicking an eligible
+    // plant opens its details popup with a down arrow
+    // pointing at the missed day's X in the streak bar;
+    // hovering that X grows it, and clicking it waters
+    // the plant: the watering and sparkle animations
+    // play, and the missed due date is marked as watered
+    // even though today is not a due day — the missed
+    // watering now counts, so a plant the miss killed
+    // revives and the growth counter goes up, exactly as
+    // the pd-water handler applies a watering. Clicking
+    // anything else (or Escape) cancels the pick.
     let canTargetState = null;
 
     // The most recent due date before today that went
@@ -9140,7 +9171,7 @@ document.body.innerHTML = HG_MARKUP;
         arrow.classList.add('can-arrow');
         arrow.src = 'assets/ui-arrow-down.png';
         arrow.alt = '';
-        arrow.style.left = `calc(${p.left + ink.left + ink.w / 2 - 5.5}px * var(--scale))`;
+        arrow.style.left = `calc(${p.left + 16 - 5.5}px * var(--scale))`;
         arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + ink.top - 3 - 11}px * var(--scale))`;
         stageEl.appendChild(arrow);
         els.push(arrow);
@@ -9151,7 +9182,35 @@ document.body.innerHTML = HG_MARKUP;
     function endCanTarget() {
       if (!canTargetState) return;
       canTargetState.els.forEach(el => el.remove());
+      // The popup phase leaves its marks inside the
+      // details popup: take them back off.
+      if (canTargetState.pot) {
+        pdStreak.querySelectorAll('.pd-streak-day--can-target').forEach(li => li.classList.remove('pd-streak-day--can-target'));
+        pdStreak.querySelectorAll('.can-x-arrow').forEach(el => el.remove());
+      }
       canTargetState = null;
+    }
+
+    // The popup phase of a can pick: the picked plant's
+    // details popup is open, and the missed day's streak
+    // box wears the can target class (its X grows on
+    // hover) plus a bobbing down arrow above it. Clicking
+    // the box marks that day as watered.
+    function markCanTargetDay(pot, dateIso) {
+      const li = [...pdStreak.children].find(el => el.dataset.oppDate === dateIso);
+      if (!li) return;
+      li.classList.add('pd-streak-day--can-target');
+      const arrow = document.createElement('img');
+      arrow.classList.add('can-x-arrow');
+      arrow.src = 'assets/ui-arrow-down.png';
+      arrow.alt = '';
+      li.appendChild(arrow);
+      li.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!canTargetState || canTargetState.pot !== pot) return;
+        closePlantDetailsModal(); // closing ends the pick too (see its hook)
+        canWaterPlant(pot);
+      });
     }
 
     // Water a plant with the can: mark its latest missed
@@ -9216,23 +9275,46 @@ document.body.innerHTML = HG_MARKUP;
       return true;
     }
 
-    // The pick's click: an eligible plant takes the
-    // watering; anything else just cancels the pick.
+    // The pick's click: an eligible plant opens its
+    // details popup (the popup phase — the watering
+    // itself happens on the missed day's X in there);
+    // anything else just cancels the pick.
     function canTargetPick(pot) {
       if (!canTargetState) return;
+      const can = canTargetState.can;
       endCanTarget();
-      if (pot) canWaterPlant(pot);
+      if (!pot) return;
+      const dateIso = canTargetDate(pot);
+      if (!dateIso) return;
+      canTargetState = { can, els: [], pot, dateIso };
+      openPlantDetailsModal(pot);
+      markCanTargetDay(pot, dateIso);
     }
 
     // While the pick is up it owns the mouse: presses are
     // swallowed so nothing drags or opens underneath, and
     // the click resolves the pick (capture phase, so these
-    // run before the elements' own handlers).
+    // run before the elements' own handlers). In the
+    // popup phase the details popup is the interface:
+    // presses and clicks inside it work as usual, and a
+    // click anywhere else cancels the pick (the popup
+    // closing ends it — see closePlantDetailsModal).
     document.addEventListener('pointerdown', (e) => {
-      if (canTargetState) e.stopPropagation();
+      if (!canTargetState) return;
+      if (canTargetState.pot && pdModal.classList.contains('is-open')
+        && e.target && e.target.closest && e.target.closest('.pd-dialog')) return;
+      e.stopPropagation();
     }, true);
     document.addEventListener('click', (e) => {
       if (!canTargetState) return;
+      if (canTargetState.pot) {
+        if (!pdModal.classList.contains('is-open')) { endCanTarget(); return; }
+        if (e.target && e.target.closest && e.target.closest('.pd-dialog')) return;
+        e.stopPropagation();
+        e.preventDefault();
+        closePlantDetailsModal();
+        return;
+      }
       e.stopPropagation();
       e.preventDefault();
       const pot = (e.clientX || e.clientY)
@@ -11378,6 +11460,9 @@ document.body.innerHTML = HG_MARKUP;
       for (let i = 0; i < 8; i++) {
         const li = document.createElement('li');
         li.className = `pd-streak-day pd-streak-day--${i + 1}`;
+        // The date this box shows, so the watering can
+        // can point at one day's box (see markCanTargetDay).
+        li.dataset.oppDate = displayDates[i] || '';
         const val = displayStreak[i] || '-';
         let iconSrc = 'assets/ui-strek-blank.png';
         let alt = 'n/a';
@@ -11413,6 +11498,9 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function closePlantDetailsModal() {
+      // A can pick showing this popup ends with it,
+      // however the popup is closed.
+      if (canTargetState && canTargetState.pot) endCanTarget();
       if (!pdModal.classList.contains('is-open')) return;
       pdModal.classList.remove('is-open');
       pdModal.setAttribute('aria-hidden', 'true');
