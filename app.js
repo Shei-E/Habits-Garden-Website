@@ -2116,15 +2116,43 @@ body {
 
 /* The decor picker (his word): clicking a decor pot
    opens this page with ONLY the two carousels — the
-   plant carousel and the pot stepper. Everything else
-   goes away. */
-.ap-modal.is-decor .ap-header,
+   plant carousel and the pot stepper — under a
+   "Choose your plant" title, with a SELECT button
+   where COMMIT sits. Picks stay pending until SELECT;
+   the X cancels them. */
+.ap-modal.is-decor .ap-remove,
 .ap-modal.is-decor .ap-label--name,
 .ap-modal.is-decor .ap-input,
 .ap-modal.is-decor .ap-repeat-row,
 .ap-modal.is-decor .ap-label--choose,
 .ap-modal.is-decor .ap-commit {
   display: none;
+}
+
+.ap-select {
+  display: none;
+}
+
+.ap-modal.is-decor .ap-commit.ap-select {
+  display: block;
+}
+
+/* In the decor picker the carousel centres itself in
+   the space the hidden rows leave behind. */
+.ap-modal.is-decor .ap-carousel-viewport {
+  top: calc(-14px * var(--scale));
+}
+
+.ap-modal.is-decor .ap-arrow {
+  top: calc(72px * var(--scale));
+}
+
+.ap-modal.is-decor .ap-mini--prev {
+  top: calc(89.06px * var(--scale));
+}
+
+.ap-modal.is-decor .ap-mini--next {
+  top: calc(88.91px * var(--scale));
 }
 
 .ap-commit:focus-visible {
@@ -4220,6 +4248,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
 
         <!-- Commit button -->
         <button class="ap-commit" id="ap-commit" type="button" disabled>COMMIT</button>
+        <button class="ap-commit ap-select is-ready" id="ap-select" type="button">SELECT</button>
       </div>
     </div>
 
@@ -4527,12 +4556,10 @@ document.body.innerHTML = HG_MARKUP;
     potPrevBtn?.addEventListener('click', () => {
       const prevIdx = (selectedPotIndex - 1 + potOptions.length) % potOptions.length;
       setSelectedPot(prevIdx);
-      applyDecorPotType();
     });
     potNextBtn?.addEventListener('click', () => {
       const nextIdx = (selectedPotIndex + 1) % potOptions.length;
       setSelectedPot(nextIdx);
-      applyDecorPotType();
     });
 
     // ---------- Drag-and-drop pots (free position on the shelf) ----------
@@ -5592,34 +5619,35 @@ document.body.innerHTML = HG_MARKUP;
       checkCommitReady();
     }
 
-    // A decor plant is applied the moment it is picked:
-    // grown from the start, no name, no schedule, no
-    // watering — pure decoration (at his word).
-    function applyDecorPlant(btn) {
+    // SELECT in the decor picker: the pending picks land
+    // on the pot — the stepped-to pot design, and the
+    // selected plant (grown at once, no name, no schedule,
+    // no watering — pure decoration), or no plant when
+    // nothing is selected. The X cancels instead: picks
+    // never touch the pot until this runs (at his word).
+    function applyDecorSelection(selectedBtn) {
       if (!activePot) return;
-      const type = btn.dataset.plant;
-      const sprite = btn.querySelector('.ap-plant-sprite');
-      if (!type || !sprite) return;
-      activePot.classList.add('has-plant');
-      let potPlant = activePot.querySelector('.pot-plant');
-      if (!potPlant) {
-        potPlant = document.createElement('img');
-        potPlant.className = 'pot-plant';
-        activePot.appendChild(potPlant);
-      }
-      activePot.dataset.plantType = type;
-      activePot.dataset.grownPlantImg = sprite.getAttribute('src') || sprite.src;
-      activePot.dataset.stage = 'grown';
-      potPlant.src = activePot.dataset.grownPlantImg;
-      updatePotVisuals(activePot);
-      saveGarden();
-    }
-
-    // The pot stepper in the decor picker applies the
-    // design the moment it changes, like the plant picks.
-    function applyDecorPotType() {
-      if (!modal.classList.contains('is-decor') || !activePot) return;
       applyPotType(activePot, potOptions[selectedPotIndex].id);
+      if (selectedBtn) {
+        const type = selectedBtn.dataset.plant;
+        const sprite = selectedBtn.querySelector('.ap-plant-sprite');
+        if (type && sprite) {
+          activePot.classList.add('has-plant');
+          let potPlant = activePot.querySelector('.pot-plant');
+          if (!potPlant) {
+            potPlant = document.createElement('img');
+            potPlant.className = 'pot-plant';
+            activePot.appendChild(potPlant);
+          }
+          activePot.dataset.plantType = type;
+          activePot.dataset.grownPlantImg = sprite.getAttribute('src') || sprite.src;
+          activePot.dataset.stage = 'grown';
+          potPlant.src = activePot.dataset.grownPlantImg;
+        }
+      } else if (activePot.classList.contains('has-plant')) {
+        removePlant(activePot);
+      }
+      updatePotVisuals(activePot);
       saveGarden();
     }
 
@@ -5627,10 +5655,15 @@ document.body.innerHTML = HG_MARKUP;
       activePot = pot || null;
       if (activePot && activePot.dataset.decor === 'true') {
         // The decor picker: only the two carousels (the
-        // is-decor CSS hides everything else). Preselect
-        // the design and plant the pot already wears;
-        // picks apply at once, there is no commit.
+        // is-decor CSS hides everything else), a
+        // "Choose your plant" title, and SELECT where
+        // COMMIT sits. Preselect the design and plant
+        // the pot already wears; picks stay pending
+        // until SELECT — the X cancels them.
         modal.classList.add('is-decor');
+        if (apTitle) apTitle.textContent = 'Choose your plant';
+        if (apRemove) apRemove.hidden = true;
+        if (apUnwater) apUnwater.hidden = true;
         const savedPotType = activePot.dataset.potType || 'clay';
         const potIdx = potOptions.findIndex(p => p.id === savedPotType);
         setSelectedPot(potIdx !== -1 ? potIdx : 0);
@@ -12029,6 +12062,12 @@ document.body.innerHTML = HG_MARKUP;
       if (unwaterPlant(activePot)) closeModal();
     });
 
+    document.getElementById('ap-select')?.addEventListener('click', () => {
+      if (!modal.classList.contains('is-decor')) return;
+      applyDecorSelection(document.querySelector('.ap-plant.is-selected'));
+      closeModal();
+    });
+
     commitBtn?.addEventListener('click', () => {
       if (!checkCommitReady()) return;
       const selectedPlantBtn = document.querySelector('.ap-plant.is-selected');
@@ -12370,12 +12409,6 @@ document.body.innerHTML = HG_MARKUP;
     // wherever it is visible.
     plantBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        if (modal.classList.contains('is-decor')) {
-          // In the decor picker a pick applies at once.
-          plantBtns.forEach(b => b.classList.toggle('is-selected', b.dataset.plant === btn.dataset.plant));
-          applyDecorPlant(btn);
-          return;
-        }
         const wasSelected = btn.classList.contains('is-selected');
         plantBtns.forEach(b => b.classList.remove('is-selected'));
         if (!wasSelected) {
