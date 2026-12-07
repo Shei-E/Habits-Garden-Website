@@ -4950,17 +4950,50 @@ document.body.innerHTML = HG_MARKUP;
     // after that prompt makes the hint and arrow go away for good
     // (for the session). A move before anything is planted doesn't
     // count either.
-    // Finishing the intro is remembered: a "tutorial finished"
-    // flag is kept in the browser, but the flag only counts for
-    // a signed-in account — signed-out visits always get the
-    // tutorial. So the three flags below start finished only
-    // when the flag is set AND this TAB has an account on
-    // record (the hg.cloudEmail.v1 key, kept per tab; its
-    // const lives with the sign-in code below), and the
-    // sign-in hook applies the flag for real once a sign-in
-    // is confirmed.
-    // (lsGet/ssGet are defined with the accounts code; they
-    // are hoisted and safe to call here.)
+    // Finishing the intro is remembered PER ACCOUNT (at
+    // his word — all the tutorials work this way, like
+    // the bin tutorial always did): signed in, the flag
+    // lives under the account's own key in this browser
+    // and in the account's cloud row, so it follows the
+    // account to any device and one account's finish
+    // never counts for another account sharing the
+    // browser. (The old single browser-wide flag did
+    // leak that way: a new account signing in here was
+    // counted as finished.) A guest has no account, so
+    // a guest's flag is kept per tab session instead.
+    // The cloud copies are loaded by the sign-in hook.
+    // (lsGet/ssGet are defined with the accounts code;
+    // they are hoisted and safe to call here. The
+    // account's email is read from the tab's session
+    // record — the signedInEmail variable is not
+    // declared yet this early in the script.)
+    const INTRO_TUTORIAL_KEY = 'hg.tutorialDone.v1';
+    const INTRO_TUTORIAL_SESSION_KEY = 'hg.tutorialDone.session.v1';
+    let cloudIntroTutorialDone = false;
+    let introDoneMarked = false;
+
+    function introTutorialDone() {
+      if (cloudIntroTutorialDone) return true;
+      const email = ssGet('hg.cloudEmail.v1');
+      if (email) return !!lsGet(INTRO_TUTORIAL_KEY + '.' + email);
+      return !!ssGet(INTRO_TUTORIAL_SESSION_KEY);
+    }
+
+    function markIntroTutorialDone() {
+      if (introDoneMarked) return;
+      introDoneMarked = true;
+      const email = ssGet('hg.cloudEmail.v1');
+      if (email) {
+        lsSet(INTRO_TUTORIAL_KEY + '.' + email, '1');
+        cloudIntroTutorialDone = true;
+        if (window.hgCloud && window.hgCloud.saveIntroTutorialDone) {
+          try { window.hgCloud.saveIntroTutorialDone(); } catch (e) { }
+        }
+      } else {
+        ssSet(INTRO_TUTORIAL_SESSION_KEY, '1');
+      }
+    }
+
     // The shop button replaced the add-a-pot button (at
     // his word): it appears with the rest of the corner
     // stack when the intro finishes. (It used to wait for
@@ -4968,13 +5001,24 @@ document.body.innerHTML = HG_MARKUP;
     // The shop's first-visit guide starts here (the
     // rest lives with the shop code): an arrow points
     // at the shop pill when it first appears, until the
-    // shop is opened once. This runs early — before
-    // the shop section exists — so it looks its element
-    // up on each call.
+    // shop is opened once. Its spent flag is per
+    // account too, exactly like the intro's above. This
+    // runs early — before the shop section exists — so
+    // it looks its element up on each call.
     const SHOP_INTRO_KEY = 'hg.shopIntro.v1';
+    const SHOP_INTRO_SESSION_KEY = 'hg.shopIntro.session.v1';
+    let cloudShopIntroDone = false;
+
+    function shopIntroSpent() {
+      if (cloudShopIntroDone) return true;
+      const email = ssGet('hg.cloudEmail.v1');
+      if (email) return !!lsGet(SHOP_INTRO_KEY + '.' + email);
+      return !!ssGet(SHOP_INTRO_SESSION_KEY);
+    }
+
     function refreshShopPillArrow() {
       const el = document.getElementById('shop-pill-arrow');
-      if (el) el.hidden = !(hasMovedFirstPot && !lsGet(SHOP_INTRO_KEY));
+      if (el) el.hidden = !(hasMovedFirstPot && !shopIntroSpent());
     }
 
     function refreshShopButton() {
@@ -4983,7 +5027,7 @@ document.body.innerHTML = HG_MARKUP;
       refreshShopPillArrow();
     }
 
-    const tutorialFinished = !!lsGet('hg.tutorialDone.v1') && !!ssGet('hg.cloudEmail.v1');
+    const tutorialFinished = introTutorialDone();
     let hasPlantedFirstPlant = tutorialFinished;
     let hasWateredFirstPlant = tutorialFinished;
     let hasMovedFirstPot = tutorialFinished;
@@ -4992,8 +5036,8 @@ document.body.innerHTML = HG_MARKUP;
       const hint = document.querySelector('.hint');
       const hintArrow = document.querySelector('.hint-arrow');
       if (hasMovedFirstPot) {
-        // Remember the finished tutorial for future visits.
-        lsSet('hg.tutorialDone.v1', true);
+        // Remember the finished tutorial for this account.
+        markIntroTutorialDone();
         if (hint) hint.remove();
         if (hintArrow) hintArrow.remove();
         // The intro is finished: reveal the corner stack — the
@@ -10001,10 +10045,20 @@ document.body.innerHTML = HG_MARKUP;
       shopInfoItem = null;
       if (shopInfo) shopInfo.hidden = true;
       if (shopGrid) shopGrid.hidden = false;
-      // The first open spends the guide: the pill arrow
+      // The first open spends the guide (for this
+      // account — see shopIntroSpent): the pill arrow
       // goes away and the pointing moves inside.
-      if (!lsGet(SHOP_INTRO_KEY)) {
-        lsSet(SHOP_INTRO_KEY, '1');
+      if (!shopIntroSpent()) {
+        const email = signedInEmail || ssGet('hg.cloudEmail.v1');
+        if (email) {
+          lsSet(SHOP_INTRO_KEY + '.' + email, '1');
+          cloudShopIntroDone = true;
+          if (window.hgCloud && window.hgCloud.saveShopIntroDone) {
+            try { window.hgCloud.saveShopIntroDone(); } catch (e) { }
+          }
+        } else {
+          ssSet(SHOP_INTRO_SESSION_KEY, '1');
+        }
         shopIntroStep = 2;
       }
       renderShop();
@@ -11306,6 +11360,8 @@ document.body.innerHTML = HG_MARKUP;
     window.hgCloudHook = function (user) {
       if (!user) {
         cloudBinTutorialDone = false;
+        cloudIntroTutorialDone = false;
+        cloudShopIntroDone = false;
         // Signed out (or no session): only the in-memory state
         // clears. The sign-out BUTTON does the page reset itself.
         if (cloudUid) {
@@ -11343,15 +11399,6 @@ document.body.innerHTML = HG_MARKUP;
       cloudUid = user.uid;
       signedInEmail = user.email;
       ssSet(CLOUD_EMAIL_KEY, user.email);
-      // The tutorial flag counts now that sign-in is confirmed:
-      // a user who finished the tutorial on this browser before
-      // never sees it again.
-      if (!hasMovedFirstPot && lsGet('hg.tutorialDone.v1')) {
-        hasPlantedFirstPlant = true;
-        hasWateredFirstPlant = true;
-        hasMovedFirstPot = true;
-        updateHint();
-      }
       const bridge = window.hgCloud;
       // The bin tutorial's seen flag follows the account: it
       // is kept in the account's cloud row, so finishing the
@@ -11361,6 +11408,8 @@ document.body.innerHTML = HG_MARKUP;
       // in the cloud) is pushed up, so it starts following
       // the account from this visit on.
       cloudBinTutorialDone = false;
+      cloudIntroTutorialDone = false;
+      cloudShopIntroDone = false;
       Promise.resolve(bridge && bridge.loadTutorialFlags ? bridge.loadTutorialFlags() : null).then(flags => {
         if (cloudUid !== myUid) return; // superseded while loading
         if (flags && flags.binTutorialDone) {
@@ -11370,6 +11419,32 @@ document.body.innerHTML = HG_MARKUP;
           cloudBinTutorialDone = true;
           try { bridge.saveBinTutorialDone(); } catch (e) { }
         }
+        // The intro and shop-guide flags follow the same
+        // per-account pattern (the intro's also opens the
+        // finished state right away, like a returning
+        // visit would).
+        const introDoneForAccount = (flags && flags.introTutorialDone) || !!lsGet(INTRO_TUTORIAL_KEY + '.' + signedInEmail);
+        if (introDoneForAccount) {
+          cloudIntroTutorialDone = true;
+          lsSet(INTRO_TUTORIAL_KEY + '.' + signedInEmail, '1');
+          if (!(flags && flags.introTutorialDone) && bridge && bridge.saveIntroTutorialDone) {
+            try { bridge.saveIntroTutorialDone(); } catch (e) { }
+          }
+          if (!hasMovedFirstPot) {
+            hasPlantedFirstPlant = true;
+            hasWateredFirstPlant = true;
+            hasMovedFirstPot = true;
+            updateHint();
+          }
+        }
+        if (flags && flags.shopIntroDone) {
+          cloudShopIntroDone = true;
+          lsSet(SHOP_INTRO_KEY + '.' + signedInEmail, '1');
+        } else if (lsGet(SHOP_INTRO_KEY + '.' + signedInEmail) && bridge && bridge.saveShopIntroDone) {
+          cloudShopIntroDone = true;
+          try { bridge.saveShopIntroDone(); } catch (e) { }
+        }
+        refreshShopPillArrow();
       }).catch(() => { });
       Promise.resolve(bridge && bridge.load ? bridge.load() : null).then(cloudGarden => {
         // A newer sign-in (or a sign-out) superseded this one

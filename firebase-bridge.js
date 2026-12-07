@@ -59,7 +59,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
           return getDoc(doc(db, 'gardens', user.uid)).then(snap => {
             if (!snap.exists()) return null;
             const data = snap.data() || {};
-            return { binTutorialDone: !!data.binTutorialDone };
+            return { binTutorialDone: !!data.binTutorialDone, introTutorialDone: !!data.introTutorialDone, shopIntroDone: !!data.shopIntroDone };
           });
         },
         saveBinTutorialDone() {
@@ -70,6 +70,18 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
           // field in the same row is left untouched.
           const uid = user.uid;
           setDoc(doc(db, 'gardens', uid), { binTutorialDone: true }, { merge: true })
+            .catch(err => { try { console.warn('Habits Garden: tutorial flag save failed', err); } catch (e) { } });
+        },
+        saveIntroTutorialDone() {
+          if (!user) return;
+          const uid = user.uid;
+          setDoc(doc(db, 'gardens', uid), { introTutorialDone: true }, { merge: true })
+            .catch(err => { try { console.warn('Habits Garden: tutorial flag save failed', err); } catch (e) { } });
+        },
+        saveShopIntroDone() {
+          if (!user) return;
+          const uid = user.uid;
+          setDoc(doc(db, 'gardens', uid), { shopIntroDone: true }, { merge: true })
             .catch(err => { try { console.warn('Habits Garden: tutorial flag save failed', err); } catch (e) { } });
         },
         save(bundle) {
