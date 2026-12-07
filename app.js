@@ -6393,8 +6393,11 @@ document.body.innerHTML = HG_MARKUP;
       // automatically (see updateDewDrops), so it counts here
       // alongside the drops collected by hand. The butterfly's
       // gift counts too: it is part of today's tally and is
-      // gone tomorrow, like everything else here.
-      let total = 0;
+      // gone tomorrow, like everything else here. Everyone
+      // starts the day with 1 dew (at his word), so the
+      // tally's base is 1 — a brand-new user can afford
+      // the 1-drop watering can on their first day.
+      let total = 1;
       pots.forEach(pot => {
         if (pot.dataset.dewCollected === 'true') {
           total += parseInt(pot.dataset.dewToday || '0', 10) || 0;
@@ -9810,8 +9813,8 @@ document.body.innerHTML = HG_MARKUP;
       // pointing left at it, with the text beyond.
       let pos = null;
       if (shopIntroStep === 2 && !shopInfoItem) pos = [69.11, 31.35];
-      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [75.87, 36.84];
-      else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 52.48];
+      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [76.87, 36.84];
+      else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 53.48];
       shopIntroArrow.classList.toggle('is-up', !!pos && shopIntroStep === 2);
       shopIntroArrow.classList.toggle('is-down', !!pos && shopIntroStep === 3);
       shopIntroArrow.classList.toggle('is-left', !!pos && shopIntroStep === 4);
