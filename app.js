@@ -422,7 +422,7 @@ body {
   position: fixed;
   top: calc(17px * var(--scale));
   right: calc(5px * var(--scale));
-  width: calc(12.75px * var(--scale));
+  width: calc(18.75px * var(--scale));
   height: calc(12.75px * var(--scale));
   padding: 0;
   border: 0;
@@ -1264,7 +1264,7 @@ body {
 .shop-pill-arrow {
   position: fixed;
   top: calc(17.88px * var(--scale));
-  right: calc(20.75px * var(--scale));
+  right: calc(24.5px * var(--scale));
   z-index: 69;
 }
 
