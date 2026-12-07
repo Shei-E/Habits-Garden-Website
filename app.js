@@ -1202,6 +1202,66 @@ body {
   display: none;
 }
 
+/* The shop's first-visit guide (at his word): the
+   down-arrow sprite rotated to point right, bobbing
+   left and right. One sits beside the shop pill when
+   it first appears; inside the shop the same arrow
+   points at the misc tab, then the watering can, then
+   the framed can on its info page, where "click to
+   buy!" is written beside it. */
+@keyframes shop-arrow-bob {
+  0%,
+  100% {
+    translate: calc(-2px * var(--scale)) 0;
+  }
+
+  50% {
+    translate: calc(2px * var(--scale)) 0;
+  }
+}
+
+.shop-pill-arrow,
+.shop-intro-arrow {
+  width: calc(11px * var(--scale));
+  height: calc(11px * var(--scale));
+  rotate: -90deg;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: shop-arrow-bob 1.2s ease-in-out infinite;
+}
+
+.shop-pill-arrow {
+  position: fixed;
+  top: calc(17.88px * var(--scale));
+  right: calc(20.75px * var(--scale));
+  z-index: 69;
+}
+
+.shop-pill-arrow[hidden],
+.shop-intro-arrow[hidden],
+.shop-intro-text[hidden] {
+  display: none;
+}
+
+.shop-intro-arrow {
+  position: absolute;
+  z-index: 5;
+}
+
+.shop-intro-text {
+  position: absolute;
+  font-family: "Tiny5", monospace;
+  font-size: calc(5px * var(--scale));
+  color: #000;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+  transform: translateX(-100%);
+}
+
 
 
 /* The framed item on the info page: the frame and the
@@ -3940,6 +4000,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
          got from the shop now), hidden until the intro hint
          flow finishes. -->
     <button class="ui-shop" id="ui-shop" type="button" aria-label="Shop"><img class="ui-shop-img" src="assets/ui-shop-pill.png" alt=""></button>
+    <img class="shop-pill-arrow" id="shop-pill-arrow" src="assets/ui-arrow-down.png" alt="" hidden>
 
     <!-- Account pill: top left of the screen, mirroring the
          currency pill's margins. Unlike the rest of the corner
@@ -4039,6 +4100,8 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
             <div class="shop-info-line"></div>
           </div>
         </div>
+        <img class="shop-intro-arrow" id="shop-intro-arrow" src="assets/ui-arrow-down.png" alt="" hidden>
+        <div class="shop-intro-text" id="shop-intro-text" hidden>click to buy!</div>
       </div>
     </div>
 
@@ -4875,9 +4938,22 @@ document.body.innerHTML = HG_MARKUP;
     // his word): it appears with the rest of the corner
     // stack when the intro finishes. (It used to wait for
     // the garden's second day — the day-2 unlock is gone.)
+    // The shop's first-visit guide starts here (the
+    // rest lives with the shop code): an arrow points
+    // at the shop pill when it first appears, until the
+    // shop is opened once. This runs early — before
+    // the shop section exists — so it looks its element
+    // up on each call.
+    const SHOP_INTRO_KEY = 'hg.shopIntro.v1';
+    function refreshShopPillArrow() {
+      const el = document.getElementById('shop-pill-arrow');
+      if (el) el.hidden = !(hasMovedFirstPot && !lsGet(SHOP_INTRO_KEY));
+    }
+
     function refreshShopButton() {
       const shopBtn = document.getElementById('ui-shop');
       if (shopBtn) shopBtn.classList.toggle('is-visible', hasMovedFirstPot);
+      refreshShopPillArrow();
     }
 
     const tutorialFinished = !!lsGet('hg.tutorialDone.v1') && !!ssGet('hg.cloudEmail.v1');
@@ -9641,6 +9717,44 @@ document.body.innerHTML = HG_MARKUP;
     let shopPage = 0;
     let shopInfoItem = null; // the item on the info view, or null on the grid
 
+    // The shop's first-visit guide, inside the shop
+    // (at his word): the first time the shop opens, the
+    // pointing moves in here — the misc tab, then the
+    // watering can, then the framed can on its info
+    // page with "click to buy!" beside the arrow.
+    let shopIntroStep = 0; // 0 none, 2 misc tab, 3 the can, 4 the framed can
+    const shopIntroArrow = document.getElementById('shop-intro-arrow');
+    const shopIntroText = document.getElementById('shop-intro-text');
+
+    function updateShopIntro() {
+      if (!shopIntroArrow) return;
+      // Each spot sits 2 units left of what it points
+      // at, centred on it: the misc tab's icon (67.11,
+      // 15.35, 17x17), the can's ink on the misc page
+      // (col 64.87 + inkLeft 11.5; plank 54.84 - h 32 +
+      // inkTop 25, ink 10x7), the info page's framed
+      // item (110, 39.48, 36x37).
+      let pos = null;
+      if (shopIntroStep === 2 && !shopInfoItem) pos = [54.11, 18.35];
+      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [63.37, 45.84];
+      else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [97, 52.48];
+      if (pos) {
+        shopIntroArrow.style.left = `calc(${pos[0]}px * var(--scale))`;
+        shopIntroArrow.style.top = `calc(${pos[1]}px * var(--scale))`;
+        shopIntroArrow.hidden = false;
+      } else {
+        shopIntroArrow.hidden = true;
+      }
+      if (shopIntroText) {
+        const showText = !!pos && shopIntroStep === 4;
+        shopIntroText.hidden = !showText;
+        if (showText) {
+          shopIntroText.style.left = 'calc(94px * var(--scale))';
+          shopIntroText.style.top = 'calc(54.98px * var(--scale))';
+        }
+      }
+    }
+
     const SHOP_COL_LEFT = [64.87, 113, 159.13];
     const SHOP_PLANK_TOP = [54.84, 83.33, 112.33];
     const SHOP_PAGE_SIZE = 9;
@@ -9656,7 +9770,7 @@ document.body.innerHTML = HG_MARKUP;
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
-      decor: 'A pot for decorational purposes. Plants grown in this pot don’t need to be watered.',
+      decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
     // An item: { kind, id, src, h (its box height — the box
@@ -9755,6 +9869,7 @@ document.body.innerHTML = HG_MARKUP;
       // scroll to (at his word).
       if (shopPrevBtn) shopPrevBtn.hidden = !(shopPage > 0);
       if (shopNextBtn) shopNextBtn.hidden = !(shopPage < pageCount - 1);
+      updateShopIntro();
     }
 
     function openShopInfo(item) {
@@ -9789,10 +9904,13 @@ document.body.innerHTML = HG_MARKUP;
       if (shopPrevBtn) shopPrevBtn.hidden = true;
       if (shopNextBtn) shopNextBtn.hidden = true;
       if (shopInfo) shopInfo.hidden = false;
+      if (item.kind === 'can' && shopIntroStep === 3) shopIntroStep = 4;
+      updateShopIntro();
     }
 
     function closeShopInfo() {
       shopInfoItem = null;
+      if (shopIntroStep === 4) shopIntroStep = 3; // back to pointing at the can
       if (shopInfo) shopInfo.hidden = true;
       if (shopGrid) shopGrid.hidden = false;
       renderShop(); // restores the page arrows for the grid
@@ -9839,6 +9957,8 @@ document.body.innerHTML = HG_MARKUP;
       shopPage = 0;
       if (shopInfoItem) closeShopInfo();
       else renderShop();
+      if (tab === 'misc' && shopIntroStep === 2) shopIntroStep = 3;
+      updateShopIntro();
     }
 
     function openShopModal() {
@@ -9850,7 +9970,14 @@ document.body.innerHTML = HG_MARKUP;
       shopInfoItem = null;
       if (shopInfo) shopInfo.hidden = true;
       if (shopGrid) shopGrid.hidden = false;
+      // The first open spends the guide: the pill arrow
+      // goes away and the pointing moves inside.
+      if (!lsGet(SHOP_INTRO_KEY)) {
+        lsSet(SHOP_INTRO_KEY, '1');
+        shopIntroStep = 2;
+      }
       renderShop();
+      refreshShopPillArrow();
       shopModal.classList.remove('is-closing');
       shopModal.classList.add('is-open');
       shopModal.setAttribute('aria-hidden', 'false');
@@ -9858,6 +9985,8 @@ document.body.innerHTML = HG_MARKUP;
 
     function closeShopModal() {
       if (!shopModal || !shopModal.classList.contains('is-open') || shopModal.classList.contains('is-closing')) return;
+      shopIntroStep = 0;
+      updateShopIntro();
       playSfx('close');
       shopModal.classList.remove('is-open');
       shopModal.classList.add('is-closing');
@@ -9883,7 +10012,9 @@ document.body.innerHTML = HG_MARKUP;
     // and closes the shop. A refused sale (full shelf, too
     // little dew) leaves the shop open on the info page.
     document.getElementById('shop-info-itembox')?.addEventListener('click', () => {
+      if (shopIntroStep === 4) shopIntroStep = 0; // the guide's last step is done either way
       if (shopInfoItem && buyShopItem(shopInfoItem)) closeShopModal();
+      updateShopIntro();
     });
 
     // One day's drops, kept as a list of records — one per
