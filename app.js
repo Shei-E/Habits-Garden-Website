@@ -403,65 +403,25 @@ body {
   color: #465456;
 }
 
-/* Add-a-pot button: below the currency display, the two sprites'
-   visible right edges aligned, 5 units in from the screen's right
-   edge (position:fixed like the pill, so the pair stays in the
-   window's top-right corner — see .ui-currency). The sprite is a
-   28x32 canvas shown at x0.75 (21x24); its ink (23x15, 3 units of
-   clear canvas on the right = 2.25 at this scale) needs a 2.75
-   right offset to line up with the pill's ink (flush would be
-   -2.25; +5 like the pill). The top leaves a 2-unit visible gap
-   below the pill's ink. Hidden until the intro hint flow finishes. */
-.ui-addplant {
-  position: fixed;
-  top: calc(13px * var(--scale));
-  right: calc(2.75px * var(--scale));
-  width: calc(21px * var(--scale));
-  height: calc(24px * var(--scale));
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  background-image: url("assets/ui-addplant.png");
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  image-rendering: -webkit-crisp-edges;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.15s ease;
-}
-
-.ui-addplant.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Hovering grows the button a touch, like the currency pill, to
-   show it is clickable. */
-.ui-addplant:hover {
-  transform: scale(1.1);
-}
-
-/* Shop button: a PLACEHOLDER under the add-a-pot button (same
-   column, one button-height below it) until Shusuke adds his
-   real shop button sprite to the repo — then this becomes a
-   background-image button like the others. Revealed with the
-   rest of the corner stack when the intro finishes. */
-/* The shop button: his ui-shop-pill sprite — a 17x17
-   potted-sprout icon (he replaced the pill artwork with
-   it) — at x0.75 like the pills (the currency and account
-   pills are 48-wide artwork shown at 36), so 12.75 units,
-   sitting left of the currency pill, vertically centred
-   on it (at his marked spot). It reveals with the corner
-   stack. */
+/* Shop button: his ui-shop-pill sprite — a 17x17
+   potted-sprout icon — at x0.75 like the pills (the
+   currency and account pills are 48-wide artwork shown
+   at 36), so 12.75 units. It REPLACED the add-a-pot
+   button (at his word): it sits where that button sat,
+   below the currency pill — top aligned with the old
+   button's top (13) and its right side aligned with
+   the old button's visible right edge: the sprite's
+   ink is flush with the element's right edge, so a
+   right offset of 5 puts the ink on the same line as
+   the currency pill's ink, 5 units in from the
+   screen's right edge. (The add-a-bin button is gone
+   too — pots and bins are got from the shop now.)
+   Hidden until the intro hint flow finishes, like the
+   rest of the corner stack. */
 .ui-shop {
   position: fixed;
-  top: calc(3.625px * var(--scale));
-  right: calc(40.125px * var(--scale));
+  top: calc(13px * var(--scale));
+  right: calc(5px * var(--scale));
   width: calc(12.75px * var(--scale));
   height: calc(12.75px * var(--scale));
   padding: 0;
@@ -3131,48 +3091,6 @@ body {
 /* No fixed responsive scale steps: fitStage() in index.html sets
    --scale from the real window size, so every window size fits. */
 
-/* Add-a-bin button: LEFT of the add-a-pot button, on the same
-   row (top 13, so the two buttons' inks line up — both sprites
-   start their ink 7 down the canvas). Same 28x32 canvas shown
-   at x0.75 (21x24); its ink is 18x15 with 8 units of clear
-   canvas on the right (= 6 at this scale). A right offset of
-   18.5 aligns this button's left edge with the currency
-   pill's left edge (the pill spans 3.5 to 39.5 units in from
-   the right; both sprites' ink starts 2 into the canvas, so
-   the ink left edges line up too). Hidden until the intro
-   hint flow finishes, like the rest of the corner stack. */
-.ui-addbin {
-  position: fixed;
-  top: calc(13px * var(--scale));
-  right: calc(18.5px * var(--scale));
-  width: calc(21px * var(--scale));
-  height: calc(24px * var(--scale));
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  background-image: url("assets/ui-addbin.png");
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  image-rendering: -webkit-crisp-edges;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.15s ease;
-}
-
-.ui-addbin.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.ui-addbin:hover {
-  transform: scale(1.1);
-}
-
 /* Bins on the shelf: a 32x48 jar sprite (the position is set
    from JS: left on a shelf slot, top 14 above the row so the
    jar lands on the shelf line). A bin with a flower wears the
@@ -3948,7 +3866,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
     <div class="plant plant--peace-lily" aria-hidden="true"></div>
 
     <!-- The page starts with a single pot; more are added with the
-         add-a-pot button (below) once the intro hint flow is done. -->
+         shop button (below) once the intro hint flow is done. -->
     <button class="pot pot--h1 pot--c1 pot--top" type="button" aria-label="Add a plant"></button>
 
     <p class="hint">click to add a plant!</p>
@@ -3961,15 +3879,11 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <span class="ui-currency-count" id="ui-currency-count">0</span>
     </button>
 
-    <!-- Add-a-pot button: sits below the currency display, hidden
-         until the intro hint flow finishes. Each press adds an empty
-         pot to the first free shelf slot. -->
-    <button class="ui-addplant" id="ui-addplant" type="button" aria-label="Add a pot"></button>
-
-    <!-- Add-a-bin button: below the add-a-pot button, same reveal.
-         Each press adds an empty bin (a jar for a bad-habit flower)
-         to the first free shelf slot. -->
-    <button class="ui-addbin" id="ui-addbin" type="button" aria-label="Add a bin"></button>
+    <!-- Shop button: sits below the currency display where the
+         add-a-pot button used to be (it replaced both the
+         add-a-pot and add-a-bin buttons — pots and bins are
+         got from the shop now), hidden until the intro hint
+         flow finishes. -->
     <button class="ui-shop" id="ui-shop" type="button" aria-label="Shop"><img class="ui-shop-img" src="assets/ui-shop-pill.png" alt=""></button>
 
     <!-- Account pill: top left of the screen, mirroring the
@@ -4900,21 +4814,13 @@ document.body.innerHTML = HG_MARKUP;
     // is confirmed.
     // (lsGet/ssGet are defined with the accounts code; they
     // are hoisted and safe to call here.)
-    // The shop button appears on the garden's second day —
-    // the first morning dew drops (at his word). The unlock
-    // is sticky once it happens, and it rides the garden
-    // bundle so it follows the account.
-    const SHOP_UNLOCK_KEY = 'hg.shopUnlocked.v1';
-    let shopUnlocked = !!lsGet(SHOP_UNLOCK_KEY);
+    // The shop button replaced the add-a-pot button (at
+    // his word): it appears with the rest of the corner
+    // stack when the intro finishes. (It used to wait for
+    // the garden's second day — the day-2 unlock is gone.)
     function refreshShopButton() {
       const shopBtn = document.getElementById('ui-shop');
-      if (shopBtn) shopBtn.classList.toggle('is-visible', hasMovedFirstPot && shopUnlocked);
-    }
-    function unlockShop() {
-      if (shopUnlocked) return;
-      shopUnlocked = true;
-      lsSet(SHOP_UNLOCK_KEY, '1');
-      refreshShopButton();
+      if (shopBtn) shopBtn.classList.toggle('is-visible', hasMovedFirstPot);
     }
 
     const tutorialFinished = !!lsGet('hg.tutorialDone.v1') && !!ssGet('hg.cloudEmail.v1');
@@ -4931,12 +4837,8 @@ document.body.innerHTML = HG_MARKUP;
         if (hint) hint.remove();
         if (hintArrow) hintArrow.remove();
         // The intro is finished: reveal the corner stack — the
-        // currency pill, the add-a-pot button and the sign-in text
+        // currency pill, the shop button and the sign-in text
         // all appear together.
-        const addPotBtn = document.getElementById('ui-addplant');
-        if (addPotBtn) addPotBtn.classList.add('is-visible');
-        const addBinBtn = document.getElementById('ui-addbin');
-        if (addBinBtn) addBinBtn.classList.add('is-visible');
         refreshShopButton();
         const currencyBtn = document.getElementById('ui-currency');
         if (currencyBtn) currencyBtn.classList.add('is-visible');
@@ -5118,7 +5020,7 @@ document.body.innerHTML = HG_MARKUP;
       return pot;
     }
 
-    document.getElementById('ui-addplant')?.addEventListener('click', addPot);
+
 
     // ---------- Drag-and-drop pots (pointer + keyboard) ----------
     // Free-form like the space: horizontal position is continuous
@@ -6267,10 +6169,6 @@ document.body.innerHTML = HG_MARKUP;
         }
         pot.dataset.dewDay = todayStr;
         assigned = true;
-        // The first morning a plant is owed anything at
-        // all — a drop to collect, or a dead plant's −2 —
-        // is the garden's second day: the shop opens.
-        if (rate !== 0) unlockShop();
       });
       if (assigned) saveGarden();
       const el = document.getElementById('ui-currency-count');
@@ -8457,9 +8355,6 @@ document.body.innerHTML = HG_MARKUP;
       // So does today's shop spending, for the same reason.
       const spent = dewSpentToday();
       if (spent > 0) entries.push({ dewSpent: { day: getLocalDateStr(getGameDate()), amount: spent } });
-      // And the shop unlock, so the button is there on
-      // every device once dew has dropped anywhere.
-      if (shopUnlocked) entries.push({ shopUnlocked: true });
       return entries;
     }
 
@@ -8559,11 +8454,10 @@ document.body.innerHTML = HG_MARKUP;
           dewSpentState = { day: d.day || '', amount: d.amount || 0 };
         }
       }
-      // The shop unlock rides the bundle too.
-      if (entries.some(e => e && e.shopUnlocked)) {
-        shopUnlocked = true;
-        lsSet(SHOP_UNLOCK_KEY, '1');
-      }
+      // (Bundles saved by older versions may carry a
+      // { shopUnlocked: true } entry from the shop's old
+      // day-2 unlock; it is filtered out of the pot
+      // entries above and otherwise ignored.)
       restoringGarden = true;
       while (pots.length > potEntries.length) {
         const extra = pots[pots.length - 1];
@@ -8638,13 +8532,6 @@ document.body.innerHTML = HG_MARKUP;
         hasMovedFirstPot = true;
         updateHint();
       }
-      // A garden from before the shop unlock existed: any
-      // plant planted before today means dew has already
-      // dropped here — the shop is open.
-      if (!shopUnlocked && pots.some(p => p.classList.contains('has-plant')
-        && p.dataset.createdDate && p.dataset.createdDate < getLocalDateStr(getGameDate()))) {
-        unlockShop();
-      }
       refreshShopButton();
       // A garden restored on a new day: its bin flowers have
       // grown their petals back overnight.
@@ -8655,8 +8542,8 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // ---------- Bins: bad-habit flowers ----------
-    // A bin is a jar on the shelf, added with the add-a-bin
-    // button under add-a-pot. Bins sit on the designed slots
+    // A bin is a jar on the shelf, added from the shop.
+    // Bins sit on the designed slots
     // like pots but never move. An empty bin opens the Add
     // Flower menu; a bin with a flower opens the flower's own
     // page, where clicking the flower drops one of its six
@@ -9018,7 +8905,7 @@ document.body.innerHTML = HG_MARKUP;
       saveGarden();
     }
 
-    document.getElementById('ui-addbin')?.addEventListener('click', addBin);
+
 
     function removeBin(bin) {
       const i = bins.indexOf(bin);
