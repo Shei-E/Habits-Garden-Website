@@ -2553,8 +2553,8 @@ body {
 
 .can-x-arrow {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 3px * var(--scale));
+  left: calc(1px * var(--scale));
+  bottom: calc(100% + 4px * var(--scale));
   width: calc(11px * var(--scale));
   height: calc(11px * var(--scale));
   pointer-events: none;
@@ -9119,7 +9119,11 @@ document.body.innerHTML = HG_MARKUP;
     // down arrow appears 3 units above the highest visible
     // pixel of every eligible plant — one whose previous
     // due day is marked as an x (it went unwatered) —
-    // centred on the pot itself. Clicking an eligible
+    // centred on the pot's visible pixels (the arrow's
+    // own ink centre on the pot ink's centre: the arrow
+    // sprite's ink sits 4.5 into its 11-wide canvas, so
+    // the element goes 4.5 left of the pot ink's centre).
+    // Clicking an eligible
     // plant opens its details popup with a down arrow
     // pointing at the missed day's X in the streak bar;
     // hovering that X grows it, and clicking it waters
@@ -9202,7 +9206,8 @@ document.body.innerHTML = HG_MARKUP;
         arrow.classList.add('can-arrow');
         arrow.src = 'assets/ui-arrow-down.png';
         arrow.alt = '';
-        arrow.style.left = `calc(${p.left + 16 - 5.5}px * var(--scale))`;
+        const potInk = potInkBox(pot);
+        arrow.style.left = `calc(${p.left + potInk.left + potInk.w / 2 - 4.5}px * var(--scale))`;
         arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + ink.top - 3 - 11}px * var(--scale))`;
         stageEl.appendChild(arrow);
         els.push(arrow);
