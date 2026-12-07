@@ -9810,7 +9810,7 @@ document.body.innerHTML = HG_MARKUP;
       // pointing left at it, with the text beyond.
       let pos = null;
       if (shopIntroStep === 2 && !shopInfoItem) pos = [69.11, 31.35];
-      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [75.87, 34.84];
+      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [75.87, 36.84];
       else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 52.48];
       shopIntroArrow.classList.toggle('is-up', !!pos && shopIntroStep === 2);
       shopIntroArrow.classList.toggle('is-down', !!pos && shopIntroStep === 3);
