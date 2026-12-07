@@ -9802,14 +9802,14 @@ document.body.innerHTML = HG_MARKUP;
       // Where each step's arrow sits (2 units clear of
       // what it points at): below the misc tab's icon
       // (67.11, 15.35, 17x17) pointing up at it (nudged
-      // 1 up and 1 left at his word); above the can's
+      // up and left at his word); above the can's
       // ink on the misc page (ink centre = col 64.87 +
       // inkLeft 11.5 + 5; ink top = plank 54.84 - h 32
       // + inkTop 25) pointing down at it; right of the
       // info page's framed item (110, 39.48, 36x37)
       // pointing left at it, with the text beyond.
       let pos = null;
-      if (shopIntroStep === 2 && !shopInfoItem) pos = [69.11, 33.35];
+      if (shopIntroStep === 2 && !shopInfoItem) pos = [69.11, 31.35];
       else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [75.87, 34.84];
       else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 52.48];
       shopIntroArrow.classList.toggle('is-up', !!pos && shopIntroStep === 2);
