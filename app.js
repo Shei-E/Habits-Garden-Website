@@ -6113,7 +6113,15 @@ document.body.innerHTML = HG_MARKUP;
         // death resets the growth counter. (One miss
         // does not kill or reset anything — it only
         // costs the plant its dew for the day; see
-        // dewDropRate.)
+        // dewDropRate.) The counter it dies with is
+        // remembered first: if the watering can later
+        // marks the day it died, the death is undone
+        // and the counter is given back (see
+        // canWaterPlant).
+        if (pot.dataset.deathWaterCount === undefined
+          && pot.dataset.waterCount && pot.dataset.waterCount !== '0') {
+          pot.dataset.deathWaterCount = pot.dataset.waterCount;
+        }
         pot.dataset.waterCount = '0';
       }
 
@@ -6155,8 +6163,10 @@ document.body.innerHTML = HG_MARKUP;
         // Healthy, one miss, or revived. The plant's
         // rolled dead sprite is NOT cleared — it stays
         // the plant's own for whenever it dies grown
-        // again — but the died-grown mark is spent.
+        // again — but the died-grown mark is spent, and
+        // so is the remembered death counter.
         delete pot.dataset.diedGrown;
+        delete pot.dataset.deathWaterCount;
         potPlant.src = normalImg;
         potPlant.alt = isGrown ? (pot.dataset.plantName || '') : `${pot.dataset.plantName || ''} (bud)`;
         potPlant.classList.remove('is-dead');
@@ -6924,7 +6934,7 @@ document.body.innerHTML = HG_MARKUP;
     // The dataset fields that carry a plant. Streak, dead/healthy
     // state and dew drops are all worked out from these, so they
     // do not need saving of their own.
-    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg', 'diedGrown'];
+    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg', 'diedGrown', 'deathWaterCount'];
 
     // ---------- The bee ----------
     // A rare visitor. Time runs in 22-minute cycles and the
@@ -9324,13 +9334,26 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Water a plant with the can: mark its latest missed
-    // due date as watered and apply what that watering
-    // would have done. Returns true when it watered.
+    // due date as watered, as if it had been watered on
+    // the day itself. The can always marks the latest
+    // missed day, so for a dead plant that day is the
+    // day it died — with it watered, the death never
+    // happened: the plant keeps the shape it died in and
+    // the growth counter it died with (deathWaterCount,
+    // remembered by updatePotVisuals), plus this
+    // watering, and the −2 dead-plant dew penalty it was
+    // charged this morning is lifted (a plant with a
+    // missed day simply earns no dew). A plant that was
+    // not dead just gains the watering, as before.
+    // Returns true when it watered.
     function canWaterPlant(pot) {
       const dateIso = canTargetDate(pot);
       if (!dateIso) return false;
-      const isDead = getMissedOpportunitiesCount(pot) >= 2;
-      if (isDead) pot.dataset.waterCount = '0';
+      const wasDead = getMissedOpportunitiesCount(pot) >= 2;
+      // The death record is read now: the visuals update
+      // below spends it once the plant is healthy again.
+      const diedGrown = pot.dataset.diedGrown === 'true';
+      const deathWaterCount = parseInt(pot.dataset.deathWaterCount || '0', 10) || 0;
       let history = [];
       try { if (pot.dataset.waterHistory) history = JSON.parse(pot.dataset.waterHistory); } catch (e) { }
       if (!history.includes(dateIso)) {
@@ -9344,13 +9367,23 @@ document.body.innerHTML = HG_MARKUP;
         pot.dataset.lastWateredDate = marked.toDateString();
       }
       pot.dataset.streak = JSON.stringify(calculateStreak(pot));
-      updatePotVisuals(pot, isDead);
-      const waterCount = (parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1;
+      const undied = wasDead && getMissedOpportunitiesCount(pot) < 2;
+      let waterCount;
+      if (undied) {
+        if (diedGrown) pot.dataset.stage = 'grown';
+        waterCount = deathWaterCount + 1;
+        if (pot.dataset.dewToday === '-2') pot.dataset.dewToday = '0';
+      } else if (wasDead) {
+        waterCount = 1; // a plain revive: the counter restarts
+      } else {
+        waterCount = (parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1;
+      }
+      updatePotVisuals(pot, wasDead);
       pot.dataset.waterCount = String(waterCount);
       const growThreshold = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
       const shouldGrow = pot.dataset.stage === 'bud' && waterCount >= growThreshold;
       playWateringAnimation(pot);
-      if (isDead) {
+      if (wasDead) {
         // The plant revives 0.7s after the water starts
         // falling, like a normal watering's revive.
         setTimeout(() => {
@@ -11309,12 +11342,29 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
 
+    // Leaving while signed out loses the garden (a
+    // signed-out garden lives only in this tab), so
+    // closing or reloading the tab asks first: "Your
+    // garden isn't saved, sign in to save your garden."
+    // is the point of it — the browser shows its own
+    // standard wording in that prompt, as pages are not
+    // allowed to put their own text in it. Signing out
+    // reloads the page on purpose and does not ask.
+    let leavingOnPurpose = false;
+    window.addEventListener('beforeunload', (e) => {
+      if (leavingOnPurpose) return;
+      if (ssGet(CLOUD_EMAIL_KEY)) return; // signed in: the garden is saved
+      e.preventDefault();
+      e.returnValue = '';
+    });
+
     function handleSignOut() {
       if (window.hgCloud && window.hgCloud.signOut) {
         try { window.hgCloud.signOut(); } catch (e) { }
       }
       cloudUid = null;
       signedInEmail = null;
+      leavingOnPurpose = true;
       ssRemove(CLOUD_EMAIL_KEY);
       // Signing out resets the page: the reload brings back the
       // fresh signed-out state (one empty pot, the intro hint, the
@@ -12083,6 +12133,7 @@ document.body.innerHTML = HG_MARKUP;
       delete pot.dataset.plantState;
       delete pot.dataset.deadPlantImg;
       delete pot.dataset.diedGrown;
+      delete pot.dataset.deathWaterCount;
       delete pot.dataset.dewToday;
       delete pot.dataset.dewCollected;
       delete pot.dataset.dewDay;
