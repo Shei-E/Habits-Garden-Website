@@ -9656,7 +9656,7 @@ document.body.innerHTML = HG_MARKUP;
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
-      decor: 'A pot for decorational purposes.',
+      decor: 'A pot for decorational purposes. Plants grown in this pot don’t need to be watered.',
     };
 
     // An item: { kind, id, src, h (its box height — the box
