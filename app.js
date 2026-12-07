@@ -408,8 +408,8 @@ body {
    currency and account pills are 48-wide artwork shown
    at 36), so 12.75 units. It REPLACED the add-a-pot
    button (at his word): it sits where that button sat,
-   below the currency pill — top 23 (the old button's
-   top, lowered 10 at his word) and its right side aligned with
+   below the currency pill — top 17 (the old button's
+   top, lowered 10 then raised 6 at his word) and its right side aligned with
    the old button's visible right edge: the sprite's
    ink is flush with the element's right edge, so a
    right offset of 5 puts the ink on the same line as
@@ -420,7 +420,7 @@ body {
    rest of the corner stack. */
 .ui-shop {
   position: fixed;
-  top: calc(23px * var(--scale));
+  top: calc(17px * var(--scale));
   right: calc(5px * var(--scale));
   width: calc(12.75px * var(--scale));
   height: calc(12.75px * var(--scale));
