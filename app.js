@@ -1624,16 +1624,6 @@ body {
   display: none;
 }
 
-/* The pot carousel's steppers are gone from every
-   plant page, the decor picker included (at his
-   word): a pot keeps the design it was got with —
-   the design is chosen in the shop, not while
-   planting. The preview pots under the plants still
-   show the current design. */
-.ap-modal .ap-mini {
-  display: none;
-}
-
 .ap-repeat-control {
   display: inline-flex;
   align-items: center;
