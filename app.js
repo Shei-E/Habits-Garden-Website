@@ -1624,12 +1624,15 @@ body {
   display: none;
 }
 
-/* Editing also loses the pot carousel's steppers (at
-   his word): an existing plant keeps the pot it was
-   planted in — the design is chosen when the pot is
-   got, not while editing. The preview pots under the
-   plants still show the current design. */
-.ap-modal.is-edit .ap-mini {
+/* The pot carousel's steppers are gone from the Add
+   Plant and Edit Plant pages alike (at his word): a
+   pot keeps the design it was got with — the design
+   is chosen in the shop, not while planting. The
+   preview pots under the plants still show the
+   current design. Only the decor picker keeps its
+   steppers: choosing a decor pot's design is its
+   whole job. */
+.ap-modal:not(.is-decor) .ap-mini {
   display: none;
 }
 
