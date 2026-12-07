@@ -1209,28 +1209,21 @@ body {
    each arrow's direction. One sits beside the shop
    pill when it first appears, pointing right at it;
    inside the shop the same arrow points up at the
-   misc tab, right at the watering can, and left at
+   misc tab, down at the watering can, and left at
    the framed can on its info page, where "click to
-   buy!" is written beside it. */
+   buy!" is written beside it. The sideways arrows
+   hop left-right on screen (at his word): their
+   keyframes translate along Y because the rotate
+   property turns the hop sideways — a translateX
+   hop would land up-down on screen instead. */
 @keyframes shop-arrow-bob {
   0%,
   100% {
-    transform: translateX(0);
+    transform: translateY(0);
   }
 
   50% {
-    transform: translateX(calc(-1px * var(--scale)));
-  }
-}
-
-@keyframes shop-arrow-bob-rev {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  50% {
-    transform: translateX(calc(1px * var(--scale)));
+    transform: translateY(calc(1px * var(--scale)));
   }
 }
 
@@ -1254,11 +1247,18 @@ body {
   animation-name: hint-bob;
 }
 
+/* The can step's arrow points down at the can (the
+   sprite's own direction) and bobs vertically too. */
+.shop-intro-arrow.is-down {
+  rotate: 0deg;
+  animation-name: hint-bob;
+}
+
 /* The buy step's arrow points left at the framed
-   item, so its bob runs the other way. */
+   item; the shared sideways keyframes hop it
+   left-right, toward the item. */
 .shop-intro-arrow.is-left {
   rotate: 90deg;
-  animation-name: shop-arrow-bob-rev;
 }
 
 .shop-pill-arrow {
@@ -9801,17 +9801,19 @@ document.body.innerHTML = HG_MARKUP;
       if (!shopIntroArrow) return;
       // Where each step's arrow sits (2 units clear of
       // what it points at): below the misc tab's icon
-      // (67.11, 15.35, 17x17) pointing up at it; left of
-      // the can's ink on the misc page (col 64.87 +
-      // inkLeft 11.5; plank 54.84 - h 32 + inkTop 25,
-      // ink 10x7) pointing right at it; right of the
+      // (67.11, 15.35, 17x17) pointing up at it (nudged
+      // 1 up and 1 left at his word); above the can's
+      // ink on the misc page (ink centre = col 64.87 +
+      // inkLeft 11.5 + 5; ink top = plank 54.84 - h 32
+      // + inkTop 25) pointing down at it; right of the
       // info page's framed item (110, 39.48, 36x37)
       // pointing left at it, with the text beyond.
       let pos = null;
-      if (shopIntroStep === 2 && !shopInfoItem) pos = [70.11, 34.35];
-      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [63.37, 45.84];
+      if (shopIntroStep === 2 && !shopInfoItem) pos = [69.11, 33.35];
+      else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [75.87, 34.84];
       else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 52.48];
       shopIntroArrow.classList.toggle('is-up', !!pos && shopIntroStep === 2);
+      shopIntroArrow.classList.toggle('is-down', !!pos && shopIntroStep === 3);
       shopIntroArrow.classList.toggle('is-left', !!pos && shopIntroStep === 4);
       if (pos) {
         shopIntroArrow.style.left = `calc(${pos[0]}px * var(--scale))`;
