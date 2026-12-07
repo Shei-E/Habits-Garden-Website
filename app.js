@@ -3899,8 +3899,12 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
   <div id="dev-date-container" hidden
     style="display: none; position: fixed; top: 12px; right: 12px; z-index: 9999; background: rgba(0, 0, 0, 0.75); padding: 6px 10px; border-radius: 6px; font-family: monospace; font-size: 12px; color: #fff; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: grab; user-select: none; touch-action: none;">
     <label for="dev-date-input" style="font-size: 11px; opacity: 0.85; user-select: none;">dev date:</label>
+    <button id="dev-date-prev" type="button" title="One day before"
+      style="background: #444; border: 0; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; cursor: pointer;">&#8592;</button>
     <input id="dev-date-input" type="date"
       style="background: #222; border: 1px solid #555; color: #fff; padding: 2px 6px; border-radius: 4px; font-family: inherit; font-size: 12px; cursor: pointer;">
+    <button id="dev-date-next" type="button" title="One day after"
+      style="background: #444; border: 0; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; cursor: pointer;">&#8594;</button>
     <button id="dev-date-reset" type="button" title="Reset to today"
       style="background: #444; border: 0; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 11px; cursor: pointer;">reset</button>
     <button id="dev-date-close" type="button" title="Hide dev date"
@@ -12487,12 +12491,10 @@ document.body.innerHTML = HG_MARKUP;
     devDateContainer?.addEventListener('pointerup', endDevDrag);
     devDateContainer?.addEventListener('pointercancel', endDevDrag);
 
-    devDateInput?.addEventListener('change', () => {
-      if (devDateInput.value) {
-        window.__DEV_DATE__ = new Date(devDateInput.value + 'T12:00:00');
-      } else {
-        window.__DEV_DATE__ = null;
-      }
+    // Everything a date switch has to refresh, whichever
+    // control asked for it: the watered-today flags, the
+    // visuals, the new day's dew, an open details popup.
+    function applyDevDate() {
       pots.forEach(pot => {
         if (pot.classList.contains('has-plant')) {
           const tStr = getGameDayStr();
@@ -12507,25 +12509,33 @@ document.body.innerHTML = HG_MARKUP;
       if (currentDetailsPot && pdModal?.classList.contains('is-open')) {
         openPlantDetailsModal(currentDetailsPot);
       }
+    }
+
+    devDateInput?.addEventListener('change', () => {
+      if (devDateInput.value) {
+        window.__DEV_DATE__ = new Date(devDateInput.value + 'T12:00:00');
+      } else {
+        window.__DEV_DATE__ = null;
+      }
+      applyDevDate();
     });
 
     devDateReset?.addEventListener('click', () => {
       window.__DEV_DATE__ = null;
       syncDevDateInput();
-      pots.forEach(pot => {
-        if (pot.classList.contains('has-plant')) {
-          const tStr = getGameDayStr();
-          if (pot.dataset.lastWateredDate && pot.dataset.lastWateredDate !== tStr) {
-            pot.dataset.wateredToday = 'false';
-          }
-          updatePotVisuals(pot);
-        }
-      });
-      checkDayRollover();
-      if (currentDetailsPot && pdModal?.classList.contains('is-open')) {
-        openPlantDetailsModal(currentDetailsPot);
-      }
+      applyDevDate();
     });
+
+    // The arrows step the shown date one day either way.
+    function stepDevDate(days) {
+      const d = getGameDate();
+      d.setDate(d.getDate() + days);
+      window.__DEV_DATE__ = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
+      syncDevDateInput();
+      applyDevDate();
+    }
+    document.getElementById('dev-date-prev')?.addEventListener('click', () => stepDevDate(-1));
+    document.getElementById('dev-date-next')?.addEventListener('click', () => stepDevDate(1));
 
     // Secret dev commands listener:
     // - type 'devdate' to toggle dev date popup
