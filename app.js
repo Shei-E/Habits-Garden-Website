@@ -1203,20 +1203,34 @@ body {
 }
 
 /* The shop's first-visit guide (at his word): the
-   down-arrow sprite rotated to point right, bobbing
-   left and right. One sits beside the shop pill when
-   it first appears; inside the shop the same arrow
-   points at the misc tab, then the watering can, then
+   down-arrow sprite, rotated to point at what it
+   means, bobbing like the tutorial's arrow (hint-bob:
+   a 1-unit hop on a 2-second stepped cycle) turned to
+   each arrow's direction. One sits beside the shop
+   pill when it first appears, pointing right at it;
+   inside the shop the same arrow points up at the
+   misc tab, right at the watering can, and left at
    the framed can on its info page, where "click to
    buy!" is written beside it. */
 @keyframes shop-arrow-bob {
   0%,
   100% {
-    translate: calc(-2px * var(--scale)) 0;
+    transform: translateX(0);
   }
 
   50% {
-    translate: calc(2px * var(--scale)) 0;
+    transform: translateX(calc(-1px * var(--scale)));
+  }
+}
+
+@keyframes shop-arrow-bob-rev {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(calc(1px * var(--scale)));
   }
 }
 
@@ -1230,7 +1244,21 @@ body {
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  animation: shop-arrow-bob 1.2s ease-in-out infinite;
+  animation: shop-arrow-bob 2s steps(1) infinite;
+}
+
+/* The misc step's arrow points up at the tab and bobs
+   vertically, on the tutorial's own keyframes. */
+.shop-intro-arrow.is-up {
+  rotate: 180deg;
+  animation-name: hint-bob;
+}
+
+/* The buy step's arrow points left at the framed
+   item, so its bob runs the other way. */
+.shop-intro-arrow.is-left {
+  rotate: 90deg;
+  animation-name: shop-arrow-bob-rev;
 }
 
 .shop-pill-arrow {
@@ -1254,12 +1282,11 @@ body {
 .shop-intro-text {
   position: absolute;
   font-family: "Tiny5", monospace;
-  font-size: calc(5px * var(--scale));
+  font-size: calc(7px * var(--scale));
   color: #000;
   white-space: nowrap;
   pointer-events: none;
   z-index: 5;
-  transform: translateX(-100%);
 }
 
 
@@ -9728,16 +9755,20 @@ document.body.innerHTML = HG_MARKUP;
 
     function updateShopIntro() {
       if (!shopIntroArrow) return;
-      // Each spot sits 2 units left of what it points
-      // at, centred on it: the misc tab's icon (67.11,
-      // 15.35, 17x17), the can's ink on the misc page
-      // (col 64.87 + inkLeft 11.5; plank 54.84 - h 32 +
-      // inkTop 25, ink 10x7), the info page's framed
-      // item (110, 39.48, 36x37).
+      // Where each step's arrow sits (2 units clear of
+      // what it points at): below the misc tab's icon
+      // (67.11, 15.35, 17x17) pointing up at it; left of
+      // the can's ink on the misc page (col 64.87 +
+      // inkLeft 11.5; plank 54.84 - h 32 + inkTop 25,
+      // ink 10x7) pointing right at it; right of the
+      // info page's framed item (110, 39.48, 36x37)
+      // pointing left at it, with the text beyond.
       let pos = null;
-      if (shopIntroStep === 2 && !shopInfoItem) pos = [54.11, 18.35];
+      if (shopIntroStep === 2 && !shopInfoItem) pos = [70.11, 34.35];
       else if (shopIntroStep === 3 && !shopInfoItem && shopTab === 'misc' && shopPage === 0) pos = [63.37, 45.84];
-      else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [97, 52.48];
+      else if (shopIntroStep === 4 && shopInfoItem && shopInfoItem.kind === 'can') pos = [148, 52.48];
+      shopIntroArrow.classList.toggle('is-up', !!pos && shopIntroStep === 2);
+      shopIntroArrow.classList.toggle('is-left', !!pos && shopIntroStep === 4);
       if (pos) {
         shopIntroArrow.style.left = `calc(${pos[0]}px * var(--scale))`;
         shopIntroArrow.style.top = `calc(${pos[1]}px * var(--scale))`;
@@ -9749,8 +9780,8 @@ document.body.innerHTML = HG_MARKUP;
         const showText = !!pos && shopIntroStep === 4;
         shopIntroText.hidden = !showText;
         if (showText) {
-          shopIntroText.style.left = 'calc(94px * var(--scale))';
-          shopIntroText.style.top = 'calc(54.98px * var(--scale))';
+          shopIntroText.style.left = 'calc(162px * var(--scale))';
+          shopIntroText.style.top = 'calc(53.78px * var(--scale))';
         }
       }
     }
