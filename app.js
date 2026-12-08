@@ -3344,36 +3344,62 @@ body {
   outline-offset: 2px;
 }
 
-/* The can's pick: a "choose a plant to water" prompt
-   floating above the can (its bottom 5 units above the
-   can's ink, centred on the can) and a down arrow over
-   each plant that can take the watering (its bottom 3
-   units above the plant's highest visible pixel). Both
-   are click-through — the pick's clicks are caught at
-   the document level. */
+/* The can's pick: a "choose a plant to water" popup
+   floating above the can (its body's bottom 5 units
+   above the can's ink, its body centred on the can)
+   and a down arrow over each plant that can take the
+   watering (its bottom 3 units above the plant's
+   highest visible pixel). If an arrow would land on
+   the popup, the popup shifts up (or down) out of its
+   way. Both are click-through — the pick's clicks are
+   caught at the document level. */
+/* The prompt wears his watering-can-popup sprite
+   (236x124, its body at 88..151 x 36..46) with the
+   text fitted inside the body; the whole popup —
+   sprite and text together — bobs up and down. */
 .can-prompt {
   position: absolute;
   z-index: 67;
-  transform: translate(-50%, -100%);
+  width: calc(236px * var(--scale));
+  height: calc(124px * var(--scale));
+  pointer-events: none;
+  animation: can-bob 2s steps(1) infinite;
+}
+
+.can-prompt img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.can-prompt-text {
+  position: absolute;
+  left: calc(88px * var(--scale));
+  top: calc(36px * var(--scale));
+  width: calc(63px * var(--scale));
+  height: calc(10px * var(--scale));
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: "Tiny5", monospace;
   font-size: calc(5px * var(--scale));
   line-height: 1;
   color: #000;
   white-space: nowrap;
-  pointer-events: none;
-  /* Bobbing like the tutorial text (hint-bob), with the
-     centring baked into the keyframes. */
-  animation: can-bob 2s steps(1) infinite;
 }
 
 @keyframes can-bob {
   0%,
   100% {
-    transform: translate(-50%, -100%);
+    transform: translateY(0);
   }
 
   50% {
-    transform: translate(-50%, calc(-100% - 1px * var(--scale)));
+    transform: translateY(calc(-1px * var(--scale)));
   }
 }
 
@@ -9207,6 +9233,9 @@ document.body.innerHTML = HG_MARKUP;
     // the ink shrunk by 1 unit per side, like the pots.
     const CAN_INK = { x: 11.5, y: 25, w: 10, h: 7 };
     const CAN_DETECT = 8;
+    // Warm the prompt popup's sprite up front, like the
+    // name tag's, so it never flashes in late.
+    { const pre = new Image(); pre.src = 'assets/watering-can-popup.png'; }
 
     function getCanPos(can) {
       return { left: Number(can.dataset.canLeft) || 0, row: can.dataset.canRow || 'top' };
@@ -9391,15 +9420,56 @@ document.body.innerHTML = HG_MARKUP;
       if (canNoticeEl) { canNoticeEl.remove(); canNoticeEl = null; }
     }
 
-    function showCanNotice(can) {
-      clearCanNotice();
+    // The prompt popup (his watering-can-popup sprite):
+    // a 236x124 element whose visible body (ink at
+    // 88..151 x 36..46) is centred on the can, its
+    // bottom resting 5 units above the can's ink, with
+    // the text fitted inside the body.
+    function makeCanPrompt(text, can) {
       const pos = getCanPos(can);
       const el = document.createElement('div');
       el.classList.add('can-prompt');
-      el.textContent = 'no plants to water!';
-      el.style.left = `calc(${pos.left + 16}px * var(--scale))`;
-      el.style.top = `calc(${SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5}px * var(--scale))`;
+      const img = document.createElement('img');
+      img.src = 'assets/watering-can-popup.png';
+      img.alt = '';
+      el.appendChild(img);
+      const span = document.createElement('span');
+      span.classList.add('can-prompt-text');
+      span.textContent = text;
+      el.appendChild(span);
+      const left = pos.left + 16 - 119.5;
+      const top = SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5 - 46;
+      el.style.left = `calc(${left}px * var(--scale))`;
+      el.style.top = `calc(${top}px * var(--scale))`;
+      el._promptPos = { left, top };
       stageEl.appendChild(el);
+      return el;
+    }
+
+    // Where the prompt's top must go so its body (at
+    // +88/+36 within the element, 63x10) clears every
+    // arrow box (11x11, grown by 1 for its bob): shift
+    // up past the arrow, or down when up would leave
+    // the stage (at his word — the popup and the
+    // arrows never overlap).
+    function canPromptTopFor(elLeft, elTop, arrowBoxes) {
+      const overlaps = (t) => arrowBoxes.find(a =>
+        elLeft + 88 < a.left + 12 && elLeft + 151 > a.left - 1 &&
+        t + 36 < a.top + 12 && t + 46 > a.top - 1);
+      let top = elTop;
+      let hit = overlaps(top);
+      let guard = 0;
+      while (hit && guard++ < 8) {
+        const upTop = hit.top - 2 - 46;
+        top = upTop + 36 >= 0 ? upTop : hit.top + 13 - 36;
+        hit = overlaps(top);
+      }
+      return top;
+    }
+
+    function showCanNotice(can) {
+      clearCanNotice();
+      const el = makeCanPrompt('no plants to water!', can);
       canNoticeEl = el;
       canNoticeTimer = setTimeout(clearCanNotice, 1600);
     }
@@ -9412,14 +9482,9 @@ document.body.innerHTML = HG_MARKUP;
       closePlantDetailsModal();
       hideNamePopup();
       const els = [];
-      const pos = getCanPos(can);
-      const prompt = document.createElement('div');
-      prompt.classList.add('can-prompt');
-      prompt.textContent = 'choose a plant to water';
-      prompt.style.left = `calc(${pos.left + 16}px * var(--scale))`;
-      prompt.style.top = `calc(${SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5}px * var(--scale))`;
-      stageEl.appendChild(prompt);
+      const prompt = makeCanPrompt('choose a plant to water', can);
       els.push(prompt);
+      const arrowBoxes = [];
       eligible.forEach(pot => {
         const ink = plantInkBox(pot);
         if (!ink) return;
@@ -9429,11 +9494,20 @@ document.body.innerHTML = HG_MARKUP;
         arrow.src = 'assets/ui-arrow-down.png';
         arrow.alt = '';
         const potInk = potInkBox(pot);
-        arrow.style.left = `calc(${p.left + potInk.left + potInk.w / 2 - 4.5}px * var(--scale))`;
-        arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + ink.top - 3 - 11}px * var(--scale))`;
+        const aLeft = p.left + potInk.left + potInk.w / 2 - 4.5;
+        const aTop = SLOT_ROW_TOP[p.row] + ink.top - 3 - 11;
+        arrow.style.left = `calc(${aLeft}px * var(--scale))`;
+        arrow.style.top = `calc(${aTop}px * var(--scale))`;
         stageEl.appendChild(arrow);
         els.push(arrow);
+        arrowBoxes.push({ left: aLeft, top: aTop });
       });
+      // Keep the popup and the arrows off each other.
+      const shiftedTop = canPromptTopFor(prompt._promptPos.left, prompt._promptPos.top, arrowBoxes);
+      if (shiftedTop !== prompt._promptPos.top) {
+        prompt._promptPos.top = shiftedTop;
+        prompt.style.top = `calc(${shiftedTop}px * var(--scale))`;
+      }
       canTargetState = { can, els };
     }
 
