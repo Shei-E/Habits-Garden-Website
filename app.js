@@ -9455,7 +9455,7 @@ document.body.innerHTML = HG_MARKUP;
       clearCanNotice();
       const el = makeCanPrompt('no plants to water!', can, canPromptObstacles([]));
       canNoticeEl = el;
-      canNoticeTimer = setTimeout(clearCanNotice, 1600);
+      canNoticeTimer = setTimeout(clearCanNotice, 5600);
     }
 
     function beginCanTarget(can) {
@@ -9925,7 +9925,7 @@ document.body.innerHTML = HG_MARKUP;
         });
       }
       if (tab === 'bin') {
-        return [{ kind: 'bin', id: 'bin', src: 'assets/bin1.png', h: 48, inkLeft: 13, inkTop: 36, inkW: 6, inkH: 12, price: 0, priceFont: 7 }];
+        return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
       // Misc: the watering can, then all the pots again as
       // pure decoration (6 drops each), starting one row
