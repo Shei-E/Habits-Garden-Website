@@ -94,7 +94,13 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
           if (saveTimer) clearTimeout(saveTimer);
           saveTimer = setTimeout(() => {
             if (!user || user.uid !== uid) return;
-            setDoc(doc(db, 'gardens', uid), { garden: bundle, updatedAt: serverTimestamp() })
+            // Merge, never replace: the tutorial flags live
+            // in this same row (see loadTutorialFlags), and a
+            // replacing write deletes every field it does not
+            // carry — it silently wiped the flags on the next
+            // garden save after they were set, so an account
+            // got the tutorials again on another computer.
+            setDoc(doc(db, 'gardens', uid), { garden: bundle, updatedAt: serverTimestamp() }, { merge: true })
               .catch(err => { try { console.warn('Habits Garden: cloud save failed', err); } catch (e) { } });
           }, 1200);
         },
