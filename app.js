@@ -3349,9 +3349,10 @@ body {
    the can's ink, centred on the can) and a down arrow
    over each plant that can take the watering (its
    bottom 3 units above the plant's highest visible
-   pixel). The prompt shifts up so it never overlaps
-   an arrow or a plant. Both are click-through — the
-   pick's clicks are caught at the document level. */
+   pixel). The prompt shifts — sideways first, then
+   up — so it never overlaps an arrow or a plant.
+   Both are click-through — the pick's clicks are
+   caught at the document level. */
 .can-prompt {
   position: absolute;
   z-index: 67;
@@ -9431,20 +9432,48 @@ document.body.innerHTML = HG_MARKUP;
       return bottom;
     }
 
+    // Where the prompt goes: home if it's clear; else
+    // SIDEWAYS first (at his word) — the nearest spot
+    // on the same row that clears everything, staying
+    // on the stage — and only when no sideways spot
+    // works, up.
+    function canPromptPlace(cx, bottomY, textW, obstacles) {
+      const hitsAt = (x, b) => obstacles.filter(o =>
+        x - textW / 2 < o.left + o.w + 1 && x + textW / 2 > o.left - 1 &&
+        b - 5 < o.top + o.h + 1 && b > o.top - 1);
+      if (!hitsAt(cx, bottomY).length) return { cx, bottom: bottomY };
+      const cands = [];
+      hitsAt(cx, bottomY).forEach(o => {
+        cands.push((o.left - 1) - (cx + textW / 2));
+        cands.push((o.left + o.w + 1) - (cx - textW / 2));
+      });
+      cands.sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+      for (const dx of cands) {
+        const nx = cx + dx;
+        if (nx - textW / 2 < 0 || nx + textW / 2 > 256) continue;
+        if (!hitsAt(nx, bottomY).length) return { cx: nx, bottom: bottomY };
+      }
+      return { cx, bottom: canPromptTopFor(cx, bottomY, textW, obstacles) };
+    }
+
     // The prompt: plain text above the can, its bottom
     // 5 above the can's ink, centred on the can — then
-    // shifted up clear of the arrows and the plants.
-    // (Tiny5's advances run about 2.2 units per
-    // character at this size, close enough with the
-    // obstacles grown by 1.)
+    // shifted (sideways first, then up) clear of the
+    // arrows and the plants. (Tiny5's advances run
+    // about 2.2 units per character at this size,
+    // close enough with the obstacles grown by 1.)
     function makeCanPrompt(text, can, obstacles) {
       const pos = getCanPos(can);
       const el = document.createElement('div');
       el.classList.add('can-prompt');
       el.textContent = text;
-      const cx = pos.left + 16;
+      let cx = pos.left + 16;
       let bottom = SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5;
-      if (obstacles && obstacles.length) bottom = canPromptTopFor(cx, bottom, Math.ceil(text.length * 2.2), obstacles);
+      if (obstacles && obstacles.length) {
+        const placed = canPromptPlace(cx, bottom, Math.ceil(text.length * 2.2), obstacles);
+        cx = placed.cx;
+        bottom = placed.bottom;
+      }
       el.style.left = `calc(${cx}px * var(--scale))`;
       el.style.top = `calc(${bottom}px * var(--scale))`;
       stageEl.appendChild(el);
