@@ -3246,7 +3246,7 @@ body {
   padding: 0;
   border: 0;
   background-color: transparent;
-  background-image: url("assets/bin1.png");
+  background-image: url("assets/bin.png");
   background-position: bottom center;
   background-size: contain;
   background-repeat: no-repeat;
@@ -3298,15 +3298,15 @@ body {
   transform: translateY(calc(-2px * var(--scale)));
 }
 
-/* The blocked-drop outline hugs the visible jar: ink 10x19 at
-   the bottom centre of the 32x48 sprite (left 11, bottom 2). */
+/* The blocked-drop outline hugs the visible jar: ink 6x10 at
+   (13, 38) of the 32x48 sprite, flush with its bottom. */
 .bin.is-dragging.is-blocked::after {
   content: "";
   position: absolute;
   left: calc(13px * var(--scale));
   bottom: calc(0px * var(--scale));
   width: calc(6px * var(--scale));
-  height: calc(12px * var(--scale));
+  height: calc(10px * var(--scale));
   outline: 2px dashed #e05656;
 }
 
@@ -8918,15 +8918,15 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // The bin's visible artwork inside its 32x48 box: the jar
-    // alone is 6x12 at (13,36); a flower's stem and head rise
-    // above it (8x18 at (11,30)), and once every petal has
-    // been picked only the stem is left (6x15 at (13,33)).
+    // alone is 6x10 at (13,38); a flower's stem and head rise
+    // above it (8x16 at (11,32)), and once every petal has
+    // been picked only the stem is left (6x13 at (13,35)).
     // Presses and clicks count only on the artwork, like the
     // pots' zones — the rest of the box is clear canvas and
     // lets whatever is beneath it (another bin's jar, a pot)
     // take the press instead.
     function binInkBox(bin) {
-      if (!bin.classList.contains('has-flower')) return { x: 13, y: 36, w: 6, h: 12 };
+      if (!bin.classList.contains('has-flower')) return { x: 13, y: 38, w: 6, h: 10 };
       return bin.classList.contains('is-stem')
         ? { x: 13, y: 35, w: 6, h: 13 }
         : { x: 11, y: 32, w: 8, h: 16 };
@@ -9945,7 +9945,7 @@ document.body.innerHTML = HG_MARKUP;
     // visible ink's box inside the item box), price (in
     // today's dew drops), priceFont (design units) }.
     // A pot's canvas is all ink, but the bin's jar is a
-    // small 6x12 at the bottom of its 48-tall box and the
+    // small 6x10 at the bottom of its 48-tall box and the
     // can's ink is 17x11 starting 21 down — the item's
     // hitbox is clipped to the ink (see renderShop).
     function shopItemsFor(tab) {
