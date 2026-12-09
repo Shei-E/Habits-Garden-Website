@@ -9435,8 +9435,8 @@ document.body.innerHTML = HG_MARKUP;
     // Where the prompt goes: home if it's clear; else
     // SIDEWAYS first (at his word) — the nearest spot
     // on the same row that clears everything, staying
-    // on the stage — but only within 20 units: a slide
-    // of 20 or more goes UP instead (also at his word).
+    // on the stage — but only within 24 units: a slide
+    // of 24 or more goes UP instead (also at his word).
     function canPromptPlace(cx, bottomY, textW, obstacles) {
       const hitsAt = (x, b) => obstacles.filter(o =>
         x - textW / 2 < o.left + o.w + 1 && x + textW / 2 > o.left - 1 &&
@@ -9449,7 +9449,7 @@ document.body.innerHTML = HG_MARKUP;
       });
       cands.sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
       for (const dx of cands) {
-        if (Math.abs(dx) >= 20) break;
+        if (Math.abs(dx) >= 24) break;
         const nx = cx + dx;
         if (nx - textW / 2 < 0 || nx + textW / 2 > 256) continue;
         if (!hitsAt(nx, bottomY).length) return { cx: nx, bottom: bottomY };
