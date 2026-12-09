@@ -3083,16 +3083,18 @@ body {
 }
 
 /* The name sits centred in the sprite's body (ink x
-   88..150, y 38..45, measured); the flip variants centre
-   it in the mirrored body instead. The font is the game's
-   own — Tiny5 at 5 units (at his word) — and a long name
-   scrolls inside the tag, like the details popup's
-   title. */
+   88..150, y 38..45, measured), keeping a 4-unit
+   margin from the body's edges on the left and right
+   (at his word); the flip variants centre it in the
+   mirrored body instead. The font is the game's own
+   — Tiny5 at 5 units (at his word) — and a name
+   longer than the margined width scrolls inside the
+   tag, like the details popup's title. */
 .np-name {
   position: absolute;
-  left: calc(89px * var(--scale));
+  left: calc(92px * var(--scale));
   top: calc(37px * var(--scale)); /* raised 1 unit (at his word) */
-  width: calc(60px * var(--scale));
+  width: calc(55px * var(--scale));
   height: calc(8px * var(--scale));
   line-height: calc(8px * var(--scale));
   font-family: "Tiny5", monospace;
@@ -3108,7 +3110,7 @@ body {
 }
 
 .name-popup.np-flip-x .np-name {
-  left: calc(87px * var(--scale));
+  left: calc(89px * var(--scale));
 }
 
 .name-popup.np-flip-y .np-name {
