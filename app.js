@@ -3608,7 +3608,7 @@ body {
    strip (40x16, frames 5 wide, the flame ink 3x5 at
    each frame's bottom). The element shows one frame,
    centred on the wick with its bottom on the wick's
-   top, stepping slowly through the eight (900ms a
+   top, stepping slowly through the eight (1800ms a
    frame, his word). */
 .candle-flame {
   position: absolute;
@@ -3623,7 +3623,7 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
-  animation: candle-flame-flicker 7.2s steps(8) infinite;
+  animation: candle-flame-flicker 14.4s steps(8) infinite;
 }
 @keyframes candle-flame-flicker {
   from { background-position-x: calc(0px * var(--scale)); }
@@ -10812,7 +10812,7 @@ document.body.innerHTML = HG_MARKUP;
       flame.className = 'candle-flame';
       // A random head start, so several candles on screen
       // don't flicker in unison.
-      flame.style.animationDelay = (-Math.random() * 7.2) + 's';
+      flame.style.animationDelay = (-Math.random() * 14.4) + 's';
       return flame;
     }
 
