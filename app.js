@@ -3604,12 +3604,12 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* Short shortCandles on the shelf: a shelf item like the cans and
-   clocks — bought in the shop, placed on a shelf row,
-   and dragged around the same way. His candle-short.png is a
-   16x16 sprite (ink 3x14 at (6,2)) shown at x1, centred
-   in the 32x32 box and flush with its bottom, so its
-   ink lands at (14, 18), 3x14. */
+/* Short candles on the shelf: a shelf item like the
+   candles — bought in the shop, placed on a shelf row,
+   and dragged around the same way. His candle-short.png
+   is a 16x16 sprite (ink 5x11 at (5,5)) shown at x1,
+   centred in the 32x32 box and flush with its bottom,
+   so its ink lands at (13, 21), 5x11. */
 .candle-short {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3640,15 +3640,15 @@ body {
   transform: translateY(calc(-2px * var(--scale)));
 }
 
-/* The blocked-drop outline hugs the shortCandle's ink (3x14
-   at (14,18)). */
+/* The blocked-drop outline hugs the short candle's ink
+   (5x11 at (13,21)). */
 .candle-short.is-dragging.is-blocked::after {
   content: "";
   position: absolute;
-  left: calc(14px * var(--scale));
+  left: calc(13px * var(--scale));
   bottom: calc(0px * var(--scale));
-  width: calc(3px * var(--scale));
-  height: calc(14px * var(--scale));
+  width: calc(5px * var(--scale));
+  height: calc(11px * var(--scale));
   outline: 2px dashed #e05656;
 }
 
@@ -5190,7 +5190,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (w + 1) / 2) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (w + 1) / 2) return false;
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (w + 3) / 2) return false;
       }
       return true;
     }
@@ -9324,7 +9324,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (4 + 1) / 2) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (4 + 1) / 2) return false;
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (4 + 3) / 2) return false;
       }
       return true;
     }
@@ -9716,7 +9716,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CAN_DETECT + 1) / 2) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CAN_DETECT + 1) / 2) return false;
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CAN_DETECT + 3) / 2) return false;
       }
       return true;
     }
@@ -10405,7 +10405,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CLOCK_DETECT + 1) / 2) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CLOCK_DETECT + 1) / 2) return false;
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CLOCK_DETECT + 3) / 2) return false;
       }
       return true;
     }
@@ -10801,7 +10801,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SAND_TIMER_DETECT + 1) / 2) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (SAND_TIMER_DETECT + 1) / 2) return false;
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (SAND_TIMER_DETECT + 3) / 2) return false;
       }
       return true;
     }
@@ -11444,20 +11444,20 @@ document.body.innerHTML = HG_MARKUP;
     }
 
 
-    // ---------- Short shortCandles: a sixth shelf item ----------
+    // ---------- Short candles: a seventh shelf item ----------
     // Bought in the shop for 2 of today's dew drops. A
-    // shortCandle is a shelf item exactly like a clock, minus
-    // the function: it sits on a shelf row, drags with
-    // the same rules (delete X included), blocks and is
-    // blocked by pots, bins, cans and clocks, and rides
-    // the garden bundle. His candle-short.png is a 16x16
-    // sprite (ink 3x14 at (6,2)) shown at x1, centred in
+    // short candle is a shelf item exactly like a clock,
+    // minus the function: it sits on a shelf row, drags
+    // with the same rules (delete X included), blocks
+    // and is blocked by everything else, and rides the
+    // garden bundle. His candle-short.png is a 16x16
+    // sprite (ink 5x11 at (5,5)) shown at x1, centred in
     // the 32x32 box and flush with its bottom, so its
-    // ink lands at (14, 18), 3x14. Its detection width
+    // ink lands at (13, 21), 5x11. Its detection width
     // is the ink shrunk by 1 unit per side, like the
     // pots.
-    const SHORT_CANDLE_INK = { x: 14, y: 18, w: 3, h: 14 };
-    const SHORT_CANDLE_DETECT = 1;
+    const SHORT_CANDLE_INK = { x: 13, y: 21, w: 5, h: 11 };
+    const SHORT_CANDLE_DETECT = 3;
 
     function getShortCandlePos(shortCandle) {
       return { left: Number(shortCandle.dataset.shortCandleLeft) || 0, row: shortCandle.dataset.shortCandleRow || 'top' };
@@ -11908,7 +11908,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'sandtimer', id: 'sand-timer', src: 'assets/sand-timer.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 7, inkH: 11, price: 10, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
-        { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
+        { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         ...decorPots,
       ];
     }
