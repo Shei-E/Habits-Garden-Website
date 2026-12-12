@@ -5394,12 +5394,11 @@ document.body.innerHTML = HG_MARKUP;
 
     // Background music: his Beach Night track, compressed
     // to an mp3 for the web (the 48MB wav is too heavy for
-    // a page). Browsers only allow audio after a user
-    // gesture, so it starts on the first press or key
-    // and fades in over about two seconds. It plays
-    // once, no loop (at his word). A missing file is
-    // silence, like the sfx — and the next press tries
-    // again.
+    // a page). It does not start on its own (at his
+    // word): a radio item is coming, and clicking the
+    // radio will call startMusic. It fades in over about
+    // two seconds and plays once, no loop (at his word).
+    // A missing file is silence, like the sfx.
     const MUSIC_SRC = 'Music/beach-night-1.mp3';
     const MUSIC_VOLUME = 0.4;
     let musicEl = null;
@@ -5417,8 +5416,6 @@ document.body.innerHTML = HG_MARKUP;
         if (musicEl.volume >= MUSIC_VOLUME) clearInterval(fade);
       }, 100);
     }
-    document.addEventListener('pointerdown', startMusic);
-    document.addEventListener('keydown', startMusic);
 
     // The UI sounds: the hover tick is for plants and bins
     // only — for a plant it plays as its details popup opens
