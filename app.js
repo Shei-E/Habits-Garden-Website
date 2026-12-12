@@ -5551,6 +5551,10 @@ document.body.innerHTML = HG_MARKUP;
     // element). Only called from a drop on the delete marker. The
     // last pot can go too: the shelf just stands empty.
     function deletePot(pot) {
+      // A decor pot was paid for: deleting it refunds its
+      // price into today's tally (at his word). A plain
+      // pot is free, so nothing comes back.
+      if (pot.dataset.decor === 'true') refundShopPrice('decor');
       const i = pots.indexOf(pot);
       if (i !== -1) pots.splice(i, 1);
       if (activePot === pot) activePot = null;
@@ -6503,6 +6507,9 @@ document.body.innerHTML = HG_MARKUP;
       // Dew spent in the shop today comes back out of the
       // tally (see the dew-spend code by the butterfly's gift).
       total -= dewSpentToday();
+      // And drops refunded by deleting a paid item today
+      // go back in (see the dew-refund code beside it).
+      total += dewRefundToday();
       return total;
     }
 
@@ -7545,6 +7552,41 @@ document.body.innerHTML = HG_MARKUP;
       if (!dewSpentState || dewSpentState.day !== today) dewSpentState = { day: today, amount: dewSpentToday() };
       dewSpentState.amount += n;
       lsSet(DEW_SPENT_KEY, today + ':' + dewSpentState.amount);
+    }
+
+    // Drops refunded by deleting a paid item (at his
+    // word): the item's shop price comes back into
+    // today's tally, whenever it was bought. A counter of
+    // its own, mirroring the spend record — folding the
+    // refund into the spend record would need it to go
+    // negative, and the restore merge (higher wins, so a
+    // stale bundle can't undo a purchase) would eat the
+    // refund on the next reload. Rides the bundle and
+    // merges exactly like the spend record.
+    const DEW_REFUND_KEY = 'hg.dewRefund.v1';
+    let dewRefundState = null; // { day, amount }
+    function dewRefundToday() {
+      const today = getLocalDateStr(getGameDate());
+      if (dewRefundState) return dewRefundState.day === today ? (dewRefundState.amount || 0) : 0;
+      const raw = lsGet(DEW_REFUND_KEY);
+      if (typeof raw !== 'string') return 0;
+      const parts = raw.split(':');
+      return parts[0] === today ? (parseInt(parts[1], 10) || 0) : 0;
+    }
+    function addDewRefund(n) {
+      const today = getLocalDateStr(getGameDate());
+      if (!dewRefundState || dewRefundState.day !== today) dewRefundState = { day: today, amount: dewRefundToday() };
+      dewRefundState.amount += n;
+      lsSet(DEW_REFUND_KEY, today + ':' + dewRefundState.amount);
+    }
+
+    // Refunds a deleted item's shop price (the can, the
+    // clock and decor pots are the paid stock; plain pots
+    // and bins are free). The price is read from the shop
+    // itself, so the refund can never drift from it.
+    function refundShopPrice(kind) {
+      const item = shopItemsFor('misc').find(i => i && i.kind === kind);
+      if (item && item.price > 0) addDewRefund(item.price);
     }
 
 
@@ -8739,6 +8781,9 @@ document.body.innerHTML = HG_MARKUP;
       // So does today's shop spending, for the same reason.
       const spent = dewSpentToday();
       if (spent > 0) entries.push({ dewSpent: { day: getLocalDateStr(getGameDate()), amount: spent } });
+      // And today's deletion refunds.
+      const refunded = dewRefundToday();
+      if (refunded > 0) entries.push({ dewRefund: { day: getLocalDateStr(getGameDate()), amount: refunded } });
       return entries;
     }
 
@@ -8809,7 +8854,7 @@ document.body.innerHTML = HG_MARKUP;
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
       const clockEntries = entries.filter(e => e && e.clock);
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.shopUnlocked));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -8837,6 +8882,19 @@ document.body.innerHTML = HG_MARKUP;
           dewSpentState = { day: today, amount: Math.max(d.amount || 0, dewSpentToday()) };
         } else if (!dewSpentState || dewSpentState.day !== today) {
           dewSpentState = { day: d.day || '', amount: d.amount || 0 };
+        }
+      }
+      // Today's deletion refunds merge the same way again:
+      // the higher count wins, so a refund just made here
+      // survives a stale bundle.
+      const refundEntry = entries.find(e => e && e.dewRefund);
+      if (refundEntry) {
+        const d = refundEntry.dewRefund || {};
+        const today = getLocalDateStr(getGameDate());
+        if (d.day === today) {
+          dewRefundState = { day: today, amount: Math.max(d.amount || 0, dewRefundToday()) };
+        } else if (!dewRefundState || dewRefundState.day !== today) {
+          dewRefundState = { day: d.day || '', amount: d.amount || 0 };
         }
       }
       // (Bundles saved by older versions may carry a
@@ -9451,9 +9509,12 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Removes a can from the shelf for good. Only called
-    // from a drop on the delete marker.
+    // from a drop on the delete marker. Its price is
+    // refunded into today's tally (at his word).
     function deleteCan(can) {
+      refundShopPrice('can');
       removeCan(can);
+      updateDewDrops(); // the pill count rises at once
       saveGarden();
     }
 
@@ -10166,9 +10227,12 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Removes a clock from the shelf for good. Only
-    // called from a drop on the delete marker.
+    // called from a drop on the delete marker. Its price
+    // is refunded into today's tally (at his word).
     function deleteClock(clock) {
+      refundShopPrice('clock');
       removeClock(clock);
+      updateDewDrops(); // the pill count rises at once
       saveGarden();
     }
 
