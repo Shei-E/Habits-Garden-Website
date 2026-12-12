@@ -3608,8 +3608,8 @@ body {
    strip (40x16, frames 5 wide, the flame ink 3x5 at
    each frame's bottom). The element shows one frame,
    centred on the wick with its bottom on the wick's
-   top, stepping slowly through the eight (2s a loop,
-   his word). */
+   top, stepping slowly through the eight (400ms a
+   frame, his word). */
 .candle-flame {
   position: absolute;
   width: calc(5px * var(--scale));
@@ -3623,7 +3623,7 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
-  animation: candle-flame-flicker 2s steps(8) infinite;
+  animation: candle-flame-flicker 3.2s steps(8) infinite;
 }
 @keyframes candle-flame-flicker {
   from { background-position-x: calc(0px * var(--scale)); }
@@ -10812,16 +10812,7 @@ document.body.innerHTML = HG_MARKUP;
       flame.className = 'candle-flame';
       // A random head start, so several candles on screen
       // don't flicker in unison.
-      flame.style.animationDelay = (-Math.random() * 2) + 's';
-      // And every few seconds, at a random interval, the
-      // flicker reverses direction.
-      const flip = () => {
-        if (!flame.isConnected) return; // gone from the page
-        flame.style.animationDirection =
-          flame.style.animationDirection === 'reverse' ? 'normal' : 'reverse';
-        setTimeout(flip, 2000 + Math.random() * 4000);
-      };
-      setTimeout(flip, 2000 + Math.random() * 4000);
+      flame.style.animationDelay = (-Math.random() * 3.2) + 's';
       return flame;
     }
 
