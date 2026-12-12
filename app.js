@@ -5285,10 +5285,11 @@ document.body.innerHTML = HG_MARKUP;
     // Background music: his Beach Night track, compressed
     // to an mp3 for the web (the 48MB wav is too heavy for
     // a page). Browsers only allow audio after a user
-    // gesture, so it starts on the first press or key,
-    // fades in over about two seconds, and loops. A
-    // missing file is silence, like the sfx — and the
-    // next press tries again.
+    // gesture, so it starts on the first press or key
+    // and fades in over about two seconds. It plays
+    // once, no loop (at his word). A missing file is
+    // silence, like the sfx — and the next press tries
+    // again.
     const MUSIC_SRC = 'Music/beach-night-1.mp3';
     const MUSIC_VOLUME = 0.4;
     let musicEl = null;
@@ -5297,7 +5298,6 @@ document.body.innerHTML = HG_MARKUP;
       try {
         musicEl = new Audio(MUSIC_SRC);
       } catch (err) { return; }
-      musicEl.loop = true;
       musicEl.volume = 0;
       const played = musicEl.play();
       if (played && played.catch) played.catch(() => { musicEl = null; });
