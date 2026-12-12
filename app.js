@@ -10809,6 +10809,9 @@ document.body.innerHTML = HG_MARKUP;
     function makeCandleFlame() {
       const flame = document.createElement('div');
       flame.className = 'candle-flame';
+      // A random head start, so several candles on screen
+      // don't flicker in unison.
+      flame.style.animationDelay = (-Math.random() * 0.8) + 's';
       return flame;
     }
 
