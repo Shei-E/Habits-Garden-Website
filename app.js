@@ -3417,19 +3417,20 @@ body {
 /* Clocks on the shelf: a shelf item like the pots, bins
    and cans — bought in the shop, placed on a shelf row,
    and dragged around the same way. His clock.png is a
-   16x16 sprite (ink 15x15 at (1,1), the centre pin at
-   (8,8)) shown at x1, centred in the 32x32 box and flush
-   with its bottom, so the face sits at left 8, top 16
-   and the pin lands at (16, 24) in the box. The hands
-   are his hour-hand.png (ink 1x3 at (8,13)) and
-   minute-hand.png (ink 1x5 at (8,11)) in 16x16 canvases
-   drawn pointing up from the canvas's bottom centre.
-   Each hand element sits 1 unit lower than the face's
-   top would put it, so the hand's bottom pixel lies
-   exactly on the pin pixel, and it turns about that
-   pixel's centre (transform-origin 53.125% 96.875% —
-   the centre of the bottom ink pixel, x 8.5, y 15.5 of
-   the canvas): rotate(0) is 12 o'clock. */
+   16x16 sprite (ink 13x13 at (2,3), the centre pin at
+   (8,9), ticks 3 units out) shown at x1, centred in
+   the 32x32 box and flush with its bottom, so the face
+   sits at left 8, top 16 and the pin lands at (16, 25)
+   in the box. The hands are his hour-hand.png (ink 1x3
+   at (8,13)) and minute-hand.png (ink 1x5 at (8,11))
+   in 16x16 canvases drawn pointing up from the
+   canvas's bottom centre. Each hand element sits so
+   the hand's bottom pixel lies exactly on the pin
+   pixel, and it turns about that pixel's centre
+   (transform-origin 53.125% 96.875% — the centre of
+   the bottom ink pixel, x 8.5, y 15.5 of the canvas):
+   rotate(0) is 12 o'clock. The hands are scaled to
+   the smaller face (see makeClockHands). */
 .clock {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3461,7 +3462,7 @@ body {
 .clock-hand {
   position: absolute;
   left: calc(8px * var(--scale));
-  top: calc(9px * var(--scale));
+  top: calc(10px * var(--scale));
   width: calc(16px * var(--scale));
   height: calc(16px * var(--scale));
   transform-origin: 53.125% 96.875%;
@@ -3476,7 +3477,7 @@ body {
    top 17 (see openShopInfo), so the hands shift with it. */
 .shop-info-itembox .clock-hand {
   left: calc(10px * var(--scale));
-  top: calc(10px * var(--scale));
+  top: calc(11px * var(--scale));
 }
 
 /* In the shop grid the generic .shop-item img rule
@@ -3495,15 +3496,63 @@ body {
   transform: translateY(calc(-2px * var(--scale)));
 }
 
-/* The blocked-drop outline hugs the clock's ink (15x15 at
-   (9,17)). */
+/* The blocked-drop outline hugs the clock's ink (13x13 at
+   (10,19)). */
 .clock.is-dragging.is-blocked::after {
   content: "";
   position: absolute;
-  left: calc(9px * var(--scale));
+  left: calc(10px * var(--scale));
   bottom: calc(0px * var(--scale));
-  width: calc(15px * var(--scale));
-  height: calc(15px * var(--scale));
+  width: calc(13px * var(--scale));
+  height: calc(13px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+
+/* Candles on the shelf: a shelf item like the cans and
+   clocks — bought in the shop, placed on a shelf row,
+   and dragged around the same way. His candle.png is a
+   16x16 sprite (ink 3x14 at (6,1)) shown at x1, centred
+   in the 32x32 box and flush with its bottom, so its
+   ink lands at (14, 17), 3x14. */
+.candle {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  height: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: url("assets/candle.png");
+  background-position: bottom center;
+  background-size: calc(16px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  transition: left 0.18s ease, top 0.18s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.candle.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+
+/* The blocked-drop outline hugs the candle's ink (3x14
+   at (14,17)). */
+.candle.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(14px * var(--scale));
+  bottom: calc(1px * var(--scale));
+  width: calc(3px * var(--scale));
+  height: calc(14px * var(--scale));
   outline: 2px dashed #e05656;
 }
 
@@ -4618,6 +4667,7 @@ document.body.innerHTML = HG_MARKUP;
     const bins = [];
     const cans = [];
     const clocks = [];
+    const candles = [];
     const repeatVal = document.getElementById('ap-repeat-val');
     const daysPicker = document.getElementById('ap-days-picker');
     const monthlyPicker = document.getElementById('ap-monthly-picker');
@@ -5023,9 +5073,14 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 15) / 2) return false;
       }
       // Clocks block pots too (a clock's detection width is
-      // 13: its ink is 15 wide, shrunk by 2 like the pots).
+      // 11: its ink is 13 wide, shrunk by 2 like the pots).
       for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (w + 13) / 2) return false;
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (w + 11) / 2) return false;
+      }
+      // Candles block pots too (a candle's detection width
+      // is 1: its ink is 3 wide, shrunk by 2 like the pots).
+      for (const c of candles) {
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (w + 1) / 2) return false;
       }
       return true;
     }
@@ -5608,6 +5663,8 @@ document.body.innerHTML = HG_MARKUP;
           if (canTarget) { beginCanDrag(canTarget, e); return; }
           const clockTarget = clockAtPoint(e.clientX, e.clientY);
           if (clockTarget) { beginClockDrag(clockTarget, e); return; }
+          const candleTarget = candleAtPoint(e.clientX, e.clientY);
+          if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
         }
         beginPotDrag(pot, e);
       });
@@ -8811,6 +8868,14 @@ document.body.innerHTML = HG_MARKUP;
           row: clock.dataset.clockRow,
         });
       }
+      // And candles, after the clocks.
+      for (const candle of candles) {
+        entries.push({
+          candle: true,
+          left: Number(candle.dataset.candleLeft),
+          row: candle.dataset.candleRow,
+        });
+      }
       // The butterfly's gift for today rides along as its
       // own entry, so the dew count is the same on every
       // device on the account.
@@ -8892,7 +8957,8 @@ document.body.innerHTML = HG_MARKUP;
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
       const clockEntries = entries.filter(e => e && e.clock);
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      const candleEntries = entries.filter(e => e && e.candle);
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.candle) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -9009,6 +9075,11 @@ document.body.innerHTML = HG_MARKUP;
       for (const ce of clockEntries) {
         createClock(ce.left, ce.row);
       }
+      // And candles.
+      while (candles.length) removeCandle(candles[candles.length - 1]);
+      for (const ce of candleEntries) {
+        createCandle(ce.left, ce.row);
+      }
       restoringGarden = false;
       if (anyPlant) {
         // A saved garden means the intro is long finished: skip
@@ -9071,9 +9142,14 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 15) / 2) return false;
       }
       // Clocks block bins too (the clock's detection width
-      // is 13, the bin's side of the average is 4).
+      // is 11, the bin's side of the average is 4).
       for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (4 + 13) / 2) return false;
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (4 + 11) / 2) return false;
+      }
+      // Candles block bins too (the candle's detection
+      // width is 1, the bin's side of the average is 4).
+      for (const c of candles) {
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (4 + 1) / 2) return false;
       }
       return true;
     }
@@ -9346,6 +9422,9 @@ document.body.innerHTML = HG_MARKUP;
         // And a press on a clock's face belongs to the clock.
         const clockTarget = clockAtPoint(e.clientX, e.clientY);
         if (clockTarget) { beginClockDrag(clockTarget, e); return; }
+        // And a press on a candle belongs to the candle.
+        const candleTarget = candleAtPoint(e.clientX, e.clientY);
+        if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
         // Clear canvas over a pot: the press is the pot's (dew
         // collection first, exactly like pressing the pot).
         const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
@@ -9447,7 +9526,10 @@ document.body.innerHTML = HG_MARKUP;
         if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CAN_DETECT + 4) / 2) return false;
       }
       for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CAN_DETECT + 13) / 2) return false;
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CAN_DETECT + 11) / 2) return false;
+      }
+      for (const c of candles) {
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CAN_DETECT + 1) / 2) return false;
       }
       return true;
     }
@@ -9523,6 +9605,7 @@ document.body.innerHTML = HG_MARKUP;
         // clear canvas takes the click instead.
         if (canAtPoint(e.clientX, e.clientY)) { beginCanTarget(can); return; }
         if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
+        if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { openBin(bin); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
@@ -9924,7 +10007,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState || clockDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10040,6 +10123,8 @@ document.body.innerHTML = HG_MARKUP;
         if (bin) { beginBinDrag(bin, e); return; }
         const clock = clockAtPoint(e.clientX, e.clientY);
         if (clock) { beginClockDrag(clock, e); return; }
+        const candle = candleAtPoint(e.clientX, e.clientY);
+        if (candle) { beginCandleDrag(candle, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
         if (pot) beginPotDrag(pot, e);
       });
@@ -10085,13 +10170,13 @@ document.body.innerHTML = HG_MARKUP;
     // included), blocks and is blocked by pots, bins and
     // cans, and rides the garden bundle. Its hands turn
     // to the real time. His clock.png is a 16x16 sprite
-    // (ink 15x15 at (1,1), centre pin at (8,8)) shown at
+    // (ink 13x13 at (2,3), centre pin at (8,9)) shown at
     // x1, centred in the 32x32 box and flush with its
-    // bottom, so its ink lands at (9, 17), 15x15, and the
-    // pin at (16, 24). Its detection width is the ink
-    // shrunk by 1 unit per side, like the pots.
-    const CLOCK_INK = { x: 9, y: 17, w: 15, h: 15 };
-    const CLOCK_DETECT = 13;
+    // bottom, so its ink lands at (10, 19), 13x13, and
+    // the pin at (16, 25). Its detection width is the
+    // ink shrunk by 1 unit per side, like the pots.
+    const CLOCK_INK = { x: 10, y: 19, w: 13, h: 13 };
+    const CLOCK_DETECT = 11;
 
     function getClockPos(clock) {
       return { left: Number(clock.dataset.clockLeft) || 0, row: clock.dataset.clockRow || 'top' };
@@ -10119,6 +10204,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of cans) {
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CLOCK_DETECT + CAN_DETECT) / 2) return false;
+      }
+      for (const c of candles) {
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CLOCK_DETECT + 1) / 2) return false;
       }
       return true;
     }
@@ -10191,11 +10279,16 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // A pair of hand images (hour under minute), already
-    // turned to the current time. The scaleX(0.5) after
-    // the rotate squeezes each hand to half its drawn
-    // width (at his word) — across the hand, never along
-    // it — and the squeeze is centred on the pin, so the
-    // hand stays centred on the dot.
+    // turned to the current time. The scale after the
+    // rotate squeezes each hand to half its drawn width
+    // (at his word) and shortens it to the smaller face:
+    // the ticks now sit 3 units from the pin, so the
+    // minute hand (5 drawn) scales to 3 and its tip
+    // reaches the tick, and the hour hand (3 drawn)
+    // scales to 2.25, three-quarters of the way — the
+    // same proportions the bigger clock had. The squeeze
+    // is centred on the pin, so the hand stays centred
+    // on the dot.
     function makeClockHands() {
       const hour = document.createElement('img');
       hour.className = 'clock-hand clock-hand--hour';
@@ -10206,8 +10299,8 @@ document.body.innerHTML = HG_MARKUP;
       minute.src = 'assets/minute-hand.png';
       minute.alt = '';
       const a = clockHandAngles(new Date());
-      hour.style.transform = `rotate(${a.hour}deg) scaleX(0.5)`;
-      minute.style.transform = `rotate(${a.minute}deg) scaleX(0.5)`;
+      hour.style.transform = `rotate(${a.hour}deg) scale(0.5, 0.75)`;
+      minute.style.transform = `rotate(${a.minute}deg) scale(0.5, 0.6)`;
       return [hour, minute];
     }
 
@@ -10216,8 +10309,8 @@ document.body.innerHTML = HG_MARKUP;
     // minute hand's sweep never lags.
     function updateClockHands() {
       const a = clockHandAngles(new Date());
-      document.querySelectorAll('.clock-hand--hour').forEach(el => { el.style.transform = `rotate(${a.hour}deg) scaleX(0.5)`; });
-      document.querySelectorAll('.clock-hand--minute').forEach(el => { el.style.transform = `rotate(${a.minute}deg) scaleX(0.5)`; });
+      document.querySelectorAll('.clock-hand--hour').forEach(el => { el.style.transform = `rotate(${a.hour}deg) scale(0.5, 0.75)`; });
+      document.querySelectorAll('.clock-hand--minute').forEach(el => { el.style.transform = `rotate(${a.minute}deg) scale(0.5, 0.6)`; });
     }
     setInterval(updateClockHands, 1000);
 
@@ -10243,6 +10336,7 @@ document.body.innerHTML = HG_MARKUP;
         // itself does nothing, a can, bin or plant under
         // the clock's clear canvas takes the click instead.
         if (clockAtPoint(e.clientX, e.clientY)) return;
+        if (candleAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10295,7 +10389,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginClockDrag(clock, e) {
-      if (dragState || binDragState || canDragState || clockDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10413,6 +10507,8 @@ document.body.innerHTML = HG_MARKUP;
         if (can) { beginCanDrag(can, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
+        const candle = candleAtPoint(e.clientX, e.clientY);
+        if (candle) { beginCandleDrag(candle, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
         if (pot) beginPotDrag(pot, e);
       });
@@ -10446,6 +10542,339 @@ document.body.innerHTML = HG_MARKUP;
         } else {
           if (!clockSpotFree(left, row, clock)) return;
           setClockPos(clock, left, row);
+        }
+        saveGarden();
+      });
+    }
+
+    // ---------- Candles: a fifth shelf item ----------
+    // Bought in the shop for 2 of today's dew drops. A
+    // candle is a shelf item exactly like a clock, minus
+    // the function: it sits on a shelf row, drags with
+    // the same rules (delete X included), blocks and is
+    // blocked by pots, bins, cans and clocks, and rides
+    // the garden bundle. His candle.png is a 16x16
+    // sprite (ink 3x14 at (6,1)) shown at x1, centred in
+    // the 32x32 box and flush with its bottom, so its
+    // ink lands at (14, 17), 3x14. Its detection width
+    // is the ink shrunk by 1 unit per side, like the
+    // pots.
+    const CANDLE_INK = { x: 14, y: 17, w: 3, h: 14 };
+    const CANDLE_DETECT = 1;
+
+    function getCandlePos(candle) {
+      return { left: Number(candle.dataset.candleLeft) || 0, row: candle.dataset.candleRow || 'top' };
+    }
+
+    function setCandlePos(candle, left, row) {
+      candle.dataset.candleLeft = String(left);
+      candle.dataset.candleRow = row;
+      candle.style.left = `calc(${left}px * var(--scale))`;
+      candle.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      candle.style.zIndex = row === 'top' ? '3' : '13';
+    }
+
+    function candleSpotFree(left, row, exceptCandle) {
+      for (const c of candles) {
+        if (c === exceptCandle) continue;
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < CANDLE_DETECT) return false;
+      }
+      for (const p of pots) {
+        const s = getPotPos(p);
+        if (s.row === row && Math.abs(s.left - left) < (CANDLE_DETECT + getPotDetectWidth(p)) / 2) return false;
+      }
+      for (const b of bins) {
+        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CANDLE_DETECT + 4) / 2) return false;
+      }
+      for (const c of cans) {
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CANDLE_DETECT + CAN_DETECT) / 2) return false;
+      }
+      for (const c of clocks) {
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CANDLE_DETECT + CLOCK_DETECT) / 2) return false;
+      }
+      return true;
+    }
+
+    // Resolve a candle drop like a clock drop: the point
+    // itself if free, else the nearest free spot on the
+    // row, else null (row full — the candle snaps back).
+    function resolveCandleDrop(left, row, candle) {
+      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      if (candleSpotFree(lo, row, candle)) return { left: lo, row };
+      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+        if (lo - d >= POT_MIN_LEFT && candleSpotFree(lo - d, row, candle)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && candleSpotFree(lo + d, row, candle)) return { left: lo + d, row };
+      }
+      return null;
+    }
+
+    // The first free designed slot, then the nearest free
+    // spot to the first slot — the clocks' search, with
+    // the candle's own blocking.
+    function findCandleSpot() {
+      for (const row of ['top', 'bottom']) {
+        for (const left of SLOT_COL_LEFT) {
+          if (candleSpotFree(left, row)) return { left, row };
+        }
+      }
+      for (const row of ['top', 'bottom']) {
+        const lo = SLOT_COL_LEFT[0];
+        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+          if (lo - d >= POT_MIN_LEFT && candleSpotFree(lo - d, row)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && candleSpotFree(lo + d, row)) return { left: lo + d, row };
+        }
+      }
+      return null; // both shelves are full
+    }
+
+    // Presses and clicks count only on the candle's
+    // artwork, like the clock's face — the rest of the
+    // box is clear canvas and lets whatever is beneath
+    // take the press.
+    function pointInCandleInk(candle, designX, designY) {
+      const pos = getCandlePos(candle);
+      const x = designX - pos.left;
+      const y = designY - SLOT_ROW_TOP[pos.row];
+      return x >= CANDLE_INK.x && x <= CANDLE_INK.x + CANDLE_INK.w && y >= CANDLE_INK.y && y <= CANDLE_INK.y + CANDLE_INK.h;
+    }
+
+    // The topmost candle whose artwork contains the
+    // client point, or null. Later candles paint above
+    // earlier ones.
+    function candleAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = candles.length - 1; i >= 0; i--) {
+        if (pointInCandleInk(candles[i], designX, designY)) return candles[i];
+      }
+      return null;
+    }
+
+    function createCandle(left, row) {
+      const candle = document.createElement('button');
+      candle.classList.add('candle');
+      candle.setAttribute('type', 'button');
+      setCandlePos(candle, left, row);
+      candle.setAttribute('aria-label', 'Candle');
+      candle.addEventListener('click', (e) => {
+        if (suppressCandleClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // a candle is just decoration
+        // Route the click to whatever's artwork was
+        // actually clicked, like the clocks do: the candle
+        // itself does nothing, a can, bin or plant under
+        // the candle's clear canvas takes the click instead.
+        if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(candle);
+      candles.push(candle);
+      wireCandleDrag(candle);
+      return candle;
+    }
+
+    function addCandle() {
+      const spot = findCandleSpot();
+      if (!spot) return null;
+      return createCandle(spot.left, spot.row);
+    }
+
+    function removeCandle(candle) {
+      const i = candles.indexOf(candle);
+      if (i >= 0) candles.splice(i, 1);
+      candle.remove();
+    }
+
+    // Removes a candle from the shelf for good. Only
+    // called from a drop on the delete marker. Its price
+    // is refunded into today's tally (at his word).
+    function deleteCandle(candle) {
+      refundShopPrice('candle');
+      removeCandle(candle);
+      updateDewDrops(); // the pill count rises at once
+      saveGarden();
+    }
+
+    // ---------- Drag-and-drop candles (like the clocks) ----------
+    let candleDragState = null;
+    let suppressCandleClick = false;
+    function armCandleClickSuppression() {
+      suppressCandleClick = true;
+    }
+
+    function candleDesignDelta(e) {
+      const w = candleDragState.stageRect.width || 1;
+      const h = candleDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - candleDragState.startClientX) * (256 / w),
+        dy: (e.clientY - candleDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function beginCandleDrag(candle, e) {
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      suppressCandleClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      candleDragState = {
+        candle,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getCandlePos(candle),
+        stageRect,
+      };
+      try { candle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function moveCandleDrag(e) {
+      if (!candleDragState) return;
+      const { dx, dy } = candleDesignDelta(e);
+      if (!candleDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const candle = candleDragState.candle;
+      const orig = candleDragState.origPos;
+      if (!candleDragState.moved) {
+        candleDragState.moved = true;
+        armCandleClickSuppression();
+        closePlantDetailsModal();
+        candle.classList.add('is-dragging');
+        candle.style.zIndex = 50;
+        // Same rule as the pots: no delete marker during
+        // the intro tutorial.
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CANDLE_INK.y);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          candleDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const row = dragRow(getCandlePos(candle).row, candleDragState.startDesignY + dy);
+      setCandlePos(candle, left, row);
+      candle.style.zIndex = 50; // setCandlePos restores the row z; keep the drag lift
+      candle.classList.toggle('is-blocked', !candleSpotFree(left, row, candle));
+      if (candleDragState.deleteShown) {
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CANDLE_INK.y);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = candleDragState.startDesignX + dx;
+        const py = candleDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        candleDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endCandleDrag(cancelled, e) {
+      if (!candleDragState) return;
+      const state = candleDragState;
+      candleDragState = null;
+      const candle = state.candle;
+      // The bins' fast-flick case: no pointermove events,
+      // but the release landed far from the press.
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      candle.classList.remove('is-dragging', 'is-blocked');
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) setCandlePos(candle, state.origPos.left, state.origPos.row);
+        return; // plain click — a candle is just decoration
+      }
+      armCandleClickSuppression();
+      if (state.deleteArmed) {
+        deleteCandle(candle);
+        return;
+      }
+      const pos = getCandlePos(candle);
+      const target = resolveCandleDrop(pos.left, pos.row, candle);
+      if (!target) {
+        setCandlePos(candle, state.origPos.left, state.origPos.row); // row full — snap back
+        return;
+      }
+      setCandlePos(candle, target.left, target.row);
+      saveGarden();
+    }
+
+    function wireCandleDrag(candle) {
+      candle.addEventListener('pointerdown', (e) => {
+        // Only a press on a candle's artwork starts a
+        // candle drag — routed to the candle actually
+        // under the pointer.
+        const target = candleAtPoint(e.clientX, e.clientY);
+        if (target) { beginCandleDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there — dew first, then a can, a
+        // clock, a bin or a pot, exactly like pressing
+        // the shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanDrag(can, e); return; }
+        const clock = clockAtPoint(e.clientX, e.clientY);
+        if (clock) { beginClockDrag(clock, e); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      candle.addEventListener('pointermove', (e) => {
+        if (candleDragState && candleDragState.candle === candle) moveCandleDrag(e);
+      });
+      candle.addEventListener('pointerup', (e) => {
+        if (candleDragState && candleDragState.candle === candle) endCandleDrag(false, e);
+      });
+      candle.addEventListener('pointercancel', () => {
+        if (candleDragState && candleDragState.candle === candle) endCandleDrag(true);
+      });
+      candle.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        // Don't hijack arrows while a modal is open.
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getCandlePos(candle);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let row = pos.row;
+        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
+        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowUp') row = 'top';
+        if (e.key === 'ArrowDown') row = 'bottom';
+        if (left === pos.left && row === pos.row) return;
+        if (row !== pos.row) {
+          const target = resolveCandleDrop(left, row, candle);
+          if (!target) return;
+          setCandlePos(candle, target.left, target.row);
+        } else {
+          if (!candleSpotFree(left, row, candle)) return;
+          setCandlePos(candle, left, row);
         }
         saveGarden();
       });
@@ -10530,6 +10959,7 @@ document.body.innerHTML = HG_MARKUP;
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
       clock: 'A clock that displays the time.',
+      candle: 'A decorative candle',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -10552,10 +10982,9 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
-      // Misc: the watering can and the clock, then all the
-      // pots again as pure decoration (6 drops each),
-      // starting one row below — the null holds the rest
-      // of the can and clock's row empty.
+      // Misc: the watering can, the clock and the candle,
+      // then all the pots again as pure decoration (6
+      // drops each), starting one row below.
       const decorPots = SHOP_POT_ORDER.map(id => {
         const opt = potOptions.find(p => p.id === id);
         const s = POT_SPRITE[id] || POT_SPRITE.clay;
@@ -10563,8 +10992,8 @@ document.body.innerHTML = HG_MARKUP;
       });
       return [
         { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
-        { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 15, inkH: 15, price: 10, priceFont: 8 },
-        null,
+        { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 10, priceFont: 8 },
+        { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 17, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         ...decorPots,
       ];
     }
@@ -10617,8 +11046,9 @@ document.body.innerHTML = HG_MARKUP;
         }
         // The clock's face likewise shows at x1 (16 units),
         // centred and flush with the plank, its hands over
-        // it telling the real time even in the shop.
-        if (item.kind === 'clock') {
+        // it telling the real time even in the shop. The
+        // candle's sprite shows the same way.
+        if (item.kind === 'clock' || item.kind === 'candle') {
           img.style.width = 'calc(16px * var(--scale))';
           img.style.height = 'calc(16px * var(--scale))';
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
@@ -10659,8 +11089,8 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
-        } else if (item.kind === 'clock') {
-          // The face at x1, centred, its bottom at the
+        } else if (item.kind === 'clock' || item.kind === 'candle') {
+          // The sprite at x1, centred, its bottom at the
           // same line as every item's.
           img.style.left = 'calc(10px * var(--scale))';
           img.style.top = 'calc(17px * var(--scale))';
@@ -10730,6 +11160,14 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const clock = addClock();
         if (!clock) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'candle') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        const candle = addCandle();
+        if (!candle) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -12666,7 +13104,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
