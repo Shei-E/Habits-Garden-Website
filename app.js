@@ -5336,6 +5336,34 @@ document.body.innerHTML = HG_MARKUP;
       for (const name in SFX) SFX[name].forEach(loadSfx);
     });
 
+    // Background music: his Beach Night track, compressed
+    // to an mp3 for the web (the 48MB wav is too heavy for
+    // a page). Browsers only allow audio after a user
+    // gesture, so it starts on the first press or key,
+    // fades in over about two seconds, and loops. A
+    // missing file is silence, like the sfx — and the
+    // next press tries again.
+    const MUSIC_SRC = 'Music/beach-night-1.mp3';
+    const MUSIC_VOLUME = 0.4;
+    let musicEl = null;
+    function startMusic() {
+      if (musicEl) return;
+      try {
+        musicEl = new Audio(MUSIC_SRC);
+      } catch (err) { return; }
+      musicEl.loop = true;
+      musicEl.volume = 0;
+      const played = musicEl.play();
+      if (played && played.catch) played.catch(() => { musicEl = null; });
+      const fade = setInterval(() => {
+        if (!musicEl) { clearInterval(fade); return; }
+        musicEl.volume = Math.min(MUSIC_VOLUME, musicEl.volume + MUSIC_VOLUME / 20);
+        if (musicEl.volume >= MUSIC_VOLUME) clearInterval(fade);
+      }, 100);
+    }
+    document.addEventListener('pointerdown', startMusic);
+    document.addEventListener('keydown', startMusic);
+
     // The UI sounds: the hover tick is for plants and bins
     // only — for a plant it plays as its details popup opens
     // (see handlePotClick); for a bin, see
