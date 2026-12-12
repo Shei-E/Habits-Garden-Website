@@ -3604,6 +3604,39 @@ body {
   outline: 2px dashed #e05656;
 }
 
+/* The candles' flame: his flame.png is a four-frame
+   strip (20x16, frames 5 wide, the flame ink 3x5 at
+   each frame's bottom). The element shows one frame,
+   centred on the wick with its bottom on the wick's
+   top, and steps through the four. */
+.candle-flame {
+  position: absolute;
+  width: calc(5px * var(--scale));
+  height: calc(5px * var(--scale));
+  background-image: url("assets/flame.png");
+  background-size: calc(20px * var(--scale)) calc(16px * var(--scale));
+  background-position: calc(0px * var(--scale)) calc(-11px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+  animation: candle-flame-flicker 0.8s steps(4) infinite;
+}
+@keyframes candle-flame-flicker {
+  from { background-position-x: calc(0px * var(--scale)); }
+  to { background-position-x: calc(-20px * var(--scale)); }
+}
+.candle .candle-flame {
+  left: calc(13px * var(--scale));
+  top: calc(18px * var(--scale));
+}
+.candle-short .candle-flame {
+  left: calc(13px * var(--scale));
+  top: calc(21px * var(--scale));
+}
+
 
 
 
@@ -10771,6 +10804,14 @@ document.body.innerHTML = HG_MARKUP;
       return null;
     }
 
+    // One animated flame element, shared by both candles
+    // and the shop.
+    function makeCandleFlame() {
+      const flame = document.createElement('div');
+      flame.className = 'candle-flame';
+      return flame;
+    }
+
     function createCandle(left, row) {
       const candle = document.createElement('button');
       candle.classList.add('candle');
@@ -10796,6 +10837,7 @@ document.body.innerHTML = HG_MARKUP;
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
         if (pot) handlePotClick(pot, e);
       });
+      candle.appendChild(makeCandleFlame());
       stageEl.appendChild(candle);
       candles.push(candle);
       wireCandleDrag(candle);
@@ -11136,6 +11178,7 @@ document.body.innerHTML = HG_MARKUP;
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
         if (pot) handlePotClick(pot, e);
       });
+      shortCandle.appendChild(makeCandleFlame());
       stageEl.appendChild(shortCandle);
       shortCandles.push(shortCandle);
       wireShortCandleDrag(shortCandle);
@@ -11535,6 +11578,12 @@ document.body.innerHTML = HG_MARKUP;
         }
         btn.appendChild(img);
         if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
+        if (item.kind === 'candle' || item.kind === 'candleshort') {
+          const flame = makeCandleFlame();
+          flame.style.left = 'calc(13px * var(--scale))';
+          flame.style.top = `calc(${item.kind === 'candle' ? 18 : 21}px * var(--scale))`;
+          btn.appendChild(flame);
+        }
         btn.addEventListener('click', () => openShopInfo(item));
         shopGrid.appendChild(btn);
         const price = document.createElement('div');
@@ -11593,6 +11642,20 @@ document.body.innerHTML = HG_MARKUP;
           hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
         }
         hands.forEach(hand => { hand.style.display = item.kind === 'clock' ? '' : 'none'; });
+        // And the candles' flame rides in the frame too.
+        let flames = itembox.querySelectorAll ? itembox.querySelectorAll('.candle-flame') : [];
+        if (!flames.length) {
+          itembox.appendChild(makeCandleFlame());
+          flames = itembox.querySelectorAll ? itembox.querySelectorAll('.candle-flame') : [];
+        }
+        flames.forEach(flame => {
+          const lit = item.kind === 'candle' || item.kind === 'candleshort';
+          flame.style.display = lit ? '' : 'none';
+          if (lit) {
+            flame.style.left = 'calc(15px * var(--scale))';
+            flame.style.top = `calc(${item.kind === 'candle' ? 19 : 22}px * var(--scale))`;
+          }
+        });
       }
       const price = document.getElementById('shop-info-price');
       if (price) price.innerHTML = shopPriceHTML(item);
