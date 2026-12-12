@@ -3414,6 +3414,87 @@ body {
   outline: 2px dashed #e05656;
 }
 
+/* Clocks on the shelf: a shelf item like the pots, bins
+   and cans — bought in the shop, placed on a shelf row,
+   and dragged around the same way. His clock.png is a
+   16x16 sprite (ink 15x15 at (1,1), the centre pin at
+   (8,8)) shown at x1, centred in the 32x32 box and flush
+   with its bottom, so the face sits at left 8, top 16
+   and the pin lands at (16, 24) in the box. The hands
+   are his hour-hand.png (ink 1x3 at (8,13)) and
+   minute-hand.png (ink 1x5 at (8,11)) in 16x16 canvases
+   drawn pointing up from the canvas's bottom centre, so
+   each hand element's bottom edge sits on the pin and
+   it turns about that edge (transform-origin 50% 100%):
+   rotate(0) is 12 o'clock. */
+.clock {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  height: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+  transition: left 0.18s ease, top 0.18s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.clock-face {
+  position: absolute;
+  left: calc(8px * var(--scale));
+  top: calc(16px * var(--scale));
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.clock-hand {
+  position: absolute;
+  left: calc(8px * var(--scale));
+  top: calc(8px * var(--scale));
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* In the shop's info frame the face stands at left 10,
+   top 17 (see openShopInfo), so the hands shift with it. */
+.shop-info-itembox .clock-hand {
+  left: calc(10px * var(--scale));
+  top: calc(9px * var(--scale));
+}
+
+.clock.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+
+/* The blocked-drop outline hugs the clock's ink (15x15 at
+   (9,17)). */
+.clock.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(9px * var(--scale));
+  bottom: calc(0px * var(--scale));
+  width: calc(15px * var(--scale));
+  height: calc(15px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+
 /* Add Flower menu: the Add Plant modal's frame with its own
    spacing — no repeat row, so "Customize flower" sits where
    the repeat row would be, and the picker arrows drop to the
@@ -4524,6 +4605,7 @@ document.body.innerHTML = HG_MARKUP;
     // the bins code lives further down, past the garden saving.
     const bins = [];
     const cans = [];
+    const clocks = [];
     const repeatVal = document.getElementById('ap-repeat-val');
     const daysPicker = document.getElementById('ap-days-picker');
     const monthlyPicker = document.getElementById('ap-monthly-picker');
@@ -4927,6 +5009,11 @@ document.body.innerHTML = HG_MARKUP;
       // is 15: its ink is 17 wide, shrunk by 2 like the pots).
       for (const c of cans) {
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 15) / 2) return false;
+      }
+      // Clocks block pots too (a clock's detection width is
+      // 13: its ink is 15 wide, shrunk by 2 like the pots).
+      for (const c of clocks) {
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (w + 13) / 2) return false;
       }
       return true;
     }
@@ -5503,6 +5590,8 @@ document.body.innerHTML = HG_MARKUP;
           if (binTarget) { beginBinDrag(binTarget, e); return; }
           const canTarget = canAtPoint(e.clientX, e.clientY);
           if (canTarget) { beginCanDrag(canTarget, e); return; }
+          const clockTarget = clockAtPoint(e.clientX, e.clientY);
+          if (clockTarget) { beginClockDrag(clockTarget, e); return; }
         }
         beginPotDrag(pot, e);
       });
@@ -8631,6 +8720,14 @@ document.body.innerHTML = HG_MARKUP;
           row: can.dataset.canRow,
         });
       }
+      // Clocks ride along the same way, after the cans.
+      for (const clock of clocks) {
+        entries.push({
+          clock: true,
+          left: Number(clock.dataset.clockLeft),
+          row: clock.dataset.clockRow,
+        });
+      }
       // The butterfly's gift for today rides along as its
       // own entry, so the dew count is the same on every
       // device on the account.
@@ -8708,7 +8805,8 @@ document.body.innerHTML = HG_MARKUP;
       // The bundle is the pot entries followed by any bin entries.
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.shopUnlocked));
+      const clockEntries = entries.filter(e => e && e.clock);
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -8807,6 +8905,11 @@ document.body.innerHTML = HG_MARKUP;
       for (const ce of canEntries) {
         createCan(ce.left, ce.row);
       }
+      // And clocks.
+      while (clocks.length) removeClock(clocks[clocks.length - 1]);
+      for (const ce of clockEntries) {
+        createClock(ce.left, ce.row);
+      }
       restoringGarden = false;
       if (anyPlant) {
         // A saved garden means the intro is long finished: skip
@@ -8867,6 +8970,11 @@ document.body.innerHTML = HG_MARKUP;
       // width is 15, the bin's side of the average is 4).
       for (const c of cans) {
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 15) / 2) return false;
+      }
+      // Clocks block bins too (the clock's detection width
+      // is 13, the bin's side of the average is 4).
+      for (const c of clocks) {
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (4 + 13) / 2) return false;
       }
       return true;
     }
@@ -9136,6 +9244,9 @@ document.body.innerHTML = HG_MARKUP;
         // can, like the bin's jar above.
         const canTarget = canAtPoint(e.clientX, e.clientY);
         if (canTarget) { beginCanDrag(canTarget, e); return; }
+        // And a press on a clock's face belongs to the clock.
+        const clockTarget = clockAtPoint(e.clientX, e.clientY);
+        if (clockTarget) { beginClockDrag(clockTarget, e); return; }
         // Clear canvas over a pot: the press is the pot's (dew
         // collection first, exactly like pressing the pot).
         const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
@@ -9236,6 +9347,9 @@ document.body.innerHTML = HG_MARKUP;
       for (const b of bins) {
         if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CAN_DETECT + 4) / 2) return false;
       }
+      for (const c of clocks) {
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CAN_DETECT + 13) / 2) return false;
+      }
       return true;
     }
 
@@ -9309,6 +9423,7 @@ document.body.innerHTML = HG_MARKUP;
         // the watering pick, a bin or plant under the can's
         // clear canvas takes the click instead.
         if (canAtPoint(e.clientX, e.clientY)) { beginCanTarget(can); return; }
+        if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { openBin(bin); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
@@ -9707,7 +9822,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -9821,6 +9936,8 @@ document.body.innerHTML = HG_MARKUP;
         }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
+        const clock = clockAtPoint(e.clientX, e.clientY);
+        if (clock) { beginClockDrag(clock, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
         if (pot) beginPotDrag(pot, e);
       });
@@ -9854,6 +9971,372 @@ document.body.innerHTML = HG_MARKUP;
         } else {
           if (!canSpotFree(left, row, can)) return;
           setCanPos(can, left, row);
+        }
+        saveGarden();
+      });
+    }
+
+    // ---------- Clocks: a fourth shelf item ----------
+    // Bought in the shop for 10 of today's dew drops. A
+    // clock is a shelf item exactly like a can: it sits on
+    // a shelf row, drags with the same rules (delete X
+    // included), blocks and is blocked by pots, bins and
+    // cans, and rides the garden bundle. Its hands turn
+    // to the real time. His clock.png is a 16x16 sprite
+    // (ink 15x15 at (1,1), centre pin at (8,8)) shown at
+    // x1, centred in the 32x32 box and flush with its
+    // bottom, so its ink lands at (9, 17), 15x15, and the
+    // pin at (16, 24). Its detection width is the ink
+    // shrunk by 1 unit per side, like the pots.
+    const CLOCK_INK = { x: 9, y: 17, w: 15, h: 15 };
+    const CLOCK_DETECT = 13;
+
+    function getClockPos(clock) {
+      return { left: Number(clock.dataset.clockLeft) || 0, row: clock.dataset.clockRow || 'top' };
+    }
+
+    function setClockPos(clock, left, row) {
+      clock.dataset.clockLeft = String(left);
+      clock.dataset.clockRow = row;
+      clock.style.left = `calc(${left}px * var(--scale))`;
+      clock.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      clock.style.zIndex = row === 'top' ? '3' : '13';
+    }
+
+    function clockSpotFree(left, row, exceptClock) {
+      for (const c of clocks) {
+        if (c === exceptClock) continue;
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < CLOCK_DETECT) return false;
+      }
+      for (const p of pots) {
+        const s = getPotPos(p);
+        if (s.row === row && Math.abs(s.left - left) < (CLOCK_DETECT + getPotDetectWidth(p)) / 2) return false;
+      }
+      for (const b of bins) {
+        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CLOCK_DETECT + 4) / 2) return false;
+      }
+      for (const c of cans) {
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CLOCK_DETECT + CAN_DETECT) / 2) return false;
+      }
+      return true;
+    }
+
+    // Resolve a clock drop like a can drop: the point
+    // itself if free, else the nearest free spot on the
+    // row, else null (row full — the clock snaps back).
+    function resolveClockDrop(left, row, clock) {
+      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      if (clockSpotFree(lo, row, clock)) return { left: lo, row };
+      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+        if (lo - d >= POT_MIN_LEFT && clockSpotFree(lo - d, row, clock)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && clockSpotFree(lo + d, row, clock)) return { left: lo + d, row };
+      }
+      return null;
+    }
+
+    // The first free designed slot, then the nearest free
+    // spot to the first slot — the cans' search, with the
+    // clock's own blocking.
+    function findClockSpot() {
+      for (const row of ['top', 'bottom']) {
+        for (const left of SLOT_COL_LEFT) {
+          if (clockSpotFree(left, row)) return { left, row };
+        }
+      }
+      for (const row of ['top', 'bottom']) {
+        const lo = SLOT_COL_LEFT[0];
+        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+          if (lo - d >= POT_MIN_LEFT && clockSpotFree(lo - d, row)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && clockSpotFree(lo + d, row)) return { left: lo + d, row };
+        }
+      }
+      return null; // both shelves are full
+    }
+
+    // Presses and clicks count only on the clock's face,
+    // like the can's artwork — the rest of the box is
+    // clear canvas and lets whatever is beneath take the
+    // press.
+    function pointInClockInk(clock, designX, designY) {
+      const pos = getClockPos(clock);
+      const x = designX - pos.left;
+      const y = designY - SLOT_ROW_TOP[pos.row];
+      return x >= CLOCK_INK.x && x <= CLOCK_INK.x + CLOCK_INK.w && y >= CLOCK_INK.y && y <= CLOCK_INK.y + CLOCK_INK.h;
+    }
+
+    // The topmost clock whose face contains the client
+    // point, or null. Later clocks paint above earlier
+    // ones.
+    function clockAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = clocks.length - 1; i >= 0; i--) {
+        if (pointInClockInk(clocks[i], designX, designY)) return clocks[i];
+      }
+      return null;
+    }
+
+    // The hand angles for a moment, in degrees clockwise
+    // from 12: the minute hand sweeps with the seconds
+    // and the hour hand with the minutes, so the clock
+    // reads like a real one.
+    function clockHandAngles(date) {
+      return {
+        hour: ((date.getHours() % 12) + date.getMinutes() / 60) * 30,
+        minute: (date.getMinutes() + date.getSeconds() / 60) * 6,
+      };
+    }
+
+    // A pair of hand images (hour under minute), already
+    // turned to the current time.
+    function makeClockHands() {
+      const hour = document.createElement('img');
+      hour.className = 'clock-hand clock-hand--hour';
+      hour.src = 'assets/hour-hand.png';
+      hour.alt = '';
+      const minute = document.createElement('img');
+      minute.className = 'clock-hand clock-hand--minute';
+      minute.src = 'assets/minute-hand.png';
+      minute.alt = '';
+      const a = clockHandAngles(new Date());
+      hour.style.transform = `rotate(${a.hour}deg)`;
+      minute.style.transform = `rotate(${a.minute}deg)`;
+      return [hour, minute];
+    }
+
+    // Every clock on the page — shelf and shop alike —
+    // keeps the real time, refreshed each second so the
+    // minute hand's sweep never lags.
+    function updateClockHands() {
+      const a = clockHandAngles(new Date());
+      document.querySelectorAll('.clock-hand--hour').forEach(el => { el.style.transform = `rotate(${a.hour}deg)`; });
+      document.querySelectorAll('.clock-hand--minute').forEach(el => { el.style.transform = `rotate(${a.minute}deg)`; });
+    }
+    setInterval(updateClockHands, 1000);
+
+    function createClock(left, row) {
+      const clock = document.createElement('button');
+      clock.classList.add('clock');
+      clock.setAttribute('type', 'button');
+      setClockPos(clock, left, row);
+      clock.setAttribute('aria-label', 'Clock');
+      const face = document.createElement('img');
+      face.className = 'clock-face';
+      face.src = 'assets/clock.png';
+      face.alt = '';
+      clock.appendChild(face);
+      makeClockHands().forEach(hand => clock.appendChild(hand));
+      clock.addEventListener('click', (e) => {
+        if (suppressClockClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // a clock just tells the time
+        // Route the click to whatever's artwork was
+        // actually clicked, like the cans do: the clock
+        // itself does nothing, a can, bin or plant under
+        // the clock's clear canvas takes the click instead.
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(clock);
+      clocks.push(clock);
+      wireClockDrag(clock);
+      return clock;
+    }
+
+    function addClock() {
+      const spot = findClockSpot();
+      if (!spot) return null;
+      return createClock(spot.left, spot.row);
+    }
+
+    function removeClock(clock) {
+      const i = clocks.indexOf(clock);
+      if (i >= 0) clocks.splice(i, 1);
+      clock.remove();
+    }
+
+    // Removes a clock from the shelf for good. Only
+    // called from a drop on the delete marker.
+    function deleteClock(clock) {
+      removeClock(clock);
+      saveGarden();
+    }
+
+    // ---------- Drag-and-drop clocks (like the cans) ----------
+    let clockDragState = null;
+    let suppressClockClick = false;
+    function armClockClickSuppression() {
+      suppressClockClick = true;
+    }
+
+    function clockDesignDelta(e) {
+      const w = clockDragState.stageRect.width || 1;
+      const h = clockDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - clockDragState.startClientX) * (256 / w),
+        dy: (e.clientY - clockDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function beginClockDrag(clock, e) {
+      if (dragState || binDragState || canDragState || clockDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      clockDragState = {
+        clock,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getClockPos(clock),
+        stageRect,
+      };
+      try { clock.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function moveClockDrag(e) {
+      if (!clockDragState) return;
+      const { dx, dy } = clockDesignDelta(e);
+      if (!clockDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const clock = clockDragState.clock;
+      const orig = clockDragState.origPos;
+      if (!clockDragState.moved) {
+        clockDragState.moved = true;
+        armClockClickSuppression();
+        closePlantDetailsModal();
+        clock.classList.add('is-dragging');
+        clock.style.zIndex = 50;
+        // Same rule as the pots: no delete marker during
+        // the intro tutorial.
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          clockDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const row = dragRow(getClockPos(clock).row, clockDragState.startDesignY + dy);
+      setClockPos(clock, left, row);
+      clock.style.zIndex = 50; // setClockPos restores the row z; keep the drag lift
+      clock.classList.toggle('is-blocked', !clockSpotFree(left, row, clock));
+      if (clockDragState.deleteShown) {
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = clockDragState.startDesignX + dx;
+        const py = clockDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        clockDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endClockDrag(cancelled, e) {
+      if (!clockDragState) return;
+      const state = clockDragState;
+      clockDragState = null;
+      const clock = state.clock;
+      // The bins' fast-flick case: no pointermove events,
+      // but the release landed far from the press.
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      clock.classList.remove('is-dragging', 'is-blocked');
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) setClockPos(clock, state.origPos.left, state.origPos.row);
+        return; // plain click — a clock just tells the time
+      }
+      armClockClickSuppression();
+      if (state.deleteArmed) {
+        deleteClock(clock);
+        return;
+      }
+      const pos = getClockPos(clock);
+      const target = resolveClockDrop(pos.left, pos.row, clock);
+      if (!target) {
+        setClockPos(clock, state.origPos.left, state.origPos.row); // row full — snap back
+        return;
+      }
+      setClockPos(clock, target.left, target.row);
+      saveGarden();
+    }
+
+    function wireClockDrag(clock) {
+      clock.addEventListener('pointerdown', (e) => {
+        // Only a press on a clock's face starts a clock
+        // drag — routed to the clock actually under the
+        // pointer.
+        const target = clockAtPoint(e.clientX, e.clientY);
+        if (target) { beginClockDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there — dew first, then a can, a bin
+        // or a pot, exactly like pressing the shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanDrag(can, e); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      clock.addEventListener('pointermove', (e) => {
+        if (clockDragState && clockDragState.clock === clock) moveClockDrag(e);
+      });
+      clock.addEventListener('pointerup', (e) => {
+        if (clockDragState && clockDragState.clock === clock) endClockDrag(false, e);
+      });
+      clock.addEventListener('pointercancel', () => {
+        if (clockDragState && clockDragState.clock === clock) endClockDrag(true);
+      });
+      clock.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        // Don't hijack arrows while a modal is open.
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getClockPos(clock);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let row = pos.row;
+        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
+        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowUp') row = 'top';
+        if (e.key === 'ArrowDown') row = 'bottom';
+        if (left === pos.left && row === pos.row) return;
+        if (row !== pos.row) {
+          const target = resolveClockDrop(left, row, clock);
+          if (!target) return;
+          setClockPos(clock, target.left, target.row);
+        } else {
+          if (!clockSpotFree(left, row, clock)) return;
+          setClockPos(clock, left, row);
         }
         saveGarden();
       });
@@ -9937,6 +10420,7 @@ document.body.innerHTML = HG_MARKUP;
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
+      clock: 'A clock that displays the time.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -9959,10 +10443,10 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
-      // Misc: the watering can, then all the pots again as
-      // pure decoration (6 drops each), starting one row
-      // below the can — the two nulls hold the rest of the
-      // can's row empty.
+      // Misc: the watering can and the clock, then all the
+      // pots again as pure decoration (6 drops each),
+      // starting one row below — the null holds the rest
+      // of the can and clock's row empty.
       const decorPots = SHOP_POT_ORDER.map(id => {
         const opt = potOptions.find(p => p.id === id);
         const s = POT_SPRITE[id] || POT_SPRITE.clay;
@@ -9970,7 +10454,8 @@ document.body.innerHTML = HG_MARKUP;
       });
       return [
         { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
-        null, null,
+        { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 15, inkH: 15, price: 10, priceFont: 8 },
+        null,
         ...decorPots,
       ];
     }
@@ -10021,7 +10506,16 @@ document.body.innerHTML = HG_MARKUP;
           img.style.height = 'calc(17px * var(--scale))';
           img.style.margin = 'calc(15px * var(--scale)) auto 0';
         }
+        // The clock's face likewise shows at x1 (16 units),
+        // centred and flush with the plank, its hands over
+        // it telling the real time even in the shop.
+        if (item.kind === 'clock') {
+          img.style.width = 'calc(16px * var(--scale))';
+          img.style.height = 'calc(16px * var(--scale))';
+          img.style.margin = 'calc(16px * var(--scale)) auto 0';
+        }
         btn.appendChild(img);
+        if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
         btn.addEventListener('click', () => openShopInfo(item));
         shopGrid.appendChild(btn);
         const price = document.createElement('div');
@@ -10056,12 +10550,30 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
+        } else if (item.kind === 'clock') {
+          // The face at x1, centred, its bottom at the
+          // same line as every item's.
+          img.style.left = 'calc(10px * var(--scale))';
+          img.style.top = 'calc(17px * var(--scale))';
+          img.style.width = 'calc(16px * var(--scale))';
+          img.style.height = 'calc(16px * var(--scale))';
         } else {
           img.style.left = 'calc(2px * var(--scale))';
           img.style.top = `calc(${33 - item.h}px * var(--scale))`;
           img.style.width = 'calc(32px * var(--scale))';
           img.style.height = `calc(${item.h}px * var(--scale))`;
         }
+      }
+      // The clock's hands ride in the frame too, telling
+      // the real time; they hide for every other item.
+      const itembox = document.getElementById('shop-info-itembox');
+      if (itembox) {
+        let hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
+        if (!hands.length) {
+          makeClockHands().forEach(hand => itembox.appendChild(hand));
+          hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
+        }
+        hands.forEach(hand => { hand.style.display = item.kind === 'clock' ? '' : 'none'; });
       }
       const price = document.getElementById('shop-info-price');
       if (price) price.innerHTML = shopPriceHTML(item);
@@ -10101,6 +10613,14 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const can = addCan();
         if (!can) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'clock') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        const clock = addClock();
+        if (!clock) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -12032,7 +12552,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
