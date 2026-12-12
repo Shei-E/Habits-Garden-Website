@@ -3604,18 +3604,18 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* The candles' flame: his flame.png is a six-frame
-   strip (30x16, frames 5 wide, the flame ink 3x5 at
-   each frame's bottom). The element shows the first
-   frame for now (animation parked at his word),
+/* The candles' flame: his flame.png is an eight-frame
+   strip (40x16, frames 5 wide, the flame ink 3x5 at
+   each frame's bottom). The element shows one frame,
    centred on the wick with its bottom on the wick's
-   top. */
+   top, stepping slowly through the eight (2s a loop,
+   his word). */
 .candle-flame {
   position: absolute;
   width: calc(5px * var(--scale));
   height: calc(5px * var(--scale));
   background-image: url("assets/flame.png");
-  background-size: calc(30px * var(--scale)) calc(16px * var(--scale));
+  background-size: calc(40px * var(--scale)) calc(16px * var(--scale));
   background-position: calc(0px * var(--scale)) calc(-11px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
@@ -3623,6 +3623,11 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
+  animation: candle-flame-flicker 2s steps(8) infinite;
+}
+@keyframes candle-flame-flicker {
+  from { background-position-x: calc(0px * var(--scale)); }
+  to { background-position-x: calc(-40px * var(--scale)); }
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
@@ -10805,6 +10810,18 @@ document.body.innerHTML = HG_MARKUP;
     function makeCandleFlame() {
       const flame = document.createElement('div');
       flame.className = 'candle-flame';
+      // A random head start, so several candles on screen
+      // don't flicker in unison.
+      flame.style.animationDelay = (-Math.random() * 2) + 's';
+      // And every few seconds, at a random interval, the
+      // flicker reverses direction.
+      const flip = () => {
+        if (!flame.isConnected) return; // gone from the page
+        flame.style.animationDirection =
+          flame.style.animationDirection === 'reverse' ? 'normal' : 'reverse';
+        setTimeout(flip, 2000 + Math.random() * 4000);
+      };
+      setTimeout(flip, 2000 + Math.random() * 4000);
       return flame;
     }
 
