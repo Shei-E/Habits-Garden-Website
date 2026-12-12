@@ -3606,9 +3606,10 @@ body {
 
 /* The candles' flame: his flame.png is a six-frame
    strip (30x16, frames 5 wide, the flame ink 3x5 at
-   each frame's bottom). The element shows one frame,
+   each frame's bottom). The element shows the first
+   frame for now (animation parked at his word),
    centred on the wick with its bottom on the wick's
-   top, and steps through the six. */
+   top. */
 .candle-flame {
   position: absolute;
   width: calc(5px * var(--scale));
@@ -3622,11 +3623,6 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
-  animation: candle-flame-flicker 0.8s steps(6) infinite;
-}
-@keyframes candle-flame-flicker {
-  from { background-position-x: calc(0px * var(--scale)); }
-  to { background-position-x: calc(-30px * var(--scale)); }
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
@@ -10809,18 +10805,6 @@ document.body.innerHTML = HG_MARKUP;
     function makeCandleFlame() {
       const flame = document.createElement('div');
       flame.className = 'candle-flame';
-      // A random head start, so several candles on screen
-      // don't flicker in unison.
-      flame.style.animationDelay = (-Math.random() * 0.8) + 's';
-      // And every few seconds, at a random interval, the
-      // flicker reverses direction.
-      const flip = () => {
-        if (!flame.isConnected) return; // gone from the page
-        flame.style.animationDirection =
-          flame.style.animationDirection === 'reverse' ? 'normal' : 'reverse';
-        setTimeout(flip, 2000 + Math.random() * 4000);
-      };
-      setTimeout(flip, 2000 + Math.random() * 4000);
       return flame;
     }
 
