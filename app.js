@@ -3604,17 +3604,17 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* The candles' flame: his flame.png is a four-frame
-   strip (20x16, frames 5 wide, the flame ink 3x5 at
+/* The candles' flame: his flame.png is a six-frame
+   strip (30x16, frames 5 wide, the flame ink 3x5 at
    each frame's bottom). The element shows one frame,
    centred on the wick with its bottom on the wick's
-   top, and steps through the four. */
+   top, and steps through the six. */
 .candle-flame {
   position: absolute;
   width: calc(5px * var(--scale));
   height: calc(5px * var(--scale));
   background-image: url("assets/flame.png");
-  background-size: calc(20px * var(--scale)) calc(16px * var(--scale));
+  background-size: calc(30px * var(--scale)) calc(16px * var(--scale));
   background-position: calc(0px * var(--scale)) calc(-11px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
@@ -3622,11 +3622,11 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
-  animation: candle-flame-flicker 0.8s steps(4) infinite;
+  animation: candle-flame-flicker 0.8s steps(6) infinite;
 }
 @keyframes candle-flame-flicker {
   from { background-position-x: calc(0px * var(--scale)); }
-  to { background-position-x: calc(-20px * var(--scale)); }
+  to { background-position-x: calc(-30px * var(--scale)); }
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
