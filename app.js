@@ -3479,6 +3479,15 @@ body {
   top: calc(10px * var(--scale));
 }
 
+/* In the shop grid the generic .shop-item img rule
+   (width/height 100%) outranks .clock-hand and would
+   stretch the hands across the whole item box; keep
+   them at their natural 16 units. */
+.shop-item .clock-hand {
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+}
+
 .clock.is-dragging {
   z-index: 50;
   cursor: grabbing;
