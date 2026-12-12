@@ -5169,9 +5169,9 @@ document.body.innerHTML = HG_MARKUP;
         if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (w + 4) / 2) return false;
       }
       // Watering cans block pots too (a can's detection width
-      // is 15: its ink is 17 wide, shrunk by 2 like the pots).
+      // is 8: its ink is 10 wide, shrunk by 2 like the pots).
       for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 15) / 2) return false;
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 8) / 2) return false;
       }
       // Clocks block pots too (a clock's detection width is
       // 11: its ink is 13 wide, shrunk by 2 like the pots).
@@ -7819,7 +7819,7 @@ document.body.innerHTML = HG_MARKUP;
     // and bins are free). The price is read from the shop
     // itself, so the refund can never drift from it.
     function refundShopPrice(kind) {
-      const item = shopItemsFor('misc').find(i => i && i.kind === kind);
+      const item = [...shopItemsFor('misc'), ...shopItemsFor('pot')].find(i => i && i.kind === kind);
       if (item && item.price > 0) addDewRefund(item.price);
     }
 
@@ -9304,9 +9304,9 @@ document.body.innerHTML = HG_MARKUP;
         if (s.row === row && Math.abs(s.left - left) < (4 + getPotDetectWidth(p)) / 2) return false;
       }
       // Watering cans block bins too (the can's detection
-      // width is 15, the bin's side of the average is 4).
+      // width is 8, the bin's side of the average is 4).
       for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 15) / 2) return false;
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 8) / 2) return false;
       }
       // Clocks block bins too (the clock's detection width
       // is 11, the bin's side of the average is 4).
@@ -11886,30 +11886,42 @@ document.body.innerHTML = HG_MARKUP;
     // hitbox is clipped to the ink (see renderShop).
     function shopItemsFor(tab) {
       if (tab === 'pot') {
-        return SHOP_POT_ORDER.map(id => {
+        // The pots tab: every pot free for growing, then
+        // every pot again as pure decoration (6 drops
+        // each).
+        const freePots = SHOP_POT_ORDER.map(id => {
           const opt = potOptions.find(p => p.id === id);
           const s = POT_SPRITE[id] || POT_SPRITE.clay;
           return { kind: 'pot', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, price: 0, priceFont: 7 };
         });
+        const decorPots = SHOP_POT_ORDER.map(id => {
+          const opt = potOptions.find(p => p.id === id);
+          const s = POT_SPRITE[id] || POT_SPRITE.clay;
+          return { kind: 'decor', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, price: 6, priceFont: 7 };
+        });
+        // The big clay pot sits at the very end of the tab,
+        // both the real one and the decorative one (his
+        // word).
+        const clayFree = freePots.filter(i => i.id === 'clay');
+        const clayDecor = decorPots.filter(i => i.id === 'clay');
+        return [
+          ...freePots.filter(i => i.id !== 'clay'),
+          ...decorPots.filter(i => i.id !== 'clay'),
+          ...clayFree,
+          ...clayDecor,
+        ];
       }
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
       // Misc: the watering can, the clock, the sand timer,
-      // the candle and the short candle, then all the pots
-      // again as pure decoration (6 drops each).
-      const decorPots = SHOP_POT_ORDER.map(id => {
-        const opt = potOptions.find(p => p.id === id);
-        const s = POT_SPRITE[id] || POT_SPRITE.clay;
-        return { kind: 'decor', id, src: opt.src, h: s.h, inkLeft: (32 - s.w) / 2, inkTop: 0, inkW: s.w, inkH: s.h, price: 6, priceFont: 7 };
-      });
+      // the candle and the short candle.
       return [
         { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'sandtimer', id: 'sand-timer', src: 'assets/sand-timer.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 7, inkH: 11, price: 10, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
-        ...decorPots,
       ];
     }
 
