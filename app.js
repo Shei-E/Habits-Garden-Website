@@ -3537,6 +3537,25 @@ body {
   -webkit-touch-callout: none;
 }
 
+.sand-timer.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+
+/* The blocked-drop outline hugs the sand timer's ink
+   (7x11 at (13,21)). */
+.sand-timer.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(13px * var(--scale));
+  bottom: calc(0px * var(--scale));
+  width: calc(7px * var(--scale));
+  height: calc(11px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+
 /* Add Flower menu: the Add Plant modal's frame with its own
    spacing — no repeat row, so "Customize flower" sits where
    the repeat row would be, and the picker arrows drop to the
