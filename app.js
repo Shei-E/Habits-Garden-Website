@@ -3632,6 +3632,38 @@ body {
   top: calc(21px * var(--scale));
 }
 
+/* Triangle banners on the wall: bought in the shop and
+   hung anywhere — no shelf snap, they stay where they
+   are dropped. His triangle-bannar.png is a 48x48
+   sprite (ink 41x8 at (4,37)) shown at x1. They hang
+   behind the pots. */
+.banner {
+  position: absolute;
+  width: calc(48px * var(--scale));
+  height: calc(48px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: url("assets/triangle-bannar.png");
+  background-size: calc(48px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  z-index: 0;
+}
+.banner.is-dragging {
+  cursor: grabbing;
+  z-index: 50;
+}
+
+
 
 
 
@@ -4748,6 +4780,7 @@ document.body.innerHTML = HG_MARKUP;
     const clocks = [];
     const candles = [];
     const shortCandles = [];
+    const banners = [];
     const repeatVal = document.getElementById('ap-repeat-val');
     const daysPicker = document.getElementById('ap-days-picker');
     const monthlyPicker = document.getElementById('ap-monthly-picker');
@@ -5775,6 +5808,8 @@ document.body.innerHTML = HG_MARKUP;
           if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
           const shortCandleTarget = shortCandleAtPoint(e.clientX, e.clientY);
           if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
+          const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
+          if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
         }
         beginPotDrag(pot, e);
       });
@@ -8994,6 +9029,14 @@ document.body.innerHTML = HG_MARKUP;
           row: shortCandle.dataset.shortCandleRow,
         });
       }
+      // And banners, after the short candles.
+      for (const banner of banners) {
+        entries.push({
+          banner: true,
+          left: Number(banner.dataset.bannerLeft),
+          top: Number(banner.dataset.bannerTop),
+        });
+      }
       // The butterfly's gift for today rides along as its
       // own entry, so the dew count is the same on every
       // device on the account.
@@ -9077,10 +9120,11 @@ document.body.innerHTML = HG_MARKUP;
       const clockEntries = entries.filter(e => e && e.clock);
       const candleEntries = entries.filter(e => e && e.candle);
       const shortCandleEntries = entries.filter(e => e && e.shortCandle);
+      const bannerEntries = entries.filter(e => e && e.banner);
       // (e.sandTimer: the sand timer was removed from the
       // shop for now — a saved one is dropped, not
       // restored as a pot.)
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.banner) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -9206,6 +9250,11 @@ document.body.innerHTML = HG_MARKUP;
       while (shortCandles.length) removeShortCandle(shortCandles[shortCandles.length - 1]);
       for (const ce of shortCandleEntries) {
         createShortCandle(ce.left, ce.row);
+      }
+      // And banners.
+      while (banners.length) removeBanner(banners[banners.length - 1]);
+      for (const be of bannerEntries) {
+        createBanner(be.left, be.top);
       }
       restoringGarden = false;
       if (anyPlant) {
@@ -9558,6 +9607,9 @@ document.body.innerHTML = HG_MARKUP;
         // And a press on a short candle belongs to it.
         const shortCandleTarget = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
+        // And a press on a banner belongs to the banner.
+        const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
+        if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
         // Clear canvas over a pot: the press is the pot's (dew
         // collection first, exactly like pressing the pot).
         const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
@@ -9743,6 +9795,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
         if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
         if (shortCandleAtPoint(e.clientX, e.clientY)) return; // a short candle is just decoration
+        if (bannerAtPoint(e.clientX, e.clientY)) return; // a banner is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { openBin(bin); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
@@ -10144,7 +10197,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10264,6 +10317,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
         if (pot) beginPotDrag(pot, e);
       });
@@ -10480,6 +10535,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10532,7 +10588,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginClockDrag(clock, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10654,6 +10710,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
         if (pot) beginPotDrag(pot, e);
       });
@@ -10825,6 +10883,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10878,7 +10937,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCandleDrag(candle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -11000,6 +11059,8 @@ document.body.innerHTML = HG_MARKUP;
         if (clock) { beginClockDrag(clock, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -11166,6 +11227,7 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -11219,7 +11281,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginShortCandleDrag(shortCandle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -11341,6 +11403,8 @@ document.body.innerHTML = HG_MARKUP;
         if (clock) { beginClockDrag(clock, e); return; }
         const candle = candleAtPoint(e.clientX, e.clientY);
         if (candle) { beginCandleDrag(candle, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -11381,6 +11445,264 @@ document.body.innerHTML = HG_MARKUP;
       });
     }
 
+
+
+    // ---------- Triangle banners: wall decoration ----------
+    // Bought in the shop for 6 of today's dew drops. A
+    // banner hangs anywhere on the wall (his word): no
+    // shelf snap, no blocking either way — it drags
+    // freely in both directions and stays where it is
+    // dropped, behind the pots. His triangle-bannar.png
+    // is a 48x48 sprite (ink 41x8 at (4,37)) shown at
+    // x1; the ink is kept on the stage.
+    const BANNER_INK = { x: 4, y: 37, w: 41, h: 8 };
+    const BANNER_MIN_LEFT = -BANNER_INK.x;
+    const BANNER_MAX_LEFT = 256 - BANNER_INK.x - BANNER_INK.w;
+    const BANNER_MIN_TOP = -BANNER_INK.y;
+    const BANNER_MAX_TOP = 144 - BANNER_INK.y - BANNER_INK.h;
+
+    function getBannerPos(banner) {
+      return {
+        left: Number(banner.dataset.bannerLeft),
+        top: Number(banner.dataset.bannerTop),
+      };
+    }
+
+    function setBannerPos(banner, left, top) {
+      banner.dataset.bannerLeft = String(left);
+      banner.dataset.bannerTop = String(top);
+      banner.style.left = `calc(${left}px * var(--scale))`;
+      banner.style.top = `calc(${top}px * var(--scale))`;
+    }
+
+    function clampBannerPos(left, top) {
+      return {
+        left: Math.max(BANNER_MIN_LEFT, Math.min(BANNER_MAX_LEFT, Math.round(left))),
+        top: Math.max(BANNER_MIN_TOP, Math.min(BANNER_MAX_TOP, Math.round(top))),
+      };
+    }
+
+    function pointInBannerInk(banner, designX, designY) {
+      const pos = getBannerPos(banner);
+      return designX >= pos.left + BANNER_INK.x && designX < pos.left + BANNER_INK.x + BANNER_INK.w &&
+        designY >= pos.top + BANNER_INK.y && designY < pos.top + BANNER_INK.y + BANNER_INK.h;
+    }
+
+    function bannerAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = banners.length - 1; i >= 0; i--) {
+        if (pointInBannerInk(banners[i], designX, designY)) return banners[i];
+      }
+      return null;
+    }
+
+    let bannerDragState = null;
+    let suppressBannerClick = false;
+
+    function armBannerClickSuppression() {
+      suppressBannerClick = true;
+      setTimeout(() => { suppressBannerClick = false; }, 350);
+    }
+
+    function beginBannerDrag(banner, e) {
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      suppressCandleClick = false;
+      suppressShortCandleClick = false;
+      suppressBannerClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      bannerDragState = {
+        banner,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getBannerPos(banner),
+        stageRect,
+      };
+      try { banner.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function bannerDesignDelta(e) {
+      const w = bannerDragState.stageRect.width || 1;
+      const h = bannerDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - bannerDragState.startClientX) * (256 / w),
+        dy: (e.clientY - bannerDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function moveBannerDrag(e) {
+      if (!bannerDragState) return;
+      const { dx, dy } = bannerDesignDelta(e);
+      if (!bannerDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const banner = bannerDragState.banner;
+      const orig = bannerDragState.origPos;
+      if (!bannerDragState.moved) {
+        bannerDragState.moved = true;
+        armBannerClickSuppression();
+        closePlantDetailsModal();
+        banner.classList.add('is-dragging');
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox({ left: orig.left + 8 }, orig.top + BANNER_INK.y);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          bannerDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const pos = clampBannerPos(orig.left + dx, orig.top + dy);
+      setBannerPos(banner, pos.left, pos.top);
+      if (bannerDragState.deleteShown) {
+        const box = deleteXBox({ left: orig.left + 8 }, orig.top + BANNER_INK.y);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = bannerDragState.startDesignX + dx;
+        const py = bannerDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        bannerDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endBannerDrag(cancelled, e) {
+      if (!bannerDragState) return;
+      const state = bannerDragState;
+      bannerDragState = null;
+      const banner = state.banner;
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      banner.classList.remove('is-dragging');
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) setBannerPos(banner, state.origPos.left, state.origPos.top);
+        return; // plain click — a banner is just decoration
+      }
+      armBannerClickSuppression();
+      if (state.deleteArmed) {
+        deleteBanner(banner);
+        return;
+      }
+      saveGarden(); // it stays where it was dropped
+    }
+
+    function wireBannerDrag(banner) {
+      banner.addEventListener('pointerdown', (e) => {
+        const target = bannerAtPoint(e.clientX, e.clientY);
+        if (target) { beginBannerDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there, exactly like pressing the
+        // shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanDrag(can, e); return; }
+        const clock = clockAtPoint(e.clientX, e.clientY);
+        if (clock) { beginClockDrag(clock, e); return; }
+        const candle = candleAtPoint(e.clientX, e.clientY);
+        if (candle) { beginCandleDrag(candle, e); return; }
+        const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
+        if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      banner.addEventListener('pointermove', (e) => {
+        if (bannerDragState && bannerDragState.banner === banner) moveBannerDrag(e);
+      });
+      banner.addEventListener('pointerup', (e) => {
+        if (bannerDragState && bannerDragState.banner === banner) endBannerDrag(false, e);
+      });
+      banner.addEventListener('pointercancel', () => {
+        if (bannerDragState && bannerDragState.banner === banner) endBannerDrag(true);
+      });
+      banner.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getBannerPos(banner);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let top = pos.top;
+        if (e.key === 'ArrowLeft') left -= step;
+        if (e.key === 'ArrowRight') left += step;
+        if (e.key === 'ArrowUp') top -= step;
+        if (e.key === 'ArrowDown') top += step;
+        const clamped = clampBannerPos(left, top);
+        if (clamped.left === pos.left && clamped.top === pos.top) return;
+        setBannerPos(banner, clamped.left, clamped.top);
+        saveGarden();
+      });
+    }
+
+    function createBanner(left, top) {
+      const banner = document.createElement('button');
+      banner.classList.add('banner');
+      banner.setAttribute('type', 'button');
+      setBannerPos(banner, left, top);
+      banner.setAttribute('aria-label', 'Triangle banner');
+      banner.addEventListener('click', (e) => {
+        if (suppressBannerClick) return;
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return;
+        if (isKeyboard) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(banner);
+      banners.push(banner);
+      wireBannerDrag(banner);
+      return banner;
+    }
+
+    function addBanner() {
+      // Hung centred above the top shelf; drag it anywhere.
+      const banner = createBanner(104, -24);
+      saveGarden();
+      return banner;
+    }
+
+    function removeBanner(banner) {
+      const i = banners.indexOf(banner);
+      if (i >= 0) banners.splice(i, 1);
+      banner.remove();
+    }
+
+    function deleteBanner(banner) {
+      removeBanner(banner);
+      refundShopPrice('banner');
+      updateDewDrops();
+      saveGarden();
+    }
 
 
     // ---------- The shop ----------
@@ -11464,6 +11786,7 @@ document.body.innerHTML = HG_MARKUP;
       clock: 'A clock that displays the time.',
       candle: 'A decorative candle',
       candleshort: 'A decorative candle',
+      banner: 'A triangle banner.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -11505,13 +11828,14 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
-      // Misc: the watering can, the clock, the candle and
-      // the short candle.
+      // Misc: the watering can, the clock, the candle, the
+      // short candle and the triangle banner.
       return [
         { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
+        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 4, inkTop: 37, inkW: 41, inkH: 8, price: 6, priceFont: 8 },
       ];
     }
 
@@ -11571,6 +11895,13 @@ document.body.innerHTML = HG_MARKUP;
           img.style.height = 'calc(16px * var(--scale))';
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
         }
+        if (item.kind === 'banner') {
+          // Wider than the item box: shown at x1, centred,
+          // its ink flush with the plank.
+          img.style.width = 'calc(48px * var(--scale))';
+          img.style.height = 'calc(48px * var(--scale))';
+          img.style.margin = 'calc(-16px * var(--scale)) 0 0 calc(-8px * var(--scale))';
+        }
         btn.appendChild(img);
         if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
         if (item.kind === 'candle' || item.kind === 'candleshort') {
@@ -11613,6 +11944,13 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
+        } else if (item.kind === 'banner') {
+          // At x1, centred in the frame, its bottom at the
+          // same line as every item's.
+          img.style.left = 'calc(-6px * var(--scale))';
+          img.style.top = 'calc(-15px * var(--scale))';
+          img.style.width = 'calc(48px * var(--scale))';
+          img.style.height = 'calc(48px * var(--scale))';
         } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
           // The sprite at x1, centred, its bottom at the
           // same line as every item's.
@@ -11714,6 +12052,13 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const shortCandle = addShortCandle();
         if (!shortCandle) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'banner') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        addBanner();
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -13650,7 +13995,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
