@@ -5908,7 +5908,34 @@ document.body.innerHTML = HG_MARKUP;
       return 'Repeats daily';
     }
 
+    // Only one popup shows at a time (at his word): every
+    // panel's open closes all the others first. Swapping
+    // panels is silent, like the bin page's edit swap —
+    // no close sound for the outgoing panel. The details
+    // popup and the hover name tag count as popups too.
+    function closeOtherPanels(except) {
+      const panels = [
+        ['plant', closeModal],
+        ['dew', closeDewModal],
+        ['shop', closeShopModal],
+        ['flower', closeFlowerModal],
+        ['bin', closeBinPage],
+        ['signin', closeSignInModal],
+        ['details', closePlantDetailsModal],
+      ];
+      for (const [name, close] of panels) {
+        if (name === except) continue;
+        sfxSuppressNextClose = true;
+        close();
+      }
+      // A close that found its panel already shut never
+      // consumed the silence; don't leak it to a later one.
+      sfxSuppressNextClose = false;
+      hideNamePopup();
+    }
+
     function openModal(pot, isEdit = false) {
+      closeOtherPanels('plant');
       activePot = pot || null;
       // Editing a plant locks its schedule (at his word):
       // the is-edit CSS greys the "Repeat" label and the
@@ -7079,6 +7106,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function openDewModal() {
       if (!dewModal) return;
+      closeOtherPanels('dew');
       updateDewDrops();
       dewModal.classList.remove('is-closing');
       dewModal.classList.add('is-open');
@@ -7087,7 +7115,8 @@ document.body.innerHTML = HG_MARKUP;
 
     function closeDewModal() {
       if (!dewModal || !dewModal.classList.contains('is-open') || dewModal.classList.contains('is-closing')) return;
-      playSfx('close');
+      if (sfxSuppressNextClose) sfxSuppressNextClose = false;
+      else playSfx('close');
       dewModal.classList.remove('is-open');
       dewModal.classList.add('is-closing');
       dewModal.setAttribute('aria-hidden', 'true');
@@ -10153,7 +10182,11 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // A pair of hand images (hour under minute), already
-    // turned to the current time.
+    // turned to the current time. The scaleX(0.5) after
+    // the rotate squeezes each hand to half its drawn
+    // width (at his word) — across the hand, never along
+    // it — and the squeeze is centred on the pin, so the
+    // hand stays centred on the dot.
     function makeClockHands() {
       const hour = document.createElement('img');
       hour.className = 'clock-hand clock-hand--hour';
@@ -10164,8 +10197,8 @@ document.body.innerHTML = HG_MARKUP;
       minute.src = 'assets/minute-hand.png';
       minute.alt = '';
       const a = clockHandAngles(new Date());
-      hour.style.transform = `rotate(${a.hour}deg)`;
-      minute.style.transform = `rotate(${a.minute}deg)`;
+      hour.style.transform = `rotate(${a.hour}deg) scaleX(0.5)`;
+      minute.style.transform = `rotate(${a.minute}deg) scaleX(0.5)`;
       return [hour, minute];
     }
 
@@ -10174,8 +10207,8 @@ document.body.innerHTML = HG_MARKUP;
     // minute hand's sweep never lags.
     function updateClockHands() {
       const a = clockHandAngles(new Date());
-      document.querySelectorAll('.clock-hand--hour').forEach(el => { el.style.transform = `rotate(${a.hour}deg)`; });
-      document.querySelectorAll('.clock-hand--minute').forEach(el => { el.style.transform = `rotate(${a.minute}deg)`; });
+      document.querySelectorAll('.clock-hand--hour').forEach(el => { el.style.transform = `rotate(${a.hour}deg) scaleX(0.5)`; });
+      document.querySelectorAll('.clock-hand--minute').forEach(el => { el.style.transform = `rotate(${a.minute}deg) scaleX(0.5)`; });
     }
     setInterval(updateClockHands, 1000);
 
@@ -10717,8 +10750,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function openShopModal() {
       if (!shopModal) return;
-      closePlantDetailsModal();
-      hideNamePopup();
+      closeOtherPanels('shop');
       shopTab = 'pot';
       shopPage = 0;
       shopInfoItem = null;
@@ -10751,7 +10783,8 @@ document.body.innerHTML = HG_MARKUP;
       if (!shopModal || !shopModal.classList.contains('is-open') || shopModal.classList.contains('is-closing')) return;
       shopIntroStep = 0;
       updateShopIntro();
-      playSfx('close');
+      if (sfxSuppressNextClose) sfxSuppressNextClose = false;
+      else playSfx('close');
       shopModal.classList.remove('is-open');
       shopModal.classList.add('is-closing');
       shopModal.setAttribute('aria-hidden', 'true');
@@ -10943,6 +10976,7 @@ document.body.innerHTML = HG_MARKUP;
     });
 
     function openFlowerModal(bin) {
+      closeOtherPanels('flower');
       activeBin = bin;
       const f = getBinFlower(bin);
       if (afTitle) afTitle.textContent = f ? 'Edit Flower' : 'Fix bad habits';
@@ -11217,6 +11251,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function openBinPage(bin) {
+      closeOtherPanels('bin');
       pageBin = bin;
       binPageIndex = 999; // opens on the last page: today's page
       if (bhRemove) {
@@ -12007,6 +12042,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function openSignInModal() {
       if (!signInModal) return;
+      closeOtherPanels('signin');
       refreshSignInUI();
       setSiStatus('');
       signInModal.classList.remove('is-closing');
@@ -12016,7 +12052,8 @@ document.body.innerHTML = HG_MARKUP;
 
     function closeSignInModal() {
       if (!signInModal || !signInModal.classList.contains('is-open') || signInModal.classList.contains('is-closing')) return;
-      playSfx('close');
+      if (sfxSuppressNextClose) sfxSuppressNextClose = false;
+      else playSfx('close');
       signInModal.classList.remove('is-open');
       signInModal.classList.add('is-closing');
       signInModal.setAttribute('aria-hidden', 'true');
@@ -12323,6 +12360,7 @@ document.body.innerHTML = HG_MARKUP;
     updateDewDrops();
 
     function openPlantDetailsModal(pot) {
+      closeOtherPanels('details');
       currentDetailsPot = pot;
       // The tag disappears at once (at his word): no
       // fade-out under the opening popup. showNamePopup
