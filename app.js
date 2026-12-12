@@ -3606,10 +3606,9 @@ body {
 
 /* The candles' flame: his flame.png is an eight-frame
    strip (40x16, frames 5 wide, the flame ink 3x5 at
-   each frame's bottom). The element shows one frame,
-   centred on the wick with its bottom on the wick's
-   top, stepping slowly through the eight (1800ms a
-   frame, his word). */
+   each frame's bottom). The element shows the first
+   frame only (no animation, his word), centred on the
+   wick with its bottom on the wick's top. */
 .candle-flame {
   position: absolute;
   width: calc(5px * var(--scale));
@@ -3623,11 +3622,6 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: none;
-  animation: candle-flame-flicker 14.4s steps(8) infinite;
-}
-@keyframes candle-flame-flicker {
-  from { background-position-x: calc(0px * var(--scale)); }
-  to { background-position-x: calc(-40px * var(--scale)); }
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
@@ -10810,9 +10804,6 @@ document.body.innerHTML = HG_MARKUP;
     function makeCandleFlame() {
       const flame = document.createElement('div');
       flame.className = 'candle-flame';
-      // A random head start, so several candles on screen
-      // don't flicker in unison.
-      flame.style.animationDelay = (-Math.random() * 14.4) + 's';
       return flame;
     }
 
