@@ -3423,10 +3423,13 @@ body {
    and the pin lands at (16, 24) in the box. The hands
    are his hour-hand.png (ink 1x3 at (8,13)) and
    minute-hand.png (ink 1x5 at (8,11)) in 16x16 canvases
-   drawn pointing up from the canvas's bottom centre, so
-   each hand element's bottom edge sits on the pin and
-   it turns about that edge (transform-origin 50% 100%):
-   rotate(0) is 12 o'clock. */
+   drawn pointing up from the canvas's bottom centre.
+   Each hand element sits 1 unit lower than the face's
+   top would put it, so the hand's bottom pixel lies
+   exactly on the pin pixel, and it turns about that
+   pixel's centre (transform-origin 53.125% 96.875% —
+   the centre of the bottom ink pixel, x 8.5, y 15.5 of
+   the canvas): rotate(0) is 12 o'clock. */
 .clock {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3458,10 +3461,10 @@ body {
 .clock-hand {
   position: absolute;
   left: calc(8px * var(--scale));
-  top: calc(8px * var(--scale));
+  top: calc(9px * var(--scale));
   width: calc(16px * var(--scale));
   height: calc(16px * var(--scale));
-  transform-origin: 50% 100%;
+  transform-origin: 53.125% 96.875%;
   pointer-events: none;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -3473,7 +3476,7 @@ body {
    top 17 (see openShopInfo), so the hands shift with it. */
 .shop-info-itembox .clock-hand {
   left: calc(10px * var(--scale));
-  top: calc(9px * var(--scale));
+  top: calc(10px * var(--scale));
 }
 
 .clock.is-dragging {
