@@ -3508,54 +3508,6 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* Sand timers on the shelf: a shelf item like the cans
-   and clocks — bought in the shop, placed on a shelf
-   row, and dragged around the same way. His
-   sand-timer.png is a 16x16 sprite (ink 7x11 at (5,5))
-   shown at x1, centred in the 32x32 box and flush with
-   its bottom, so its ink lands at (13, 21), 7x11. */
-.sand-timer {
-  position: absolute;
-  width: calc(32px * var(--scale));
-  height: calc(32px * var(--scale));
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  background-image: url("assets/sand-timer.png");
-  background-position: bottom center;
-  background-size: calc(16px * var(--scale));
-  background-repeat: no-repeat;
-  image-rendering: -webkit-crisp-edges;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  cursor: pointer;
-  transition: left 0.18s ease, top 0.18s ease;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.sand-timer.is-dragging {
-  z-index: 50;
-  cursor: grabbing;
-  transition: none;
-  transform: translateY(calc(-2px * var(--scale)));
-}
-
-/* The blocked-drop outline hugs the sand timer's ink
-   (7x11 at (13,21)). */
-.sand-timer.is-dragging.is-blocked::after {
-  content: "";
-  position: absolute;
-  left: calc(13px * var(--scale));
-  bottom: calc(0px * var(--scale));
-  width: calc(7px * var(--scale));
-  height: calc(11px * var(--scale));
-  outline: 2px dashed #e05656;
-}
-
 /* Candles on the shelf: a shelf item like the cans and
    clocks — bought in the shop, placed on a shelf row,
    and dragged around the same way. His candle.png is a
@@ -4766,7 +4718,6 @@ document.body.innerHTML = HG_MARKUP;
     const bins = [];
     const cans = [];
     const clocks = [];
-    const sandTimers = [];
     const candles = [];
     const shortCandles = [];
     const repeatVal = document.getElementById('ap-repeat-val');
@@ -5177,12 +5128,6 @@ document.body.innerHTML = HG_MARKUP;
       // 11: its ink is 13 wide, shrunk by 2 like the pots).
       for (const c of clocks) {
         if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (w + 11) / 2) return false;
-      }
-      // Sand timers block pots too (a sand timer's
-      // detection width is 5: its ink is 7 wide, shrunk
-      // by 2 like the pots).
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (w + 5) / 2) return false;
       }
       // Candles block pots too (a candle's detection width
       // is 1: its ink is 3 wide, shrunk by 2 like the pots).
@@ -5798,8 +5743,6 @@ document.body.innerHTML = HG_MARKUP;
           if (canTarget) { beginCanDrag(canTarget, e); return; }
           const clockTarget = clockAtPoint(e.clientX, e.clientY);
           if (clockTarget) { beginClockDrag(clockTarget, e); return; }
-          const sandTimerTarget = sandTimerAtPoint(e.clientX, e.clientY);
-          if (sandTimerTarget) { beginSandTimerDrag(sandTimerTarget, e); return; }
           const candleTarget = candleAtPoint(e.clientX, e.clientY);
           if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
           const shortCandleTarget = shortCandleAtPoint(e.clientX, e.clientY);
@@ -9007,15 +8950,7 @@ document.body.innerHTML = HG_MARKUP;
           row: clock.dataset.clockRow,
         });
       }
-      // And sand timers, after the clocks.
-      for (const sandTimer of sandTimers) {
-        entries.push({
-          sandTimer: true,
-          left: Number(sandTimer.dataset.sandTimerLeft),
-          row: sandTimer.dataset.sandTimerRow,
-        });
-      }
-      // And candles, after the sand timers.
+      // And candles, after the clocks.
       for (const candle of candles) {
         entries.push({
           candle: true,
@@ -9112,9 +9047,11 @@ document.body.innerHTML = HG_MARKUP;
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
       const clockEntries = entries.filter(e => e && e.clock);
-      const sandTimerEntries = entries.filter(e => e && e.sandTimer);
       const candleEntries = entries.filter(e => e && e.candle);
       const shortCandleEntries = entries.filter(e => e && e.shortCandle);
+      // (e.sandTimer: the sand timer was removed from the
+      // shop for now — a saved one is dropped, not
+      // restored as a pot.)
       const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
@@ -9232,11 +9169,6 @@ document.body.innerHTML = HG_MARKUP;
       for (const ce of clockEntries) {
         createClock(ce.left, ce.row);
       }
-      // And sand timers.
-      while (sandTimers.length) removeSandTimer(sandTimers[sandTimers.length - 1]);
-      for (const te of sandTimerEntries) {
-        createSandTimer(te.left, te.row);
-      }
       // And candles.
       while (candles.length) removeCandle(candles[candles.length - 1]);
       for (const ce of candleEntries) {
@@ -9312,11 +9244,6 @@ document.body.innerHTML = HG_MARKUP;
       // is 11, the bin's side of the average is 4).
       for (const c of clocks) {
         if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (4 + 11) / 2) return false;
-      }
-      // Sand timers block bins too (the sand timer's
-      // detection width is 5, the bin's side is 4).
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (4 + 5) / 2) return false;
       }
       // Candles block bins too (the candle's detection
       // width is 1, the bin's side of the average is 4).
@@ -9597,9 +9524,6 @@ document.body.innerHTML = HG_MARKUP;
         // And a press on a clock's face belongs to the clock.
         const clockTarget = clockAtPoint(e.clientX, e.clientY);
         if (clockTarget) { beginClockDrag(clockTarget, e); return; }
-        // And a press on a sand timer belongs to it.
-        const sandTimerTarget = sandTimerAtPoint(e.clientX, e.clientY);
-        if (sandTimerTarget) { beginSandTimerDrag(sandTimerTarget, e); return; }
         // And a press on a candle belongs to the candle.
         const candleTarget = candleAtPoint(e.clientX, e.clientY);
         if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
@@ -9709,9 +9633,6 @@ document.body.innerHTML = HG_MARKUP;
       for (const c of clocks) {
         if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CAN_DETECT + 11) / 2) return false;
       }
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (CAN_DETECT + 5) / 2) return false;
-      }
       for (const c of candles) {
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CAN_DETECT + 1) / 2) return false;
       }
@@ -9792,7 +9713,6 @@ document.body.innerHTML = HG_MARKUP;
         // clear canvas takes the click instead.
         if (canAtPoint(e.clientX, e.clientY)) { beginCanTarget(can); return; }
         if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
-        if (sandTimerAtPoint(e.clientX, e.clientY)) return; // a sand timer is just decoration
         if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
         if (shortCandleAtPoint(e.clientX, e.clientY)) return; // a short candle is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10196,7 +10116,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10312,8 +10232,6 @@ document.body.innerHTML = HG_MARKUP;
         if (bin) { beginBinDrag(bin, e); return; }
         const clock = clockAtPoint(e.clientX, e.clientY);
         if (clock) { beginClockDrag(clock, e); return; }
-        const sandTimer = sandTimerAtPoint(e.clientX, e.clientY);
-        if (sandTimer) { beginSandTimerDrag(sandTimer, e); return; }
         const candle = candleAtPoint(e.clientX, e.clientY);
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
@@ -10397,9 +10315,6 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of cans) {
         if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CLOCK_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (CLOCK_DETECT + 5) / 2) return false;
       }
       for (const c of candles) {
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CLOCK_DETECT + 1) / 2) return false;
@@ -10535,7 +10450,6 @@ document.body.innerHTML = HG_MARKUP;
         // itself does nothing, a can, bin or plant under
         // the clock's clear canvas takes the click instead.
         if (clockAtPoint(e.clientX, e.clientY)) return;
-        if (sandTimerAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -10590,7 +10504,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginClockDrag(clock, e) {
-      if (dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10708,8 +10622,6 @@ document.body.innerHTML = HG_MARKUP;
         if (can) { beginCanDrag(can, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
-        const sandTimer = sandTimerAtPoint(e.clientX, e.clientY);
-        if (sandTimer) { beginSandTimerDrag(sandTimer, e); return; }
         const candle = candleAtPoint(e.clientX, e.clientY);
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
@@ -10752,353 +10664,7 @@ document.body.innerHTML = HG_MARKUP;
       });
     }
 
-    // ---------- Sand timers: a fifth shelf item ----------
-    // Bought in the shop for 10 of today's dew drops. A
-    // sand timer is a shelf item exactly like a clock,
-    // minus the function: it sits on a shelf row, drags
-    // with the same rules (delete X included), blocks
-    // and is blocked by pots, bins, cans and clocks, and
-    // rides the garden bundle. His sand-timer.png is a
-    // 16x16 sprite (ink 7x11 at (5,5)) shown at x1,
-    // centred in the 32x32 box and flush with its
-    // bottom, so its ink lands at (13, 21), 7x11. Its
-    // detection width is the ink shrunk by 1 unit per
-    // side, like the pots.
-    const SAND_TIMER_INK = { x: 13, y: 21, w: 7, h: 11 };
-    const SAND_TIMER_DETECT = 5;
-
-    function getSandTimerPos(sandTimer) {
-      return { left: Number(sandTimer.dataset.sandTimerLeft) || 0, row: sandTimer.dataset.sandTimerRow || 'top' };
-    }
-
-    function setSandTimerPos(sandTimer, left, row) {
-      sandTimer.dataset.sandTimerLeft = String(left);
-      sandTimer.dataset.sandTimerRow = row;
-      sandTimer.style.left = `calc(${left}px * var(--scale))`;
-      sandTimer.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
-      sandTimer.style.zIndex = row === 'top' ? '3' : '13';
-    }
-
-    function sandTimerSpotFree(left, row, exceptSandTimer) {
-      for (const c of sandTimers) {
-        if (c === exceptSandTimer) continue;
-        if (c.dataset.sandTimerRow === row && Math.abs(Number(c.dataset.sandTimerLeft) - left) < SAND_TIMER_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (SAND_TIMER_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (SAND_TIMER_DETECT + 4) / 2) return false;
-      }
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (SAND_TIMER_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (SAND_TIMER_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SAND_TIMER_DETECT + 1) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (SAND_TIMER_DETECT + 3) / 2) return false;
-      }
-      return true;
-    }
-
-    // Resolve a sand timer drop like a clock drop: the point
-    // itself if free, else the nearest free spot on the
-    // row, else null (row full — the sand timer snaps back).
-    function resolveSandTimerDrop(left, row, sandTimer) {
-      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
-      if (sandTimerSpotFree(lo, row, sandTimer)) return { left: lo, row };
-      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-        if (lo - d >= POT_MIN_LEFT && sandTimerSpotFree(lo - d, row, sandTimer)) return { left: lo - d, row };
-        if (lo + d <= POT_MAX_LEFT && sandTimerSpotFree(lo + d, row, sandTimer)) return { left: lo + d, row };
-      }
-      return null;
-    }
-
-    // The first free designed slot, then the nearest free
-    // spot to the first slot — the clocks' search, with
-    // the sand timer's own blocking.
-    function findSandTimerSpot() {
-      for (const row of ['top', 'bottom']) {
-        for (const left of SLOT_COL_LEFT) {
-          if (sandTimerSpotFree(left, row)) return { left, row };
-        }
-      }
-      for (const row of ['top', 'bottom']) {
-        const lo = SLOT_COL_LEFT[0];
-        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-          if (lo - d >= POT_MIN_LEFT && sandTimerSpotFree(lo - d, row)) return { left: lo - d, row };
-          if (lo + d <= POT_MAX_LEFT && sandTimerSpotFree(lo + d, row)) return { left: lo + d, row };
-        }
-      }
-      return null; // both shelves are full
-    }
-
-    // Presses and clicks count only on the sand timer's
-    // artwork, like the clock's face — the rest of the
-    // box is clear canvas and lets whatever is beneath
-    // take the press.
-    function pointInSandTimerInk(sandTimer, designX, designY) {
-      const pos = getSandTimerPos(sandTimer);
-      const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
-      return x >= SAND_TIMER_INK.x && x <= SAND_TIMER_INK.x + SAND_TIMER_INK.w && y >= SAND_TIMER_INK.y && y <= SAND_TIMER_INK.y + SAND_TIMER_INK.h;
-    }
-
-    // The topmost sand timer whose artwork contains the
-    // client point, or null. Later sandTimers paint above
-    // earlier ones.
-    function sandTimerAtPoint(clientX, clientY) {
-      const stageRect = stageEl.getBoundingClientRect();
-      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
-      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
-      for (let i = sandTimers.length - 1; i >= 0; i--) {
-        if (pointInSandTimerInk(sandTimers[i], designX, designY)) return sandTimers[i];
-      }
-      return null;
-    }
-
-    function createSandTimer(left, row) {
-      const sandTimer = document.createElement('button');
-      sandTimer.classList.add('sand-timer');
-      sandTimer.setAttribute('type', 'button');
-      setSandTimerPos(sandTimer, left, row);
-      sandTimer.setAttribute('aria-label', 'Sand timer');
-      sandTimer.addEventListener('click', (e) => {
-        if (suppressSandTimerClick) return; // the tail of a drag, not a click
-        const isKeyboard = (!e.clientX && !e.clientY);
-        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
-        if (isKeyboard) return; // a sand timer is just decoration
-        // Route the click to whatever's artwork was
-        // actually clicked, like the clocks do: the sandTimer
-        // itself does nothing, a can, bin or plant under
-        // the sand timer's clear canvas takes the click instead.
-        if (sandTimerAtPoint(e.clientX, e.clientY)) return;
-        if (clockAtPoint(e.clientX, e.clientY)) return;
-        if (candleAtPoint(e.clientX, e.clientY)) return;
-        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
-        const can = canAtPoint(e.clientX, e.clientY);
-        if (can) { beginCanTarget(can); return; }
-        const bin = binAtPoint(e.clientX, e.clientY);
-        if (bin) { openBin(bin); return; }
-        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
-        if (pot) handlePotClick(pot, e);
-      });
-      stageEl.appendChild(sandTimer);
-      sandTimers.push(sandTimer);
-      wireSandTimerDrag(sandTimer);
-      return sandTimer;
-    }
-
-    function addSandTimer() {
-      const spot = findSandTimerSpot();
-      if (!spot) return null;
-      return createSandTimer(spot.left, spot.row);
-    }
-
-    function removeSandTimer(sandTimer) {
-      const i = sandTimers.indexOf(sandTimer);
-      if (i >= 0) sandTimers.splice(i, 1);
-      sandTimer.remove();
-    }
-
-    // Removes a sand timer from the shelf for good. Only
-    // called from a drop on the delete marker. Its price
-    // is refunded into today's tally (at his word).
-    function deleteSandTimer(sandTimer) {
-      refundShopPrice('sandtimer');
-      removeSandTimer(sandTimer);
-      updateDewDrops(); // the pill count rises at once
-      saveGarden();
-    }
-
-    // ---------- Drag-and-drop sand timers (like the clocks) ----------
-    let sandTimerDragState = null;
-    let suppressSandTimerClick = false;
-    function armSandTimerClickSuppression() {
-      suppressSandTimerClick = true;
-    }
-
-    function sandTimerDesignDelta(e) {
-      const w = sandTimerDragState.stageRect.width || 1;
-      const h = sandTimerDragState.stageRect.height || 1;
-      return {
-        dx: (e.clientX - sandTimerDragState.startClientX) * (256 / w),
-        dy: (e.clientY - sandTimerDragState.startClientY) * (144 / h),
-      };
-    }
-
-    function beginSandTimerDrag(sandTimer, e) {
-      if (dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState) return;
-      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      lastPressPoint = { x: e.clientX, y: e.clientY };
-      suppressNextPotClick = false;
-      suppressBinClick = false;
-      suppressCanClick = false;
-      suppressClockClick = false;
-      suppressSandTimerClick = false;
-      const stageRect = stageEl.getBoundingClientRect();
-      sandTimerDragState = {
-        sandTimer,
-        startClientX: e.clientX,
-        startClientY: e.clientY,
-        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
-        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
-        moved: false,
-        deleteShown: false,
-        deleteArmed: false,
-        origPos: getSandTimerPos(sandTimer),
-        stageRect,
-      };
-      try { sandTimer.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
-    }
-
-    function moveSandTimerDrag(e) {
-      if (!sandTimerDragState) return;
-      const { dx, dy } = sandTimerDesignDelta(e);
-      if (!sandTimerDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      const sandTimer = sandTimerDragState.sandTimer;
-      const orig = sandTimerDragState.origPos;
-      if (!sandTimerDragState.moved) {
-        sandTimerDragState.moved = true;
-        armSandTimerClickSuppression();
-        closePlantDetailsModal();
-        sandTimer.classList.add('is-dragging');
-        sandTimer.style.zIndex = 50;
-        // Same rule as the pots: no delete marker during
-        // the intro tutorial.
-        if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + SAND_TIMER_INK.y);
-          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
-          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
-          deleteXEl.classList.add('is-visible');
-          sandTimerDragState.deleteShown = true;
-        }
-      }
-      e.preventDefault();
-      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
-      const row = dragRow(getSandTimerPos(sandTimer).row, sandTimerDragState.startDesignY + dy);
-      setSandTimerPos(sandTimer, left, row);
-      sandTimer.style.zIndex = 50; // setSandTimerPos restores the row z; keep the drag lift
-      sandTimer.classList.toggle('is-blocked', !sandTimerSpotFree(left, row, sandTimer));
-      if (sandTimerDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + SAND_TIMER_INK.y);
-        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
-        const px = sandTimerDragState.startDesignX + dx;
-        const py = sandTimerDragState.startDesignY + dy;
-        const armed =
-          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
-          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
-        sandTimerDragState.deleteArmed = armed;
-        deleteXEl.classList.toggle('is-armed', armed);
-      }
-    }
-
-    function endSandTimerDrag(cancelled, e) {
-      if (!sandTimerDragState) return;
-      const state = sandTimerDragState;
-      sandTimerDragState = null;
-      const sandTimer = state.sandTimer;
-      // The bins' fast-flick case: no pointermove events,
-      // but the release landed far from the press.
-      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
-        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
-        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
-        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
-        if (state.moved) closePlantDetailsModal();
-      }
-      sandTimer.classList.remove('is-dragging', 'is-blocked');
-      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
-      if (cancelled || !state.moved) {
-        if (state.moved) setSandTimerPos(sandTimer, state.origPos.left, state.origPos.row);
-        return; // plain click — a sandTimer is just decoration
-      }
-      armSandTimerClickSuppression();
-      if (state.deleteArmed) {
-        deleteSandTimer(sandTimer);
-        return;
-      }
-      const pos = getSandTimerPos(sandTimer);
-      const target = resolveSandTimerDrop(pos.left, pos.row, sandTimer);
-      if (!target) {
-        setSandTimerPos(sandTimer, state.origPos.left, state.origPos.row); // row full — snap back
-        return;
-      }
-      setSandTimerPos(sandTimer, target.left, target.row);
-      saveGarden();
-    }
-
-    function wireSandTimerDrag(sandTimer) {
-      sandTimer.addEventListener('pointerdown', (e) => {
-        // Only a press on a sandTimer's artwork starts a
-        // sandTimer drag — routed to the sandTimer actually
-        // under the pointer.
-        const target = sandTimerAtPoint(e.clientX, e.clientY);
-        if (target) { beginSandTimerDrag(target, e); return; }
-        // Clear canvas: the press belongs to whatever's
-        // artwork is there — dew first, then a can, a
-        // clock, a bin or a pot, exactly like pressing
-        // the shelf itself.
-        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
-        if (dewTarget) {
-          dewSwallowPot = dewTarget;
-          collectDew(dewTarget);
-          return;
-        }
-        const can = canAtPoint(e.clientX, e.clientY);
-        if (can) { beginCanDrag(can, e); return; }
-        const clock = clockAtPoint(e.clientX, e.clientY);
-        if (clock) { beginClockDrag(clock, e); return; }
-        const candle = candleAtPoint(e.clientX, e.clientY);
-        if (candle) { beginCandleDrag(candle, e); return; }
-        const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
-        if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
-        const bin = binAtPoint(e.clientX, e.clientY);
-        if (bin) { beginBinDrag(bin, e); return; }
-        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
-        if (pot) beginPotDrag(pot, e);
-      });
-      sandTimer.addEventListener('pointermove', (e) => {
-        if (sandTimerDragState && sandTimerDragState.sandTimer === sandTimer) moveSandTimerDrag(e);
-      });
-      sandTimer.addEventListener('pointerup', (e) => {
-        if (sandTimerDragState && sandTimerDragState.sandTimer === sandTimer) endSandTimerDrag(false, e);
-      });
-      sandTimer.addEventListener('pointercancel', () => {
-        if (sandTimerDragState && sandTimerDragState.sandTimer === sandTimer) endSandTimerDrag(true);
-      });
-      sandTimer.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-        // Don't hijack arrows while a modal is open.
-        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
-        e.preventDefault();
-        const pos = getSandTimerPos(sandTimer);
-        const step = e.shiftKey ? 10 : 2;
-        let left = pos.left;
-        let row = pos.row;
-        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
-        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
-        if (e.key === 'ArrowUp') row = 'top';
-        if (e.key === 'ArrowDown') row = 'bottom';
-        if (left === pos.left && row === pos.row) return;
-        if (row !== pos.row) {
-          const target = resolveSandTimerDrop(left, row, sandTimer);
-          if (!target) return;
-          setSandTimerPos(sandTimer, target.left, target.row);
-        } else {
-          if (!sandTimerSpotFree(left, row, sandTimer)) return;
-          setSandTimerPos(sandTimer, left, row);
-        }
-        saveGarden();
-      });
-    }
-
-
-    // ---------- Candles: a sixth shelf item ----------
+    // ---------- Candles: a fifth shelf item ----------
     // Bought in the shop for 2 of today's dew drops. A
     // candle is a shelf item exactly like a clock, minus
     // the function: it sits on a shelf row, drags with
@@ -11142,9 +10708,6 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of clocks) {
         if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CANDLE_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (CANDLE_DETECT + SAND_TIMER_DETECT) / 2) return false;
       }
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CANDLE_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
@@ -11225,7 +10788,6 @@ document.body.innerHTML = HG_MARKUP;
         // the candle's clear canvas takes the click instead.
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
-        if (sandTimerAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
@@ -11279,7 +10841,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCandleDrag(candle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -11399,8 +10961,6 @@ document.body.innerHTML = HG_MARKUP;
         if (can) { beginCanDrag(can, e); return; }
         const clock = clockAtPoint(e.clientX, e.clientY);
         if (clock) { beginClockDrag(clock, e); return; }
-        const sandTimer = sandTimerAtPoint(e.clientX, e.clientY);
-        if (sandTimer) { beginSandTimerDrag(sandTimer, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -11444,7 +11004,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
 
-    // ---------- Short candles: a seventh shelf item ----------
+    // ---------- Short candles: a sixth shelf item ----------
     // Bought in the shop for 2 of today's dew drops. A
     // short candle is a shelf item exactly like a clock,
     // minus the function: it sits on a shelf row, drags
@@ -11488,9 +11048,6 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of clocks) {
         if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (SHORT_CANDLE_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const t of sandTimers) {
-        if (t.dataset.sandTimerRow === row && Math.abs(Number(t.dataset.sandTimerLeft) - left) < (SHORT_CANDLE_DETECT + SAND_TIMER_DETECT) / 2) return false;
       }
       for (const c of candles) {
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SHORT_CANDLE_DETECT + CANDLE_DETECT) / 2) return false;
@@ -11571,7 +11128,6 @@ document.body.innerHTML = HG_MARKUP;
         // the shortCandle's clear canvas takes the click instead.
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
-        if (sandTimerAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
@@ -11625,7 +11181,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginShortCandleDrag(shortCandle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -11745,8 +11301,6 @@ document.body.innerHTML = HG_MARKUP;
         if (can) { beginCanDrag(can, e); return; }
         const clock = clockAtPoint(e.clientX, e.clientY);
         if (clock) { beginClockDrag(clock, e); return; }
-        const sandTimer = sandTimerAtPoint(e.clientX, e.clientY);
-        if (sandTimer) { beginSandTimerDrag(sandTimer, e); return; }
         const candle = candleAtPoint(e.clientX, e.clientY);
         if (candle) { beginCandleDrag(candle, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -11870,7 +11424,6 @@ document.body.innerHTML = HG_MARKUP;
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
       clock: 'A clock that displays the time.',
-      sandtimer: 'A sand timer.',
       candle: 'A decorative candle',
       candleshort: 'A decorative candle',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
@@ -11914,12 +11467,11 @@ document.body.innerHTML = HG_MARKUP;
       if (tab === 'bin') {
         return [{ kind: 'bin', id: 'bin', src: 'assets/bin.png', h: 48, inkLeft: 13, inkTop: 38, inkW: 6, inkH: 10, price: 0, priceFont: 7 }];
       }
-      // Misc: the watering can, the clock, the sand timer,
-      // the candle and the short candle.
+      // Misc: the watering can, the clock, the candle and
+      // the short candle.
       return [
         { kind: 'can', id: 'can', src: 'assets/watering-can2.png', h: 32, inkLeft: 11.5, inkTop: 25, inkW: 10, inkH: 7, price: 1, priceFont: 8 },
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
-        { kind: 'sandtimer', id: 'sand-timer', src: 'assets/sand-timer.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 7, inkH: 11, price: 10, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
       ];
@@ -11974,9 +11526,9 @@ document.body.innerHTML = HG_MARKUP;
         // The clock's face likewise shows at x1 (16 units),
         // centred and flush with the plank, its hands over
         // it telling the real time even in the shop. The
-        // sand timer's and candles' sprites show the same
+        // candles' sprites show the same
         // way.
-        if (item.kind === 'clock' || item.kind === 'sandtimer' || item.kind === 'candle' || item.kind === 'candleshort') {
+        if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
           img.style.width = 'calc(16px * var(--scale))';
           img.style.height = 'calc(16px * var(--scale))';
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
@@ -12017,7 +11569,7 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
-        } else if (item.kind === 'clock' || item.kind === 'sandtimer' || item.kind === 'candle' || item.kind === 'candleshort') {
+        } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
           // The sprite at x1, centred, its bottom at the
           // same line as every item's.
           img.style.left = 'calc(10px * var(--scale))';
@@ -12088,14 +11640,6 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const clock = addClock();
         if (!clock) return false; // both shelves are full
-        spendDew(item.price);
-        updateDewDrops(); // the pill count drops at once
-        saveGarden();
-        return true;
-      } else if (item.kind === 'sandtimer') {
-        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
-        const sandTimer = addSandTimer();
-        if (!sandTimer) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -14048,7 +13592,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || sandTimerDragState || candleDragState || shortCandleDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
