@@ -10812,6 +10812,15 @@ document.body.innerHTML = HG_MARKUP;
       // A random head start, so several candles on screen
       // don't flicker in unison.
       flame.style.animationDelay = (-Math.random() * 0.8) + 's';
+      // And every few seconds, at a random interval, the
+      // flicker reverses direction.
+      const flip = () => {
+        if (!flame.isConnected) return; // gone from the page
+        flame.style.animationDirection =
+          flame.style.animationDirection === 'reverse' ? 'normal' : 'reverse';
+        setTimeout(flip, 2000 + Math.random() * 4000);
+      };
+      setTimeout(flip, 2000 + Math.random() * 4000);
       return flame;
     }
 
