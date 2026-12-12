@@ -11653,7 +11653,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!shortCandleDragState) return;
       const { dx, dy } = shortCandleDesignDelta(e);
       if (!shortCandleDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      const shortCandle = shortCandleDragState.candle-short;
+      const shortCandle = shortCandleDragState.shortCandle;
       const orig = shortCandleDragState.origPos;
       if (!shortCandleDragState.moved) {
         shortCandleDragState.moved = true;
@@ -11694,7 +11694,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!shortCandleDragState) return;
       const state = shortCandleDragState;
       shortCandleDragState = null;
-      const shortCandle = state.candle-short;
+      const shortCandle = state.shortCandle;
       // The bins' fast-flick case: no pointermove events,
       // but the release landed far from the press.
       if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
@@ -11755,13 +11755,13 @@ document.body.innerHTML = HG_MARKUP;
         if (pot) beginPotDrag(pot, e);
       });
       shortCandle.addEventListener('pointermove', (e) => {
-        if (shortCandleDragState && shortCandleDragState.candle-short === shortCandle) moveShortCandleDrag(e);
+        if (shortCandleDragState && shortCandleDragState.shortCandle === shortCandle) moveShortCandleDrag(e);
       });
       shortCandle.addEventListener('pointerup', (e) => {
-        if (shortCandleDragState && shortCandleDragState.candle-short === shortCandle) endShortCandleDrag(false, e);
+        if (shortCandleDragState && shortCandleDragState.shortCandle === shortCandle) endShortCandleDrag(false, e);
       });
       shortCandle.addEventListener('pointercancel', () => {
-        if (shortCandleDragState && shortCandleDragState.candle-short === shortCandle) endShortCandleDrag(true);
+        if (shortCandleDragState && shortCandleDragState.shortCandle === shortCandle) endShortCandleDrag(true);
       });
       shortCandle.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
