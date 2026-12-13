@@ -9053,6 +9053,13 @@ document.body.innerHTML = HG_MARKUP;
     }
     function maybeShowEncounterAt(nowMs) {
       if (beeState || wormState || butterflyState) return;
+      // Not while a popup covers the shelf (his word): the
+      // window is only spent once the visitor can actually
+      // be seen. The 15-second check retries, so closing
+      // the popup inside the window still gets the visit.
+      if (shopModal.classList.contains('is-open') || modal.classList.contains('is-open') ||
+          pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') ||
+          binPage.classList.contains('is-open') || (dewModal && dewModal.classList.contains('is-open'))) return;
       if (!isBeeTimeAt(nowMs)) return;
       const idx = beeWindowIndexAt(nowMs);
       if (lsGet(ENCOUNTER_STAMP_KEY) === idx) return;
