@@ -3635,7 +3635,7 @@ body {
 /* Triangle banners on the wall: bought in the shop and
    hung anywhere — no shelf snap, they stay where they
    are dropped. His triangle-bannar.png is a 96x48
-   sprite (ink 85x17 at (6,24)) shown at x1. They hang
+   sprite (ink 85x18 at (6,24)) shown at x1. They hang
    behind the pots. */
 .banner {
   position: absolute;
@@ -5090,7 +5090,7 @@ document.body.innerHTML = HG_MARKUP;
       if (tier === 'small') pot.style.zIndex = isFront ? 11 : 10;
       else if (tier === 'narrow') pot.style.zIndex = isFront ? 9 : 8;
       else if (tier === 'mid') pot.style.zIndex = isFront ? 6 : 5;
-      else pot.style.zIndex = isFront ? 1 : '';
+      else pot.style.zIndex = isFront ? 2 : 1; // above the wall banners (z 0)
     }
     function notePotDragged(pot) {
       const tier = getPotTier(pot);
@@ -11453,9 +11453,9 @@ document.body.innerHTML = HG_MARKUP;
     // shelf snap, no blocking either way — it drags
     // freely in both directions and stays where it is
     // dropped, behind the pots. His triangle-bannar.png
-    // is a 96x48 sprite (ink 85x17 at (6,24)) shown at
+    // is a 96x48 sprite (ink 85x18 at (6,24)) shown at
     // x1; the ink is kept on the stage.
-    const BANNER_INK = { x: 6, y: 24, w: 85, h: 17 };
+    const BANNER_INK = { x: 6, y: 24, w: 85, h: 18 };
     const BANNER_MIN_LEFT = -BANNER_INK.x;
     const BANNER_MAX_LEFT = 256 - BANNER_INK.x - BANNER_INK.w;
     const BANNER_MIN_TOP = -BANNER_INK.y;
@@ -11849,7 +11849,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
-        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 6, inkTop: 24, inkW: 85, inkH: 17, price: 6, priceFont: 8 },
+        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 6, inkTop: 24, inkW: 85, inkH: 18, price: 6, priceFont: 8 },
       ];
     }
 
