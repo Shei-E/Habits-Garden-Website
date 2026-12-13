@@ -1330,6 +1330,34 @@ body {
   display: none;
 }
 
+/* The hanging plant's info frame extends down to fit
+   the whole icon sprite (his word): height gained in
+   the middle via border-image, corners unstretched,
+   and the price, back link and description shift down
+   with it. */
+.shop-info-itembox.is-tall {
+  height: calc(46px * var(--scale));
+  box-sizing: border-box;
+  border-style: solid;
+  border-width: calc(8px * var(--scale)) 0;
+  border-image-source: url("assets/ui-shop-unit.png");
+  border-image-slice: 8 0 8 0 fill;
+  border-image-width: calc(8px * var(--scale)) 0;
+  border-image-repeat: stretch;
+}
+.shop-info-itembox.is-tall .shop-info-frame {
+  display: none;
+}
+.shop-info-price.is-tall {
+  top: calc(85.48px * var(--scale));
+}
+.shop-back.is-tall {
+  top: calc(77.48px * var(--scale));
+}
+.shop-info-text.is-tall {
+  top: calc(97.97px * var(--scale));
+}
+
 .shop-info-frame {
   position: absolute;
   inset: 0;
@@ -12412,7 +12440,7 @@ document.body.innerHTML = HG_MARKUP;
           // The icon in the frame too (his word), centred,
           // its bottom at the same line as every item's.
           img.style.left = 'calc(-2px * var(--scale))';
-          img.style.top = 'calc(-9px * var(--scale))';
+          img.style.top = 'calc(-8px * var(--scale))';
           img.style.width = 'calc(40px * var(--scale))';
           img.style.height = 'calc(42px * var(--scale))';
         } else if (item.kind === 'banner') {
@@ -12441,8 +12469,16 @@ document.body.innerHTML = HG_MARKUP;
       const itembox = document.getElementById('shop-info-itembox');
       if (itembox) {
         itembox.classList.toggle('is-wide', item.kind === 'banner');
+        itembox.classList.toggle('is-tall', item.kind === 'hanging');
         const backBtn = document.getElementById('shop-back');
-        if (backBtn) backBtn.classList.toggle('is-wide', item.kind === 'banner');
+        if (backBtn) {
+          backBtn.classList.toggle('is-wide', item.kind === 'banner');
+          backBtn.classList.toggle('is-tall', item.kind === 'hanging');
+        }
+        const priceEl = document.getElementById('shop-info-price');
+        if (priceEl) priceEl.classList.toggle('is-tall', item.kind === 'hanging');
+        const textEl = document.querySelector ? document.querySelector('.shop-info-text') : null;
+        if (textEl) textEl.classList.toggle('is-tall', item.kind === 'hanging');
         let hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
         if (!hands.length) {
           makeClockHands().forEach(hand => itembox.appendChild(hand));
