@@ -3639,6 +3639,11 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
+  animation: candle-glow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes candle-glow-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.15); }
 }
 .candle .candle-flame::before,
 .candle-short .candle-flame::before {
@@ -3653,6 +3658,7 @@ body {
   background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
   z-index: 0;
+  animation: candle-glow-pulse 2.4s ease-in-out infinite;
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
@@ -5565,6 +5571,40 @@ document.body.innerHTML = HG_MARKUP;
     // snaps back to the drag origin if the row is full.
     const DRAG_THRESHOLD = 3; // design units of pointer travel to start a drag
     let dragState = null; // { pot, startClientX, startClientY, moved, origPos, stageRect }
+
+    // Ctrl+Z undoes a move (his word): every finished drag
+    // that changed an item's spot is remembered, and each
+    // press puts the last one back where it started.
+    const moveUndoStack = [];
+    function recordMove(kind, el, from, to) {
+      if (from.left === to.left && from.row === to.row && from.top === to.top) return;
+      moveUndoStack.push({ kind, el, from: { ...from } });
+      if (moveUndoStack.length > 50) moveUndoStack.shift();
+    }
+    function undoMove() {
+      while (moveUndoStack.length) {
+        const m = moveUndoStack.pop();
+        const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, banner: banners };
+        if (!lists[m.kind] || !lists[m.kind].includes(m.el)) continue; // deleted since
+        if (m.kind === 'pot') setPotPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'bin') setBinPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'can') setCanPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'clock') setClockPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'candle') setCandlePos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'shortCandle') setShortCandlePos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
+        saveGarden();
+        return;
+      }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+      if (e.key !== 'z' && e.key !== 'Z') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      undoMove();
+    });
     let suppressNextPotClick = false;
     // Arms the post-drag click suppression. Called the moment
     // a drag starts moving — not only when the drag ends —
@@ -5775,6 +5815,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setPotPos(pot, target.left, target.row);
+      recordMove('pot', pot, state.origPos, target);
       if (target.left !== state.origPos.left || target.row !== state.origPos.row) {
         noteFirstPotMoved();
       }
@@ -9605,6 +9646,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setBinPos(bin, target.left, target.row);
+      recordMove('bin', bin, state.origPos, target);
       saveGarden();
     }
 
@@ -10322,6 +10364,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setCanPos(can, target.left, target.row);
+      recordMove('can', can, state.origPos, target);
       saveGarden();
     }
 
@@ -10714,6 +10757,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setClockPos(clock, target.left, target.row);
+      recordMove('clock', clock, state.origPos, target);
       saveGarden();
     }
 
@@ -11083,6 +11127,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setCandlePos(candle, target.left, target.row);
+      recordMove('candle', candle, state.origPos, target);
       saveGarden();
     }
 
@@ -11432,6 +11477,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setShortCandlePos(shortCandle, target.left, target.row);
+      recordMove('shortCandle', shortCandle, state.origPos, target);
       saveGarden();
     }
 
@@ -11668,6 +11714,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteBanner(banner);
         return;
       }
+      recordMove('banner', banner, state.origPos, getBannerPos(banner));
       saveGarden(); // it stays where it was dropped
     }
 
