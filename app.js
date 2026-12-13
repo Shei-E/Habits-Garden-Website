@@ -3624,31 +3624,9 @@ body {
   pointer-events: none;
 }
 /* A transparent yellow glow orb around the flame (his
-   word), fading out from the flame's centre. In the
-   shop it rides the flame element; on the shelf it is
-   a separate element kept in the background (his
-   word), behind the candle and the pots. */
-.candle-flame::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(28px * var(--scale));
-  height: calc(28px * var(--scale));
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
-  pointer-events: none;
-  animation: candle-glow-pulse 2.4s ease-in-out infinite;
-}
-@keyframes candle-glow-pulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(1.15); }
-}
-.candle .candle-flame::before,
-.candle-short .candle-flame::before {
-  display: none;
-}
+   word), fading out from the flame's centre, pulsing
+   gently. Shelf only — not in the shop — and kept in
+   the background, behind the candle and the pots. */
 .candle-glow {
   position: absolute;
   width: calc(28px * var(--scale));
@@ -3659,6 +3637,10 @@ body {
   pointer-events: none;
   z-index: 0;
   animation: candle-glow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes candle-glow-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.15); }
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
