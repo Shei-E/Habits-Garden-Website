@@ -12298,7 +12298,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
-        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant1.png', h: 64, inkLeft: 5, inkTop: 1, inkW: 22, inkH: 49, price: 10, priceFont: 8 },
+        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-icon.png', infoSrc: 'assets/hanging-plant1.png', h: 32, inkLeft: 5, inkTop: 0, inkW: 22, inkH: 32, price: 10, priceFont: 8 },
       ];
     }
 
@@ -12359,9 +12359,11 @@ document.body.innerHTML = HG_MARKUP;
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
         }
         if (item.kind === 'hanging') {
-          img.style.width = 'calc(32px * var(--scale))';
-          img.style.height = 'calc(64px * var(--scale))';
-          img.style.margin = '0';
+          // His icon at x1, centred, its ink flush with
+          // the plank.
+          img.style.width = 'calc(40px * var(--scale))';
+          img.style.height = 'calc(42px * var(--scale))';
+          img.style.margin = 'calc(-9px * var(--scale)) 0 0 calc(-4px * var(--scale))';
         }
         btn.appendChild(img);
         if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
