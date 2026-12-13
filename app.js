@@ -11542,6 +11542,20 @@ document.body.innerHTML = HG_MARKUP;
       };
     }
 
+    // The delete X floats 8 units above the banner's
+    // ink, like every item — unless the banner hangs too
+    // high for that (ink top under 14), when it mirrors
+    // below the banner instead of off the stage.
+    function bannerDeleteBox(orig) {
+      const inkTop = orig.top + BANNER_INK.y;
+      if (inkTop >= 14) return deleteXBox({ left: orig.left + 8 }, inkTop);
+      const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+      return {
+        left: orig.left + 8 + 16 - DELETE_X_SIZE / 2,
+        top: inkTop + BANNER_INK.h + 8 - ink,
+      };
+    }
+
     function moveBannerDrag(e) {
       if (!bannerDragState) return;
       const { dx, dy } = bannerDesignDelta(e);
@@ -11554,7 +11568,7 @@ document.body.innerHTML = HG_MARKUP;
         closePlantDetailsModal();
         banner.classList.add('is-dragging');
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox({ left: orig.left + 8 }, orig.top + BANNER_INK.y);
+          const box = bannerDeleteBox(orig);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11565,7 +11579,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = clampBannerPos(orig.left + dx, orig.top + dy);
       setBannerPos(banner, pos.left, pos.top);
       if (bannerDragState.deleteShown) {
-        const box = deleteXBox({ left: orig.left + 8 }, orig.top + BANNER_INK.y);
+        const box = bannerDeleteBox(orig);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = bannerDragState.startDesignX + dx;
         const py = bannerDragState.startDesignY + dy;
