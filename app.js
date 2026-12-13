@@ -1144,6 +1144,7 @@ body {
 
 .shop-price {
   position: absolute;
+  z-index: 1; /* price text over the item icon */
   width: calc(36px * var(--scale));
   font-family: "Tiny5", monospace;
   color: #000;
@@ -3678,12 +3679,12 @@ body {
 /* Hanging plants on the wall: bought in the shop and
    hung anywhere — no shelf snap, they stay where they
    are dropped, behind the pots even while dragging.
-   His hanging-plant1.png is a 32x64 sprite (ink 22x49
-   at (5,1)) shown at x1. */
+   His hanging-plant1.png is a 32x72 sprite (ink 23x62
+   at (5,5)) shown at x1. */
 .hanging {
   position: absolute;
   width: calc(32px * var(--scale));
-  height: calc(64px * var(--scale));
+  height: calc(72px * var(--scale));
   padding: 0;
   border: 0;
   background-color: transparent;
@@ -11895,10 +11896,10 @@ document.body.innerHTML = HG_MARKUP;
     // word, like the banner): no shelf snap, no blocking
     // either way — it drags freely in both directions
     // and stays where it is dropped, behind the pots.
-    // His hanging-plant1.png is a 32x64 sprite (ink
-    // 22x49 at (5,1)) shown at x1; the ink is kept on
+    // His hanging-plant1.png is a 32x72 sprite (ink
+    // 23x62 at (5,5)) shown at x1; the ink is kept on
     // the stage.
-    const HANGING_INK = { x: 5, y: 1, w: 22, h: 49 };
+    const HANGING_INK = { x: 5, y: 5, w: 23, h: 62 };
     const HANGING_MIN_LEFT = -HANGING_INK.x;
     const HANGING_MAX_LEFT = 256 - HANGING_INK.x - HANGING_INK.w;
     const HANGING_MIN_TOP = -HANGING_INK.y;
@@ -12298,7 +12299,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
-        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-icon.png', infoSrc: 'assets/hanging-plant1.png', h: 32, inkLeft: 5, inkTop: 5, inkW: 22, inkH: 32, price: 10, priceFont: 8 },
+        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 5, inkTop: 5, inkW: 22, inkH: 32, price: 10, priceFont: 8 },
       ];
     }
 
@@ -12408,12 +12409,12 @@ document.body.innerHTML = HG_MARKUP;
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
         } else if (item.kind === 'hanging') {
-          // Taller than the frame: it sticks out above it,
+          // The icon in the frame too (his word), centred,
           // its bottom at the same line as every item's.
-          img.style.left = 'calc(2px * var(--scale))';
-          img.style.top = 'calc(-31px * var(--scale))';
-          img.style.width = 'calc(32px * var(--scale))';
-          img.style.height = 'calc(64px * var(--scale))';
+          img.style.left = 'calc(-2px * var(--scale))';
+          img.style.top = 'calc(-9px * var(--scale))';
+          img.style.width = 'calc(40px * var(--scale))';
+          img.style.height = 'calc(42px * var(--scale))';
         } else if (item.kind === 'banner') {
           // The whole banner in its widened frame, centred,
           // its bottom at the same line as every item's.
