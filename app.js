@@ -3634,18 +3634,18 @@ body {
 
 /* Triangle banners on the wall: bought in the shop and
    hung anywhere — no shelf snap, they stay where they
-   are dropped. His triangle-bannar.png is a 48x48
-   sprite (ink 41x8 at (4,37)) shown at x1. They hang
+   are dropped. His triangle-bannar.png is a 96x48
+   sprite (ink 85x17 at (6,24)) shown at x1. They hang
    behind the pots. */
 .banner {
   position: absolute;
-  width: calc(48px * var(--scale));
+  width: calc(96px * var(--scale));
   height: calc(48px * var(--scale));
   padding: 0;
   border: 0;
   background-color: transparent;
   background-image: url("assets/triangle-bannar.png");
-  background-size: calc(48px * var(--scale));
+  background-size: calc(96px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -11453,9 +11453,9 @@ document.body.innerHTML = HG_MARKUP;
     // shelf snap, no blocking either way — it drags
     // freely in both directions and stays where it is
     // dropped, behind the pots. His triangle-bannar.png
-    // is a 48x48 sprite (ink 41x8 at (4,37)) shown at
+    // is a 96x48 sprite (ink 85x17 at (6,24)) shown at
     // x1; the ink is kept on the stage.
-    const BANNER_INK = { x: 4, y: 37, w: 41, h: 8 };
+    const BANNER_INK = { x: 6, y: 24, w: 85, h: 17 };
     const BANNER_MIN_LEFT = -BANNER_INK.x;
     const BANNER_MAX_LEFT = 256 - BANNER_INK.x - BANNER_INK.w;
     const BANNER_MIN_TOP = -BANNER_INK.y;
@@ -11548,10 +11548,10 @@ document.body.innerHTML = HG_MARKUP;
     // below the banner instead of off the stage.
     function bannerDeleteBox(orig) {
       const inkTop = orig.top + BANNER_INK.y;
-      if (inkTop >= 14) return deleteXBox({ left: orig.left + 8 }, inkTop);
+      if (inkTop >= 14) return deleteXBox({ left: orig.left + 32.5 }, inkTop);
       const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
       return {
-        left: orig.left + 8 + 16 - DELETE_X_SIZE / 2,
+        left: orig.left + 32.5 + 16 - DELETE_X_SIZE / 2,
         top: inkTop + BANNER_INK.h + 8 - ink,
       };
     }
@@ -11700,7 +11700,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function addBanner() {
       // Hung centred above the top shelf; drag it anywhere.
-      const banner = createBanner(104, -24);
+      const banner = createBanner(80, -16);
       saveGarden();
       return banner;
     }
@@ -11849,7 +11849,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
-        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 4, inkTop: 37, inkW: 41, inkH: 8, price: 6, priceFont: 8 },
+        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 6, inkTop: 24, inkW: 85, inkH: 17, price: 6, priceFont: 8 },
       ];
     }
 
@@ -11912,9 +11912,9 @@ document.body.innerHTML = HG_MARKUP;
         if (item.kind === 'banner') {
           // Wider than the item box: shown at x1, centred,
           // its ink flush with the plank.
-          img.style.width = 'calc(48px * var(--scale))';
+          img.style.width = 'calc(96px * var(--scale))';
           img.style.height = 'calc(48px * var(--scale))';
-          img.style.margin = 'calc(-16px * var(--scale)) 0 0 calc(-8px * var(--scale))';
+          img.style.margin = 'calc(-16px * var(--scale)) 0 0 calc(-32px * var(--scale))';
         }
         btn.appendChild(img);
         if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
@@ -11961,9 +11961,9 @@ document.body.innerHTML = HG_MARKUP;
         } else if (item.kind === 'banner') {
           // At x1, centred in the frame, its bottom at the
           // same line as every item's.
-          img.style.left = 'calc(-6px * var(--scale))';
+          img.style.left = 'calc(-30px * var(--scale))';
           img.style.top = 'calc(-15px * var(--scale))';
-          img.style.width = 'calc(48px * var(--scale))';
+          img.style.width = 'calc(96px * var(--scale))';
           img.style.height = 'calc(48px * var(--scale))';
         } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
           // The sprite at x1, centred, its bottom at the
