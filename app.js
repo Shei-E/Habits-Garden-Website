@@ -11865,7 +11865,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
-        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-bannar.png', h: 48, inkLeft: 6, inkTop: 24, inkW: 85, inkH: 17, price: 6, priceFont: 8 },
+        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', h: 16, inkLeft: 1, inkTop: 1, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
       ];
     }
 
@@ -11920,17 +11920,10 @@ document.body.innerHTML = HG_MARKUP;
         // it telling the real time even in the shop. The
         // candles' sprites show the same
         // way.
-        if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
+        if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort' || item.kind === 'banner') {
           img.style.width = 'calc(16px * var(--scale))';
           img.style.height = 'calc(16px * var(--scale))';
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
-        }
-        if (item.kind === 'banner') {
-          // Wider than the item box: shown at x1, centred,
-          // its ink flush with the plank.
-          img.style.width = 'calc(96px * var(--scale))';
-          img.style.height = 'calc(48px * var(--scale))';
-          img.style.margin = 'calc(-16px * var(--scale)) 0 0 calc(-32px * var(--scale))';
         }
         btn.appendChild(img);
         if (item.kind === 'clock') makeClockHands().forEach(hand => btn.appendChild(hand));
@@ -11974,14 +11967,7 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
-        } else if (item.kind === 'banner') {
-          // At x1, centred in the frame, its bottom at the
-          // same line as every item's.
-          img.style.left = 'calc(-30px * var(--scale))';
-          img.style.top = 'calc(-15px * var(--scale))';
-          img.style.width = 'calc(96px * var(--scale))';
-          img.style.height = 'calc(48px * var(--scale))';
-        } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
+        } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort' || item.kind === 'banner') {
           // The sprite at x1, centred, its bottom at the
           // same line as every item's.
           img.style.left = 'calc(10px * var(--scale))';
