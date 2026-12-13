@@ -5898,7 +5898,7 @@ document.body.innerHTML = HG_MARKUP;
       // A decor pot was paid for: deleting it refunds its
       // price into today's tally (at his word). A plain
       // pot is free, so nothing comes back.
-      if (pot.dataset.decor === 'true') refundShopPrice('decor');
+      if (pot.dataset.decor === 'true') refundShopPrice('decor', pot);
       const i = pots.indexOf(pot);
       if (i !== -1) pots.splice(i, 1);
       if (activePot === pot) activePot = null;
@@ -7965,9 +7965,94 @@ document.body.innerHTML = HG_MARKUP;
     // clock and decor pots are the paid stock; plain pots
     // and bins are free). The price is read from the shop
     // itself, so the refund can never drift from it.
-    function refundShopPrice(kind) {
+    // Refunded drops shoot from the deleted item to the
+    // currency pill, like collected dew (his word): the
+    // refund is on paper at once, but the pill gains each
+    // drop only as its flight lands.
+    function flyRefundDrops(from, amount) {
+      const pill = document.getElementById('ui-currency');
+      const to = pill && pill.getBoundingClientRect ? pill.getBoundingClientRect() : null;
+      const host = document.body || document.querySelector('.home-screen');
+      if (!from || !to || !from.width || !to.width || !host) { updateDewDrops(); return; }
+      dewInFlight += amount;
+      let unlanded = amount;
+      const release = (n) => {
+        const back = Math.min(n, unlanded);
+        unlanded -= back;
+        dewInFlight -= back;
+      };
+      let settled = false;
+      const settle = () => { if (settled) return; settled = true; release(unlanded); updateDewDrops(); };
+      const onLand = () => {
+        release(1);
+        const el = document.getElementById('ui-currency-count');
+        if (el) el.textContent = String(collectedDewTotal() - dewInFlight);
+        const pillEl = document.getElementById('ui-currency');
+        if (pillEl) {
+          pillEl.classList.remove('is-pop');
+          void pillEl.offsetWidth;
+          pillEl.classList.add('is-pop');
+        }
+        if (unlanded <= 0) settle();
+      };
+      setTimeout(settle, 1800); // sweep: never leave the count mid-flight
+      const pillCx = to.left + to.width / 2;
+      const pillCy = to.top + to.height / 2;
+      const fromCx = from.left + from.width / 2;
+      const fromCy = from.top + from.height / 2;
+      const dropSize = to.height;
+      for (let i = 0; i < amount; i++) {
+        const drop = document.createElement('img');
+        drop.src = 'assets/drop1.png';
+        drop.className = 'dew-flyer';
+        drop.alt = '';
+        const jx = (Math.random() - 0.5) * from.width * 0.5;
+        const jy = (Math.random() - 0.5) * from.height * 0.5;
+        drop.style.left = `${fromCx + jx - dropSize / 2}px`;
+        drop.style.top = `${fromCy + jy - dropSize / 2}px`;
+        drop.style.width = `${dropSize}px`;
+        drop.style.height = `${dropSize}px`;
+        host.appendChild(drop);
+        setTimeout(() => { drop.remove(); }, 1700);
+        const dx = pillCx - (fromCx + jx);
+        const dy = pillCy - (fromCy + jy);
+        const len = Math.hypot(dx, dy) || 1;
+        const bow = (Math.random() - 0.5) * 90;
+        const mx = dx * (0.4 + Math.random() * 0.2) + (-dy / len) * bow;
+        const my = dy * (0.4 + Math.random() * 0.2) + (dx / len) * bow - (20 + Math.random() * 50);
+        const qx = 2 * mx - dx / 2;
+        const qy = 2 * my - dy / 2;
+        const quadAt = (p0, p1, p2, t) => {
+          const u = 1 - t;
+          return u * u * p0 + 2 * u * t * p1 + t * t * p2;
+        };
+        const frames = [];
+        for (let s = 0; s <= 4; s++) {
+          const t = s / 4;
+          frames.push({
+            transform: `translate(${quadAt(0, qx, dx, t).toFixed(1)}px, ${quadAt(0, qy, dy, t).toFixed(1)}px) scale(${(1 - 0.7 * Math.pow(t, 1.5)).toFixed(2)})`,
+          });
+        }
+        const land = () => { drop.remove(); onLand(); };
+        if (typeof drop.animate === 'function') {
+          const anim = drop.animate(frames, { duration: Math.max(850 + Math.random() * 300, len * 0.7), easing: 'cubic-bezier(.45,.02,.65,.6)', fill: 'forwards' });
+          if (anim && anim.finished && typeof anim.finished.then === 'function') {
+            anim.finished.then(land).catch(land);
+          } else {
+            setTimeout(land, 1250);
+          }
+        } else {
+          land();
+        }
+      }
+    }
+
+    function refundShopPrice(kind, el) {
       const item = [...shopItemsFor('misc'), ...shopItemsFor('pot')].find(i => i && i.kind === kind);
-      if (item && item.price > 0) addDewRefund(item.price);
+      if (!item || !(item.price > 0)) return;
+      const from = el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+      addDewRefund(item.price);
+      if (from && from.width) flyRefundDrops(from, item.price);
     }
 
 
@@ -9989,7 +10074,7 @@ document.body.innerHTML = HG_MARKUP;
     // from a drop on the delete marker. Its price is
     // refunded into today's tally (at his word).
     function deleteCan(can) {
-      refundShopPrice('can');
+      refundShopPrice('can', can);
       removeCan(can);
       updateDewDrops(); // the pill count rises at once
       saveGarden();
@@ -10735,7 +10820,7 @@ document.body.innerHTML = HG_MARKUP;
     // called from a drop on the delete marker. Its price
     // is refunded into today's tally (at his word).
     function deleteClock(clock) {
-      refundShopPrice('clock');
+      refundShopPrice('clock', clock);
       removeClock(clock);
       updateDewDrops(); // the pill count rises at once
       saveGarden();
@@ -11107,7 +11192,7 @@ document.body.innerHTML = HG_MARKUP;
     // called from a drop on the delete marker. Its price
     // is refunded into today's tally (at his word).
     function deleteCandle(candle) {
-      refundShopPrice('candle');
+      refundShopPrice('candle', candle);
       removeCandle(candle);
       updateDewDrops(); // the pill count rises at once
       saveGarden();
@@ -11460,7 +11545,7 @@ document.body.innerHTML = HG_MARKUP;
     // called from a drop on the delete marker. Its price
     // is refunded into today's tally (at his word).
     function deleteShortCandle(shortCandle) {
-      refundShopPrice('candleshort');
+      refundShopPrice('candleshort', shortCandle);
       removeShortCandle(shortCandle);
       updateDewDrops(); // the pill count rises at once
       saveGarden();
@@ -11919,7 +12004,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function deleteBanner(banner) {
       removeBanner(banner);
-      refundShopPrice('banner');
+      refundShopPrice('banner', banner);
       updateDewDrops();
       saveGarden();
     }
@@ -12195,7 +12280,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function deleteHanging(hanging) {
       removeHanging(hanging);
-      refundShopPrice('hanging');
+      refundShopPrice('hanging', hanging);
       updateDewDrops();
       saveGarden();
     }
