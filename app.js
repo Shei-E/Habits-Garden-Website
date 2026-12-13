@@ -3660,7 +3660,7 @@ body {
 }
 .banner.is-dragging {
   cursor: grabbing;
-  z-index: 50;
+  /* Stays at the back while dragging too (his word). */
 }
 
 
