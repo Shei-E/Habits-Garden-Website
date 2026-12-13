@@ -1310,6 +1310,25 @@ body {
   transform: scale(1.1);
 }
 
+/* The banner's info frame is wider to fit the whole
+   banner (his word): the frame gains width in its
+   middle — corners keep their shape, nothing stretches
+   — via border-image slices of the same sprite. */
+.shop-info-itembox.is-wide {
+  left: calc(80px * var(--scale));
+  width: calc(96px * var(--scale));
+  box-sizing: border-box;
+  border-style: solid;
+  border-width: 0 calc(8px * var(--scale));
+  border-image-source: url("assets/ui-shop-unit.png");
+  border-image-slice: 0 8 0 8 fill;
+  border-image-width: 0 calc(8px * var(--scale));
+  border-image-repeat: stretch;
+}
+.shop-info-itembox.is-wide .shop-info-frame {
+  display: none;
+}
+
 .shop-info-frame {
   position: absolute;
   inset: 0;
@@ -11933,7 +11952,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'clock', id: 'clock', src: 'assets/clock.png', h: 32, inkLeft: 10, inkTop: 19, inkW: 13, inkH: 13, price: 6, priceFont: 8 },
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
-        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', h: 16, inkLeft: 1, inkTop: 1, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
+        { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
       ];
     }
 
@@ -12022,7 +12041,7 @@ document.body.innerHTML = HG_MARKUP;
       shopInfoItem = item;
       const img = document.getElementById('shop-info-img');
       if (img) {
-        img.src = item.src;
+        img.src = item.infoSrc || item.src;
         // Every item stands in the frame the same way (at
         // his word): its bottom 4 units above the frame's
         // bottom — the frame is 37 tall, so the item's top
@@ -12035,7 +12054,14 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
-        } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort' || item.kind === 'banner') {
+        } else if (item.kind === 'banner') {
+          // The whole banner in its widened frame, centred,
+          // its bottom at the same line as every item's.
+          img.style.left = 'calc(-8.5px * var(--scale))';
+          img.style.top = 'calc(-15px * var(--scale))';
+          img.style.width = 'calc(96px * var(--scale))';
+          img.style.height = 'calc(48px * var(--scale))';
+        } else if (item.kind === 'clock' || item.kind === 'candle' || item.kind === 'candleshort') {
           // The sprite at x1, centred, its bottom at the
           // same line as every item's.
           img.style.left = 'calc(10px * var(--scale))';
@@ -12053,6 +12079,7 @@ document.body.innerHTML = HG_MARKUP;
       // the real time; they hide for every other item.
       const itembox = document.getElementById('shop-info-itembox');
       if (itembox) {
+        itembox.classList.toggle('is-wide', item.kind === 'banner');
         let hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
         if (!hands.length) {
           makeClockHands().forEach(hand => itembox.appendChild(hand));
