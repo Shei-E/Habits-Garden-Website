@@ -1390,6 +1390,11 @@ body {
   cursor: pointer;
 }
 
+/* With the banner's widened frame the back link shifts
+   left so it clears the frame (his word). */
+.shop-back.is-wide {
+  left: calc(51.48px * var(--scale));
+}
 .shop-back img {
   width: calc(8px * var(--scale));
   height: calc(8px * var(--scale));
@@ -12080,6 +12085,8 @@ document.body.innerHTML = HG_MARKUP;
       const itembox = document.getElementById('shop-info-itembox');
       if (itembox) {
         itembox.classList.toggle('is-wide', item.kind === 'banner');
+        const backBtn = document.getElementById('shop-back');
+        if (backBtn) backBtn.classList.toggle('is-wide', item.kind === 'banner');
         let hands = itembox.querySelectorAll ? itembox.querySelectorAll('.clock-hand') : [];
         if (!hands.length) {
           makeClockHands().forEach(hand => itembox.appendChild(hand));
