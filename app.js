@@ -12327,7 +12327,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'candle', id: 'candle', src: 'assets/candle.png', h: 32, inkLeft: 14, inkTop: 18, inkW: 3, inkH: 14, price: 2, priceFont: 8 },
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
-        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 5, inkTop: 5, inkW: 22, inkH: 32, price: 10, priceFont: 8 },
+        { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', h: 32, inkLeft: 11, inkTop: 24, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
       ];
     }
 
