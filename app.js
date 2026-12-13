@@ -3624,9 +3624,10 @@ body {
   pointer-events: none;
 }
 /* A transparent yellow glow orb around the flame (his
-   word), fading out from the flame's centre. It rides
-   the flame element, so it shows on the shelf and in
-   the shop alike. */
+   word), fading out from the flame's centre. In the
+   shop it rides the flame element; on the shelf it is
+   a separate element kept in the background (his
+   word), behind the candle and the pots. */
 .candle-flame::before {
   content: "";
   position: absolute;
@@ -3638,6 +3639,20 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
+}
+.candle .candle-flame::before,
+.candle-short .candle-flame::before {
+  display: none;
+}
+.candle-glow {
+  position: absolute;
+  width: calc(28px * var(--scale));
+  height: calc(28px * var(--scale));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
 }
 .candle .candle-flame {
   left: calc(13px * var(--scale));
@@ -10791,6 +10806,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
       candle.style.zIndex = row === 'top' ? '3' : '13';
+      placeCandleGlow(candle, left, row, 18);
     }
 
     function candleSpotFree(left, row, exceptCandle) {
@@ -10881,6 +10897,20 @@ document.body.innerHTML = HG_MARKUP;
       return flame;
     }
 
+    // The shelf glow: its own element in the background,
+    // centred on the flame, following the candle.
+    function makeCandleGlow() {
+      const glow = document.createElement('div');
+      glow.className = 'candle-glow';
+      return glow;
+    }
+
+    function placeCandleGlow(candle, left, row, flameTop) {
+      if (!candle._glowEl) return;
+      candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
+      candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + flameTop + 2.5}px * var(--scale))`;
+    }
+
     function createCandle(left, row) {
       const candle = document.createElement('button');
       candle.classList.add('candle');
@@ -10908,6 +10938,9 @@ document.body.innerHTML = HG_MARKUP;
         if (pot) handlePotClick(pot, e);
       });
       candle.appendChild(makeCandleFlame());
+      candle._glowEl = makeCandleGlow();
+      stageEl.appendChild(candle._glowEl);
+      placeCandleGlow(candle, left, row, 18);
       stageEl.appendChild(candle);
       candles.push(candle);
       wireCandleDrag(candle);
@@ -10923,6 +10956,7 @@ document.body.innerHTML = HG_MARKUP;
     function removeCandle(candle) {
       const i = candles.indexOf(candle);
       if (i >= 0) candles.splice(i, 1);
+      if (candle._glowEl) candle._glowEl.remove();
       candle.remove();
     }
 
@@ -11143,6 +11177,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
       shortCandle.style.zIndex = row === 'top' ? '3' : '13';
+      placeCandleGlow(shortCandle, left, row, 21);
     }
 
     function shortCandleSpotFree(left, row, exceptShortCandle) {
@@ -11252,6 +11287,9 @@ document.body.innerHTML = HG_MARKUP;
         if (pot) handlePotClick(pot, e);
       });
       shortCandle.appendChild(makeCandleFlame());
+      shortCandle._glowEl = makeCandleGlow();
+      stageEl.appendChild(shortCandle._glowEl);
+      placeCandleGlow(shortCandle, left, row, 21);
       stageEl.appendChild(shortCandle);
       shortCandles.push(shortCandle);
       wireShortCandleDrag(shortCandle);
@@ -11267,6 +11305,7 @@ document.body.innerHTML = HG_MARKUP;
     function removeShortCandle(shortCandle) {
       const i = shortCandles.indexOf(shortCandle);
       if (i >= 0) shortCandles.splice(i, 1);
+      if (shortCandle._glowEl) shortCandle._glowEl.remove();
       shortCandle.remove();
     }
 
