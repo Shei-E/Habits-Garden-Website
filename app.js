@@ -5645,7 +5645,7 @@ document.body.innerHTML = HG_MARKUP;
     function recordMove(kind, el, from, to) {
       if (from.left === to.left && from.row === to.row && from.top === to.top) return;
       moveUndoStack.push({ kind, el, from: { ...from } });
-      if (moveUndoStack.length > 50) moveUndoStack.shift();
+      if (moveUndoStack.length > 10) moveUndoStack.shift(); // keep the last 10 moves (his word)
     }
     function undoMove() {
       while (moveUndoStack.length) {
