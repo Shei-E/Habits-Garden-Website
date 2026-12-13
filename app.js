@@ -3623,6 +3623,22 @@ body {
   image-rendering: crisp-edges;
   pointer-events: none;
 }
+/* A transparent yellow glow orb around the flame (his
+   word), fading out from the flame's centre. It rides
+   the flame element, so it shows on the shelf and in
+   the shop alike. */
+.candle-flame::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(28px * var(--scale));
+  height: calc(28px * var(--scale));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
+  pointer-events: none;
+}
 .candle .candle-flame {
   left: calc(13px * var(--scale));
   top: calc(18px * var(--scale));
