@@ -3706,7 +3706,7 @@ body {
 
 /* Hanging plants on the wall: bought in the shop and
    hung anywhere — no shelf snap, they stay where they
-   are dropped, behind the pots even while dragging.
+   are dropped, in front of the pots (his word).
    His hanging-plant1.png is a 32x72 sprite (ink 23x62
    at (5,5)) shown at x1. */
 .hanging {
@@ -3728,7 +3728,7 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  z-index: 0;
+  z-index: 20;
 }
 .hanging.is-dragging {
   cursor: grabbing;
