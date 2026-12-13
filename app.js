@@ -12003,8 +12003,8 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function deleteBanner(banner) {
-      removeBanner(banner);
       refundShopPrice('banner', banner);
+      removeBanner(banner);
       updateDewDrops();
       saveGarden();
     }
@@ -12279,8 +12279,8 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function deleteHanging(hanging) {
-      removeHanging(hanging);
       refundShopPrice('hanging', hanging);
+      removeHanging(hanging);
       updateDewDrops();
       saveGarden();
     }
