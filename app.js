@@ -6254,6 +6254,7 @@ document.body.innerHTML = HG_MARKUP;
             .sort((a, b) => shelfZ(a.el) - shelfZ(b.el))) {
             bringShelfToFront(it.el);
           }
+          for (const it of items) bringGlowSourceFront(it.el);
           refreshMarqueeSelectionVisual();
           saveGarden();
           return;
@@ -6273,6 +6274,7 @@ document.body.innerHTML = HG_MARKUP;
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
         if (m.kind === 'shelf') bringShelfToFront(m.el); // just moved back
+        bringGlowSourceFront(m.el);
         refreshMarqueeSelectionVisual();
         saveGarden();
         return;
@@ -10365,9 +10367,9 @@ document.body.innerHTML = HG_MARKUP;
       for (const shelf of [...shelfs].sort((a, b) => shelfZ(a) - shelfZ(b))) {
         paintShelfFront(shelf);
       }
-      // Glow shares its source's layer: re-append clip
-      // then source so it shines over same-tier items
-      // restored after it, source over its own glow.
+      // Glow shares its source's layer (tier only;
+      // restore order is creation order, no push to
+      // the front).
       for (const el of [...candles, ...shortCandles, ...lamps]) syncGlowLayer(el);
       restoringGarden = false;
       if (anyPlant) {
@@ -11973,12 +11975,17 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Glow and source share a layer (his word): the
-    // clip takes the source's current tier, and DOM
-    // order within the tier puts the glow over the
-    // neighbouring items it shines on and the source
-    // over its own glow — re-appended whenever the
-    // source is placed or moved, so last moved wins
-    // within the tier, like the shelves.
+    // clip takes the source's current tier. Syncing
+    // the tier never reorders the DOM — that was
+    // pushing candles/lamps to the front on every
+    // render and carrier move (his report). Their
+    // order within the tier is decided by when they
+    // were moved, like every other item: only an
+    // actual place/move/drop of the source itself
+    // re-appends clip then source (glow over the
+    // neighbours it shines on, source over its own
+    // glow), so an item moved later paints over
+    // them and they paint over it once moved again.
     function syncGlowLayer(el) {
       if (!el._glowClipEl) return;
       const z = String(el.style.zIndex || '');
@@ -11986,10 +11993,12 @@ document.body.innerHTML = HG_MARKUP;
         el._glowClipEl.style.zIndex = z;
         if (el._glowEl) el._glowEl.style.zIndex = z;
       }
-      const clip = el._glowClipEl;
-      if (clip.nextSibling === el && !el.nextSibling) return;
+    }
+    function bringGlowSourceFront(el) {
+      if (!el._glowClipEl) return;
+      syncGlowLayer(el);
       const active = document.activeElement;
-      stageEl.appendChild(clip);
+      stageEl.appendChild(el._glowClipEl);
       stageEl.appendChild(el);
       if (active === el && document.activeElement !== el && el.focus) el.focus();
     }
@@ -12203,6 +12212,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       setCandlePos(candle, target.left, target.row);
       if (candle.dataset.stackedOn) candle.style.zIndex = stackedZ(candle, target.row);
+      bringGlowSourceFront(candle); // just moved: front of its tier
       recordMove('candle', candle, state.origPos, target);
       saveGarden();
     }
@@ -12274,6 +12284,7 @@ document.body.innerHTML = HG_MARKUP;
           if (!candleSpotFree(left, row, candle)) return;
           setCandlePos(candle, left, row);
         }
+        bringGlowSourceFront(candle); // just moved
         saveGarden();
       });
     }
@@ -12547,6 +12558,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       setShortCandlePos(shortCandle, target.left, target.row);
       if (shortCandle.dataset.stackedOn) shortCandle.style.zIndex = stackedZ(shortCandle, target.row);
+      bringGlowSourceFront(shortCandle); // just moved: front of its tier
       recordMove('shortCandle', shortCandle, state.origPos, target);
       saveGarden();
     }
@@ -12614,6 +12626,7 @@ document.body.innerHTML = HG_MARKUP;
           if (!shortCandleSpotFree(left, row, shortCandle)) return;
           setShortCandlePos(shortCandle, left, row);
         }
+        bringGlowSourceFront(shortCandle); // just moved
         saveGarden();
       });
     }
@@ -13560,6 +13573,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       setLampPos(lamp, target.left, target.row);
       if (lamp.dataset.stackedOn) lamp.style.zIndex = stackedZ(lamp, target.row);
+      bringGlowSourceFront(lamp); // just moved: front of its tier
       recordMove('lamp', lamp, state.origPos, target);
       saveGarden();
     }
@@ -13629,6 +13643,7 @@ document.body.innerHTML = HG_MARKUP;
           if (!lampSpotFree(left, row, lamp)) return;
           setLampPos(lamp, left, row);
         }
+        bringGlowSourceFront(lamp); // just moved
         saveGarden();
       });
     }
@@ -13924,12 +13939,16 @@ document.body.innerHTML = HG_MARKUP;
         stageEl.appendChild(el);
         if (el.classList.contains('clock') || el.classList.contains('shelf-item')) {
           for (const rider of ridersOf(el)) {
-            if (!rider.classList.contains('shelf-item')) paint(rider);
+            // Glow sources keep the order their own
+            // last move gave them (his word): a shelf
+            // or carrier moving must not push a candle
+            // or lamp back to the front.
+            if (!rider.classList.contains('shelf-item') && !rider._glowClipEl) paint(rider);
           }
         }
         if (el.classList.contains('shelf-item')) {
           for (const item of underItemsOf(el)) {
-            if (!item.classList.contains('shelf-item')) paint(item);
+            if (!item.classList.contains('shelf-item') && !item._glowClipEl) paint(item);
           }
         }
       };
@@ -15818,6 +15837,7 @@ document.body.innerHTML = HG_MARKUP;
             .sort((a, b) => shelfZ(a.el) - shelfZ(b.el))) {
             bringShelfToFront(item.el);
           }
+          for (const item of state.items) bringGlowSourceFront(item.el);
           recordGroupMove(state);
           if (state.items.some(it => it.kind === 'pot')) {
             noteFirstPotMoved();
