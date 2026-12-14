@@ -3916,7 +3916,7 @@ body {
 }
 /* Shelves on the shelf (his word): a stackable shelf
    item like the clock. His shelfshelf.png is a 48x32
-   sprite (ink 39x7 at (4,25)) shown at x1; its size
+   sprite (ink 28x5 at (10,27)) shown at x1; its size
    is adjustable (see shelfW/shelfH). */
 .shelf-item {
   position: absolute;
@@ -3941,17 +3941,14 @@ body {
 .shelf-item.is-dragging.is-blocked::after {
   content: "";
   position: absolute;
-  left: calc(var(--shelf-ink-x, 4px) * var(--scale));
+  left: calc(var(--shelf-ink-x, 10px) * var(--scale));
   bottom: calc(0px * var(--scale));
-  width: calc(var(--shelf-ink-w, 39px) * var(--scale));
-  height: calc(var(--shelf-ink-h, 7px) * var(--scale));
+  width: calc(var(--shelf-ink-w, 28px) * var(--scale));
+  height: calc(var(--shelf-ink-h, 5px) * var(--scale));
   outline: 2px dashed #e05656;
 }
 /* The taller second shelf (his shelfshelf2.png, ink
-   20x14 at (6,18)). */
-.shelf-item.is-variant2 {
-  width: calc(32px * var(--scale));
-}
+   20x14 at (14,18), also 48 wide). */
 /* Board and legs are separate layers (his word):
    vertical resize grows/shrinks only the legs, the
    board keeps its natural 3-unit thickness.
@@ -3981,7 +3978,7 @@ body {
   background-image: url("assets/shelfshelf2.png");
 }
 .shelf-item.is-variant2.is-dragging.is-blocked::after {
-  left: calc(var(--shelf-ink-x, 6px) * var(--scale));
+  left: calc(var(--shelf-ink-x, 14px) * var(--scale));
   width: calc(var(--shelf-ink-w, 20px) * var(--scale));
   height: calc(var(--shelf-ink-h, 14px) * var(--scale));
 }
@@ -9292,13 +9289,13 @@ document.body.innerHTML = HG_MARKUP;
         const dw = shelfW(sh) - shelfBaseW(sh); // centre-slice growth
         const legH = shelfLegH(sh);
         if (sh.dataset.shelfVariant === '2') {
-          box(p.left + 6, top + 18, 20 + dw, 3); // board
-          box(p.left + 9, top + 21, 3, legH); // legs
-          box(p.left + 20 + dw, top + 21, 3, legH);
+          box(p.left + 14, top + 18, 20 + dw, 3); // board
+          box(p.left + 17, top + 21, 3, legH); // legs
+          box(p.left + 28 + dw, top + 21, 3, legH);
         } else {
-          box(p.left + 4, top + 25, 39 + dw, 3); // board
-          box(p.left + 7, top + 28, 3, legH); // legs
-          box(p.left + 37 + dw, top + 28, 3, legH);
+          box(p.left + 10, top + 27, 28 + dw, 3); // board
+          box(p.left + 13, top + 30, 3, legH); // legs
+          box(p.left + 32 + dw, top + 30, 3, legH);
         }
       }
       for (const lamp of lamps) {
@@ -13424,10 +13421,11 @@ document.body.innerHTML = HG_MARKUP;
     // clock, minus the function — a plain click does
     // nothing — and stackable like the clock: items
     // dropped on it sit on top and slide along it. His
-    // shelfshelf.png is a 48x32 sprite (ink 39x7 at
-    // (4,25)) shown at x1.
-    const SHELF_INK = { x: 4, y: 25, w: 39, h: 7 };
-    const SHELF2_INK = { x: 6, y: 18, w: 20, h: 14 };
+    // shelfshelf.png is a 48x32 sprite (ink 28x5 at
+    // (10,27)) shown at x1; shelfshelf2.png likewise
+    // 48x32 (ink 20x14 at (14,18)).
+    const SHELF_INK = { x: 10, y: 27, w: 28, h: 5 };
+    const SHELF2_INK = { x: 14, y: 18, w: 20, h: 14 };
     // A shelf's size is adjustable (his word): marquee-
     // select one shelf alone and drag its edges.
     // Horizontally only the centre 4 units of the
@@ -13459,13 +13457,13 @@ document.body.innerHTML = HG_MARKUP;
           dstX: centreX + centreW, dstW: baseW - centreX - 4 },
       ];
     }
-    // The sprite's natural width: shelf1 is 48 wide,
-    // shelf2 32. An unresized shelf is that wide.
+    // Both sprites are 48 wide; an unresized shelf is
+    // that wide.
     function shelfBaseW(shelf) {
-      return shelf && shelf.dataset.shelfVariant === '2' ? 32 : 48;
+      return 48;
     }
     // Shortest a shelf can be: legs shrunk to nothing,
-    // board resting on the row (28 / 21 by variant).
+    // board resting on the row (30 / 21 by variant).
     function shelfMinH(shelf) {
       return (shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK).y + 3;
     }
@@ -13621,11 +13619,11 @@ document.body.innerHTML = HG_MARKUP;
       // Board and legs only: presses elsewhere fall
       // through to whatever stands in front of the shelf.
       if (shelf.dataset.shelfVariant === '2') {
-        if (y >= 18 && y <= 21) return x >= 6 && x <= 26;
-        return y > 21 && y <= shelfH(shelf) && ((x >= 9 && x <= 12) || (x >= 20 && x <= 23));
+        if (y >= 18 && y <= 21) return x >= 14 && x <= 34;
+        return y > 21 && y <= shelfH(shelf) && ((x >= 17 && x <= 20) || (x >= 28 && x <= 31));
       }
-      if (y >= 25 && y <= 28) return x >= 4 && x <= 43;
-      return y > 28 && y <= shelfH(shelf) && ((x >= 7 && x <= 10) || (x >= 37 && x <= 40));
+      if (y >= 27 && y <= 30) return x >= 10 && x <= 38;
+      return y > 30 && y <= shelfH(shelf) && ((x >= 13 && x <= 16) || (x >= 32 && x <= 35));
     }
 
     // The topmost shelf whose artwork contains the
@@ -14000,7 +13998,7 @@ document.body.innerHTML = HG_MARKUP;
     // carrier, so a carrier riding a carrier raises
     // its riders by both offsets: sum stackDy up the
     // whole chain (pot on shelf on clock sits at
-    // -7 + -13, not just -7).
+    // both offsets, not just its own).
     function effectiveStackDy(el) {
       let dy = 0;
       let cur = el;
@@ -14159,6 +14157,15 @@ document.body.innerHTML = HG_MARKUP;
       let best = null;
       const consider = (carrier, kind) => {
         if (carrier === el || !isStackable(kind)) return;
+        // A carrier riding (transitively) on the dragged
+        // item can't take it on top — that would cycle.
+        let cur = carrier;
+        const seen = new Set();
+        while (cur && cur.dataset.stackedOn && !seen.has(cur)) {
+          seen.add(cur);
+          cur = carrierById(cur.dataset.stackedOn);
+          if (cur === el) return;
+        }
         if (!stackQualifies(el, left, row, carrier)) return;
         if (!ignoreOverlap && riderOverlapsSibling(el, left, carrier)) return;
         if (el.dataset.stackedOn && carrierId(carrier) === el.dataset.stackedOn) best = carrier;
@@ -14200,9 +14207,9 @@ document.body.innerHTML = HG_MARKUP;
     // raised rendering, and the drop reads the snapped
     // left, so it lands stacked at that offset.
     // In front of a shelf (his word): the shelf is
-    // short now (board y25-27), so an item stands in
+    // short now (board y27-29), so an item stands in
     // front of it when at least half its hitbox is
-    // over the shelf's footprint (x2-30), on the
+    // over the shelf's footprint, on the
     // shelf's row — it keeps its normal height,
     // renders in front of the shelf, and neither
     // blocks nor is blocked by its shelf (other
@@ -14269,7 +14276,7 @@ document.body.innerHTML = HG_MARKUP;
     // A shelf landing over items puts them in front
     // of it (his description), so its drop is free
     // when every item it overlaps can stand in front —
-    // otherwise the 28-wide shelf could never land on
+    // otherwise the wide shelf could never land on
     // a row that already has plants on it.
     function shelfDropFree(left, row, shelf) {
       if (shelfUnitSpotFree(left, row, shelf)) return true;
@@ -15768,7 +15775,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
-        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 0, inkTop: 25, inkW: 32, inkH: 7, price: 7, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 27, inkW: 28, inkH: 5, price: 7, priceFont: 8 },
         { kind: 'shelf2', id: 'shelf2', src: 'assets/shelfshelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
       ];
     }
@@ -15837,7 +15844,7 @@ document.body.innerHTML = HG_MARKUP;
           img.style.height = 'calc(29px * var(--scale))';
           img.style.margin = '0 0 0 calc(2px * var(--scale))';
         }
-        if (item.kind === 'shelf') {
+        if (item.kind === 'shelf' || item.kind === 'shelf2') {
           // His sprite at x1 (48x32), centred on the
           // 32-wide box, ink flush with the plank.
           img.style.width = 'calc(48px * var(--scale))';
@@ -15893,7 +15900,7 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
-        } else if (item.kind === 'shelf') {
+        } else if (item.kind === 'shelf' || item.kind === 'shelf2') {
           // The 48-wide sprite at x1, centred in the
           // frame, its bottom at the same line.
           img.style.left = 'calc(-6px * var(--scale))';
