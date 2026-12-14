@@ -1930,7 +1930,8 @@ body {
   z-index: 2;
 }
 .cn-add[hidden] { display: none !important; }
-.cn-link-btn { }
+.cn-link-btn { color: #bda499 !important; }
+.cn-link-btn:hover { color: #8b7367 !important; }
 .cn-link-btn[hidden] { display: none !important; }
 .cn-time-input {
   font-family: "Tiny5", monospace;
@@ -5954,13 +5955,25 @@ document.body.innerHTML = HG_MARKUP;
     // spot; a release a drag's distance from its press is a
     // drag, wherever the gesture started.
     let lastPressPoint = null;
+    let pressMaxExcursion = 0; // furthest the pointer strayed since press
+    document.addEventListener('pointerdown', (e) => {
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      pressMaxExcursion = 0;
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (!lastPressPoint || !(e.buttons & 1)) return;
+      const rect = stageEl.getBoundingClientRect();
+      const dx = (e.clientX - lastPressPoint.x) * (256 / (rect.width || 1));
+      const dy = (e.clientY - lastPressPoint.y) * (144 / (rect.height || 1));
+      pressMaxExcursion = Math.max(pressMaxExcursion, Math.hypot(dx, dy));
+    }, true);
 
     function clickWasDrag(e) {
       if (!lastPressPoint || !e || typeof e.clientX !== 'number') return false;
       const rect = stageEl.getBoundingClientRect();
       const dx = (e.clientX - lastPressPoint.x) * (256 / (rect.width || 1));
       const dy = (e.clientY - lastPressPoint.y) * (144 / (rect.height || 1));
-      return Math.hypot(dx, dy) >= DRAG_THRESHOLD;
+      return Math.hypot(dx, dy) >= DRAG_THRESHOLD || pressMaxExcursion >= DRAG_THRESHOLD;
     }
 
     // Pointer travel since dragstart, converted to design units.
