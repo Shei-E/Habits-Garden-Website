@@ -3295,7 +3295,6 @@ body {
 .marquee-rect {
   position: absolute;
   border: calc(1px * var(--scale)) dashed #fff;
-  outline: calc(1px * var(--scale)) dashed rgba(0, 0, 0, 0.45);
   background: rgba(255, 255, 255, 0.18);
   box-sizing: border-box;
   z-index: 66;
@@ -3304,7 +3303,6 @@ body {
 .marquee-selected-box {
   position: absolute;
   border: calc(1px * var(--scale)) dashed #fff;
-  outline: calc(1px * var(--scale)) solid rgba(0, 0, 0, 0.35);
   box-sizing: border-box;
   z-index: 65;
   pointer-events: none;
@@ -3877,6 +3875,46 @@ body {
   bottom: calc(0px * var(--scale));
   width: calc(14px * var(--scale));
   height: calc(19px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+/* Shelves on the shelf (his word): a stackable shelf
+   item like the clock. His shelfshelf.png is a 32x32
+   sprite (ink 28x20 at (2,12)) shown at x1. */
+.shelf-item {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  height: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: url("assets/shelfshelf.png");
+  background-position: bottom center;
+  background-size: calc(32px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  transition: left 0.18s ease, top 0.18s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.shelf-item.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+.shelf-item.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(2px * var(--scale));
+  bottom: calc(0px * var(--scale));
+  width: calc(28px * var(--scale));
+  height: calc(20px * var(--scale));
   outline: 2px dashed #e05656;
 }
 /* The lamp's light: a cone of transparent yellow
@@ -5162,6 +5200,7 @@ document.body.innerHTML = HG_MARKUP;
     const candles = [];
     const shortCandles = [];
     const lamps = [];
+    const shelfs = [];
     const banners = [];
     const hangings = [];
     const repeatVal = document.getElementById('ap-repeat-val');
@@ -5523,6 +5562,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function setPotPos(pot, left, row) {
       pot.dataset.posLeft = String(left);
+      syncStackDx(pot, left);
       pot.style.left = `calc(${left}px * var(--scale))`;
       for (let i = 1; i <= 4; i++) {
         pot.classList.remove(`pot--c${i}`, `pot--h${i}`);
@@ -5583,6 +5623,11 @@ document.body.innerHTML = HG_MARKUP;
         if (exceptEl && exceptEl.dataset.stackedOn
           && c.dataset.clockId === exceptEl.dataset.stackedOn) continue;
         if (hit(c, Number(c.dataset.clockLeft), c.dataset.clockRow, CLOCK_INK)) return false;
+      }
+      for (const sh of shelfs) {
+        if (exceptEl && exceptEl.dataset.stackedOn
+          && sh.dataset.shelfId === exceptEl.dataset.stackedOn) continue;
+        if (hit(sh, Number(sh.dataset.shelfLeft), sh.dataset.shelfRow, SHELF_INK)) return false;
       }
       for (const c of candles) {
         if (hit(c, Number(c.dataset.candleLeft), c.dataset.candleRow, CANDLE_INK)) return false;
@@ -5963,20 +6008,22 @@ document.body.innerHTML = HG_MARKUP;
     function undoMove() {
       while (moveUndoStack.length) {
         const m = moveUndoStack.pop();
-        const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, lamp: lamps, banner: banners, hanging: hangings };
+        const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, lamp: lamps, shelf: shelfs, banner: banners, hanging: hangings };
         if (m.kind === 'group') {
           // A whole marquee group goes back at once;
           // clocks first so a carried rider rides back.
           const items = m.items.filter(it => lists[it.kind] && lists[it.kind].includes(it.el));
           if (!items.length) continue;
           const ordered = [...items].sort((a, b) =>
-            (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+            ((a.kind === 'clock' || a.kind === 'shelf') ? 0 : 1)
+            - ((b.kind === 'clock' || b.kind === 'shelf') ? 0 : 1));
           for (const it of ordered) {
             // A rider still stacked on a group clock
             // rides it back; setting it directly would
             // drop its raised paint order.
-            if (it.el.dataset.stackedOn && items.some(c => c.kind === 'clock'
-              && c.el.dataset.clockId === it.el.dataset.stackedOn)) continue;
+            if (it.el.dataset.stackedOn && items.some(c => (c.kind === 'clock' || c.kind === 'shelf')
+              && (c.el.dataset.clockId === it.el.dataset.stackedOn
+                || c.el.dataset.shelfId === it.el.dataset.stackedOn))) continue;
             marqueeSetPos(it.kind, it.el, it.from);
           }
           refreshMarqueeSelectionVisual();
@@ -5991,6 +6038,7 @@ document.body.innerHTML = HG_MARKUP;
         else if (m.kind === 'candle') setCandlePos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'shortCandle') setShortCandlePos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'lamp') setLampPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'shelf') setShelfPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
         refreshMarqueeSelectionVisual();
@@ -6127,6 +6175,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getPotPos(target),
         wasStackedOn: target.dataset.stackedOn || null,
+        wasStackDy: Number(target.dataset.stackDy) || 0,
         stageRect,
       };
       try { target.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -6138,7 +6187,6 @@ document.body.innerHTML = HG_MARKUP;
       if (!dragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       if (!dragState.moved) {
         dragState.moved = true;
-        unstackItem(dragState.pot); // dragging a rider unstacks it
         armPotClickSuppression();
         // Dragging hides the details popup.
         closePlantDetailsModal();
@@ -6157,7 +6205,7 @@ document.body.innerHTML = HG_MARKUP;
         // intro tutorial: while it runs, the X never appears
         // (and never arms — arming keys off deleteShown).
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(dragState.origPos, SLOT_ROW_TOP[dragState.origPos.row] + potTallestTop(dragState.pot));
+          const box = deleteXBox(dragState.origPos, SLOT_ROW_TOP[dragState.origPos.row] + (dragState.wasStackDy || 0) + potTallestTop(dragState.pot));
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -6178,7 +6226,7 @@ document.body.innerHTML = HG_MARKUP;
       // (grown by 4 units so it is easy to hit) arms the delete;
       // releasing the drag then deletes the pot instead of dropping.
       if (dragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + potTallestTop(dragState.pot));
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (dragState.wasStackDy || 0) + potTallestTop(dragState.pot));
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = dragState.startDesignX + dx;
         const py = dragState.startDesignY + dy;
@@ -6227,8 +6275,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getPotPos(pot);
-      unstackItem(pot); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(pot, pos.left, pos.row) || resolveDrop(pos.left, pos.row, pot);
+      const target = pot.dataset.stackedOn ? pos
+        : tryStackOnCarrier(pot, pos.left, pos.row) || resolveDrop(pos.left, pos.row, pot);
       if (!target) {
         restoreDragOrigin(pot, state, setPotPos); // row full — snap back
         playSfx('potplace'); // it still lands, back where it started
@@ -6303,6 +6351,8 @@ document.body.innerHTML = HG_MARKUP;
           if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
           const lampTarget = lampAtPoint(e.clientX, e.clientY);
           if (lampTarget) { beginLampDrag(lampTarget, e); return; }
+          const shelfTarget = shelfAtPoint(e.clientX, e.clientY);
+          if (shelfTarget) { beginShelfDrag(shelfTarget, e); return; }
           const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
           if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
           const hangingTarget = hangingAtPoint(e.clientX, e.clientY);
@@ -9124,6 +9174,7 @@ document.body.innerHTML = HG_MARKUP;
       shelf(clocks, getClockPos, CLOCK_INK);
       shelf(candles, getCandlePos, CANDLE_INK);
       shelf(shortCandles, getShortCandlePos, SHORT_CANDLE_INK);
+      shelf(shelfs, getShelfPos, SHELF_INK);
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
         const dy = Number(lamp.dataset.stackDy) || 0;
@@ -9635,8 +9686,7 @@ document.body.innerHTML = HG_MARKUP;
           plant: null,
         };
         if (pot.dataset.decor === 'true') entry.decor = true;
-        const potStack = stackedClockIndex(pot);
-        if (potStack >= 0) entry.stackedOn = potStack;
+        Object.assign(entry, stackEntryFields(pot));
         if (pot.classList.contains('has-plant')) {
           const plant = {};
           PLANT_DATA_KEYS.forEach(k => { if (pot.dataset[k] !== undefined) plant[k] = pot.dataset[k]; });
@@ -9661,7 +9711,7 @@ document.body.innerHTML = HG_MARKUP;
           left: Number(bin.dataset.binLeft),
           row: bin.dataset.binRow,
           flower,
-          ...(stackedClockIndex(bin) >= 0 ? { stackedOn: stackedClockIndex(bin) } : {}),
+          ...stackEntryFields(bin),
         });
       }
       // Watering cans ride along too, after the bins: each
@@ -9671,7 +9721,7 @@ document.body.innerHTML = HG_MARKUP;
           can: true,
           left: Number(can.dataset.canLeft),
           row: can.dataset.canRow,
-          ...(stackedClockIndex(can) >= 0 ? { stackedOn: stackedClockIndex(can) } : {}),
+          ...stackEntryFields(can),
         });
       }
       // Clocks ride along the same way, after the cans.
@@ -9681,6 +9731,7 @@ document.body.innerHTML = HG_MARKUP;
           left: Number(clock.dataset.clockLeft),
           row: clock.dataset.clockRow,
           alarms: clockAlarms(clock),
+          ...stackEntryFields(clock),
         });
       }
       // And candles, after the clocks.
@@ -9689,7 +9740,7 @@ document.body.innerHTML = HG_MARKUP;
           candle: true,
           left: Number(candle.dataset.candleLeft),
           row: candle.dataset.candleRow,
-          ...(stackedClockIndex(candle) >= 0 ? { stackedOn: stackedClockIndex(candle) } : {}),
+          ...stackEntryFields(candle),
         });
       }
       // And short candles, after the candles.
@@ -9698,7 +9749,7 @@ document.body.innerHTML = HG_MARKUP;
           shortCandle: true,
           left: Number(shortCandle.dataset.shortCandleLeft),
           row: shortCandle.dataset.shortCandleRow,
-          ...(stackedClockIndex(shortCandle) >= 0 ? { stackedOn: stackedClockIndex(shortCandle) } : {}),
+          ...stackEntryFields(shortCandle),
         });
       }
       // And lamps, after the short candles.
@@ -9707,11 +9758,20 @@ document.body.innerHTML = HG_MARKUP;
           lamp: true,
           left: Number(lamp.dataset.lampLeft),
           row: lamp.dataset.lampRow,
-          ...(stackedClockIndex(lamp) >= 0 ? { stackedOn: stackedClockIndex(lamp) } : {}),
+          ...stackEntryFields(lamp),
           ...(lamp.dataset.facing === 'right' ? { facing: 'right' } : {}),
         });
       }
-      // And banners, after the lamps.
+      // And shelves, after the lamps.
+      for (const shelf of shelfs) {
+        entries.push({
+          shelf: true,
+          left: Number(shelf.dataset.shelfLeft),
+          row: shelf.dataset.shelfRow,
+          ...stackEntryFields(shelf),
+        });
+      }
+      // And banners, after the shelves.
       for (const banner of banners) {
         entries.push({
           banner: true,
@@ -9813,12 +9873,13 @@ document.body.innerHTML = HG_MARKUP;
       const candleEntries = entries.filter(e => e && e.candle);
       const shortCandleEntries = entries.filter(e => e && e.shortCandle);
       const lampEntries = entries.filter(e => e && e.lamp);
+      const shelfEntries = entries.filter(e => e && e.shelf);
       const bannerEntries = entries.filter(e => e && e.banner);
       const hangingEntries = entries.filter(e => e && e.hanging);
       // (e.sandTimer: the sand timer was removed from the
       // shop for now — a saved one is dropped, not
       // restored as a pot.)
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.banner) && !(e && e.hanging) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.shelf) && !(e && e.banner) && !(e && e.hanging) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -9882,7 +9943,8 @@ document.body.innerHTML = HG_MARKUP;
         const pot = pots[i];
         if (!pot) return;
         setPotPos(pot, entry.left, entry.row);
-        if (entry.stackedOn !== undefined) pendingStacks.push([pot, entry.stackedOn]);
+        if (entry.stackedOn !== undefined) pendingStacks.push([pot, 'clock', entry.stackedOn, entry.stackDx]);
+        if (entry.stackedOnShelf !== undefined) pendingStacks.push([pot, 'shelf', entry.stackedOnShelf, entry.stackDx]);
         pot.dataset.homeLeft = entry.homeLeft;
         pot.dataset.homeRow = entry.homeRow;
         if (entry.potType) applyPotType(pot, entry.potType);
@@ -9915,7 +9977,8 @@ document.body.innerHTML = HG_MARKUP;
       while (bins.length) removeBin(bins[bins.length - 1]);
       for (const be of binEntries) {
         const bin = createBin(be.left, be.row);
-        if (bin && be.stackedOn !== undefined) pendingStacks.push([bin, be.stackedOn]);
+        if (bin && be.stackedOn !== undefined) pendingStacks.push([bin, 'clock', be.stackedOn, be.stackDx]);
+        if (bin && be.stackedOnShelf !== undefined) pendingStacks.push([bin, 'shelf', be.stackedOnShelf, be.stackDx]);
         if (bin && be.flower) {
           setBinFlower(bin, {
             name: be.flower.name || '',
@@ -9932,12 +9995,15 @@ document.body.innerHTML = HG_MARKUP;
       while (cans.length) removeCan(cans[cans.length - 1]);
       for (const ce of canEntries) {
         const el = createCan(ce.left, ce.row);
-        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, 'clock', ce.stackedOn, ce.stackDx]);
+        if (el && ce.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', ce.stackedOnShelf, ce.stackDx]);
       }
       // And clocks.
       while (clocks.length) removeClock(clocks[clocks.length - 1]);
       for (const ce of clockEntries) {
         const clock = createClock(ce.left, ce.row);
+        if (clock && ce.stackedOn !== undefined) pendingStacks.push([clock, 'clock', ce.stackedOn, ce.stackDx]);
+        if (clock && ce.stackedOnShelf !== undefined) pendingStacks.push([clock, 'shelf', ce.stackedOnShelf, ce.stackDx]);
         if (clock && Array.isArray(ce.alarms)) {
           clock._alarms = [ce.alarms[0] || null, ce.alarms[1] || null, ce.alarms[2] || null];
         }
@@ -9946,13 +10012,15 @@ document.body.innerHTML = HG_MARKUP;
       while (candles.length) removeCandle(candles[candles.length - 1]);
       for (const ce of candleEntries) {
         const el = createCandle(ce.left, ce.row);
-        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, 'clock', ce.stackedOn, ce.stackDx]);
+        if (el && ce.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', ce.stackedOnShelf, ce.stackDx]);
       }
       // And short candles.
       while (shortCandles.length) removeShortCandle(shortCandles[shortCandles.length - 1]);
       for (const ce of shortCandleEntries) {
         const el = createShortCandle(ce.left, ce.row);
-        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, 'clock', ce.stackedOn, ce.stackDx]);
+        if (el && ce.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', ce.stackedOnShelf, ce.stackDx]);
       }
       // And lamps.
       while (lamps.length) removeLamp(lamps[lamps.length - 1]);
@@ -9963,7 +10031,15 @@ document.body.innerHTML = HG_MARKUP;
           el.classList.add('is-right');
           placeLampGlow(el, le.left, le.row);
         }
-        if (el && le.stackedOn !== undefined) pendingStacks.push([el, le.stackedOn]);
+        if (el && le.stackedOn !== undefined) pendingStacks.push([el, 'clock', le.stackedOn, le.stackDx]);
+        if (el && le.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', le.stackedOnShelf, le.stackDx]);
+      }
+      // And shelves.
+      while (shelfs.length) removeShelf(shelfs[shelfs.length - 1]);
+      for (const se of shelfEntries) {
+        const el = createShelf(se.left, se.row);
+        if (el && se.stackedOn !== undefined) pendingStacks.push([el, 'clock', se.stackedOn, se.stackDx]);
+        if (el && se.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', se.stackedOnShelf, se.stackDx]);
       }
       // And banners.
       while (banners.length) removeBanner(banners[banners.length - 1]);
@@ -9975,12 +10051,15 @@ document.body.innerHTML = HG_MARKUP;
       for (const he of hangingEntries) {
         createHanging(he.left, he.top);
       }
-      // Riders go back on their clocks once everything
-      // exists (the clock index is into the bundle's
-      // clock entries, restored in order above).
-      for (const [el, idx] of pendingStacks) {
-        const clock = clocks[idx];
-        if (clock && !riderOf(clock)) stackOnClock(el, clock);
+      // Riders go back on their carriers once
+      // everything exists (the index is into the
+      // bundle's clock / shelf entries, restored in
+      // order above), at their saved slide offset.
+      for (const [el, kind, idx, dx] of pendingStacks) {
+        const carrier = kind === 'clock' ? clocks[idx] : shelfs[idx];
+        if (carrier && carrier !== el && !riderOf(carrier)) {
+          stackOnCarrier(el, carrier, dx || 0);
+        }
       }
       restoringGarden = false;
       if (anyPlant) {
@@ -10052,6 +10131,7 @@ document.body.innerHTML = HG_MARKUP;
     // above the row for the jar to land on the shelf line.
     function setBinPos(bin, left, row) {
       bin.dataset.binLeft = String(left);
+      syncStackDx(bin, left);
       bin.dataset.binRow = row;
       bin.style.left = `calc(${left}px * var(--scale))`;
       bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + (Number(bin.dataset.stackDy) || 0)}px * var(--scale))`;
@@ -10190,6 +10270,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getBinPos(bin),
         wasStackedOn: bin.dataset.stackedOn || null,
+        wasStackDy: Number(bin.dataset.stackDy) || 0,
         stageRect,
       };
       try { bin.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -10203,7 +10284,6 @@ document.body.innerHTML = HG_MARKUP;
       const orig = binDragState.origPos;
       if (!binDragState.moved) {
         binDragState.moved = true;
-        unstackItem(bin); // dragging a rider unstacks it
         armBinClickSuppression();
         // Dragging a bin hides the details popup too.
         closePlantDetailsModal();
@@ -10212,7 +10292,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during the
         // intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] - 16 + binInkBox(bin).y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (binDragState.wasStackDy || 0) - 16 + binInkBox(bin).y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -10228,7 +10308,7 @@ document.body.innerHTML = HG_MARKUP;
       // Delete arming, same as the pots: the pointer inside the
       // marker's visible X (grown by 4 units) arms the delete.
       if (binDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] - 16 + binInkBox(bin).y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (binDragState.wasStackDy || 0) - 16 + binInkBox(bin).y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = binDragState.startDesignX + dx;
         const py = binDragState.startDesignY + dy;
@@ -10268,8 +10348,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getBinPos(bin);
-      unstackItem(bin); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(bin, pos.left, pos.row) || resolveBinDrop(pos.left, pos.row, bin);
+      const target = bin.dataset.stackedOn ? pos
+        : tryStackOnCarrier(bin, pos.left, pos.row) || resolveBinDrop(pos.left, pos.row, bin);
       if (!target) {
         restoreDragOrigin(bin, state, setBinPos); // row full — snap back
         return;
@@ -10312,6 +10392,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
         const lampTarget = lampAtPoint(e.clientX, e.clientY);
         if (lampTarget) { beginLampDrag(lampTarget, e); return; }
+        const shelfTarget = shelfAtPoint(e.clientX, e.clientY);
+        if (shelfTarget) { beginShelfDrag(shelfTarget, e); return; }
         // And a press on a banner belongs to the banner.
         const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
         if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
@@ -10397,6 +10479,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function setCanPos(can, left, row) {
       can.dataset.canLeft = String(left);
+      syncStackDx(can, left);
       can.dataset.canRow = row;
       can.style.left = `calc(${left}px * var(--scale))`;
       can.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(can.dataset.stackDy) || 0)}px * var(--scale))`;
@@ -10480,7 +10563,8 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
         if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
-        if (lampAtPoint(e.clientX, e.clientY)) return; // a short candle is just decoration
+        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return; // a shelf is just decoration
         if (bannerAtPoint(e.clientX, e.clientY)) return; // a banner is just decoration
         if (hangingAtPoint(e.clientX, e.clientY)) return; // a hanging plant is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10884,7 +10968,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(can, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -10904,6 +10988,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getCanPos(can),
         wasStackedOn: can.dataset.stackedOn || null,
+        wasStackDy: Number(can.dataset.stackDy) || 0,
         stageRect,
       };
       try { can.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -10917,7 +11002,6 @@ document.body.innerHTML = HG_MARKUP;
       const orig = canDragState.origPos;
       if (!canDragState.moved) {
         canDragState.moved = true;
-        unstackItem(can); // dragging a rider unstacks it
         armCanClickSuppression();
         closePlantDetailsModal();
         can.classList.add('is-dragging');
@@ -10925,7 +11009,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CAN_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (canDragState.wasStackDy || 0) + CAN_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -10937,7 +11021,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getCanPos(can).row, canDragState.startDesignY + dy);
       applyDragStackSnap(can, left, row, setCanPos, canSpotFree);
       if (canDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CAN_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (canDragState.wasStackDy || 0) + CAN_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = canDragState.startDesignX + dx;
         const py = canDragState.startDesignY + dy;
@@ -10974,8 +11058,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCanPos(can);
-      unstackItem(can); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(can, pos.left, pos.row) || resolveCanDrop(pos.left, pos.row, can);
+      const target = can.dataset.stackedOn ? pos
+        : tryStackOnCarrier(can, pos.left, pos.row) || resolveCanDrop(pos.left, pos.row, can);
       if (!target) {
         restoreDragOrigin(can, state, setCanPos); // row full — snap back
         return;
@@ -11011,6 +11095,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const lamp = lampAtPoint(e.clientX, e.clientY);
         if (lamp) { beginLampDrag(lamp, e); return; }
+        const shelf = shelfAtPoint(e.clientX, e.clientY);
+        if (shelf) { beginShelfDrag(shelf, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -11072,15 +11158,19 @@ document.body.innerHTML = HG_MARKUP;
 
     function setClockPos(clock, left, row) {
       clock.dataset.clockLeft = String(left);
+      syncStackDx(clock, left);
       clock.dataset.clockRow = row;
       clock.style.left = `calc(${left}px * var(--scale))`;
-      clock.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
-      clock.style.zIndex = row === 'top' ? '3' : '13';
-      // A rider stacked on top rides along (his word).
+      clock.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(clock.dataset.stackDy) || 0)}px * var(--scale))`;
+      clock.style.zIndex = clock.dataset.stackedOn
+        ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      // A rider stacked on top rides along at its
+      // slide offset (his word).
       const rider = riderOf(clock);
       if (rider) {
-        setShelfItemPos(rider, left, row);
-        rider.style.zIndex = row === 'top' ? '4' : '14';
+        setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
+        rider.style.zIndex = clock.dataset.stackedOn
+          ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
       }
     }
 
@@ -11127,7 +11217,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInClockInk(clock, designX, designY) {
       const pos = getClockPos(clock);
       const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(clock.dataset.stackDy) || 0));
       return x >= CLOCK_INK.x && x <= CLOCK_INK.x + CLOCK_INK.w && y >= CLOCK_INK.y && y <= CLOCK_INK.y + CLOCK_INK.h;
     }
 
@@ -11218,6 +11308,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -11274,7 +11366,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginClockDrag(clock, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(clock, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -11283,6 +11375,7 @@ document.body.innerHTML = HG_MARKUP;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
+      suppressShelfClick = false;
       const stageRect = stageEl.getBoundingClientRect();
       clockDragState = {
         clock,
@@ -11294,6 +11387,8 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getClockPos(clock),
+        wasStackedOn: clock.dataset.stackedOn || null,
+        wasStackDy: Number(clock.dataset.stackDy) || 0,
         stageRect,
       };
       try { clock.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11314,7 +11409,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (clockDragState.wasStackDy || 0) + CLOCK_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11324,16 +11419,12 @@ document.body.innerHTML = HG_MARKUP;
       e.preventDefault();
       const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
       const row = dragRow(getClockPos(clock).row, clockDragState.startDesignY + dy);
-      setClockPos(clock, left, row);
-      clock.style.zIndex = 50; // setClockPos restores the row z; keep the drag lift
-      const rider = riderOf(clock);
-      if (rider) {
-        rider.style.zIndex = 51; // glued on top while dragging
-        rider.classList.add('is-rider-lifted'); // lifts with the clock
-      }
-      clock.classList.toggle('is-blocked', !clockSpotFree(left, row, clock));
+      // Slides along / snaps onto a carrier like any
+      // rider; its own rider stays glued on top.
+      applyDragStackSnap(clock, left, row, setClockPos, clockSpotFree);
+      liftRiderChain(clock);
       if (clockDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (clockDragState.wasStackDy || 0) + CLOCK_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = clockDragState.startDesignX + dx;
         const py = clockDragState.startDesignY + dy;
@@ -11359,11 +11450,10 @@ document.body.innerHTML = HG_MARKUP;
         if (state.moved) closePlantDetailsModal();
       }
       clock.classList.remove('is-dragging', 'is-blocked');
-      const endRider = riderOf(clock);
-      if (endRider) endRider.classList.remove('is-rider-lifted');
+      unliftRiders();
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) setClockPos(clock, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(clock, state, setClockPos);
         return; // plain click — a clock just tells the time
       }
       armClockClickSuppression();
@@ -11372,12 +11462,14 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getClockPos(clock);
-      const target = resolveClockDrop(pos.left, pos.row, clock);
+      const target = clock.dataset.stackedOn ? pos
+        : tryStackOnCarrier(clock, pos.left, pos.row) || resolveClockDrop(pos.left, pos.row, clock);
       if (!target) {
-        setClockPos(clock, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(clock, state, setClockPos); // row full — snap back
         return;
       }
       setClockPos(clock, target.left, target.row);
+      if (clock.dataset.stackedOn) clock.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('clock', clock, state.origPos, target);
       saveGarden();
     }
@@ -11408,6 +11500,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const lamp = lampAtPoint(e.clientX, e.clientY);
         if (lamp) { beginLampDrag(lamp, e); return; }
+        const shelf = shelfAtPoint(e.clientX, e.clientY);
+        if (shelf) { beginShelfDrag(shelf, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -11468,6 +11562,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function setCandlePos(candle, left, row) {
       candle.dataset.candleLeft = String(left);
+      syncStackDx(candle, left);
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0)}px * var(--scale))`;
@@ -11576,6 +11671,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -11635,7 +11731,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCandleDrag(candle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(candle, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -11657,6 +11753,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getCandlePos(candle),
         wasStackedOn: candle.dataset.stackedOn || null,
+        wasStackDy: Number(candle.dataset.stackDy) || 0,
         stageRect,
       };
       try { candle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11670,7 +11767,6 @@ document.body.innerHTML = HG_MARKUP;
       const orig = candleDragState.origPos;
       if (!candleDragState.moved) {
         candleDragState.moved = true;
-        unstackItem(candle); // dragging a rider unstacks it
         armCandleClickSuppression();
         closePlantDetailsModal();
         candle.classList.add('is-dragging');
@@ -11678,7 +11774,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CANDLE_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (candleDragState.wasStackDy || 0) + CANDLE_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11690,7 +11786,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getCandlePos(candle).row, candleDragState.startDesignY + dy);
       applyDragStackSnap(candle, left, row, setCandlePos, candleSpotFree);
       if (candleDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CANDLE_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (candleDragState.wasStackDy || 0) + CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = candleDragState.startDesignX + dx;
         const py = candleDragState.startDesignY + dy;
@@ -11727,8 +11823,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCandlePos(candle);
-      unstackItem(candle); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(candle, pos.left, pos.row) || resolveCandleDrop(pos.left, pos.row, candle);
+      const target = candle.dataset.stackedOn ? pos
+        : tryStackOnCarrier(candle, pos.left, pos.row) || resolveCandleDrop(pos.left, pos.row, candle);
       if (!target) {
         restoreDragOrigin(candle, state, setCandlePos); // row full — snap back
         return;
@@ -11764,6 +11860,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const lamp = lampAtPoint(e.clientX, e.clientY);
         if (lamp) { beginLampDrag(lamp, e); return; }
+        const shelf = shelfAtPoint(e.clientX, e.clientY);
+        if (shelf) { beginShelfDrag(shelf, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -11827,6 +11925,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function setShortCandlePos(shortCandle, left, row) {
       shortCandle.dataset.shortCandleLeft = String(left);
+      syncStackDx(shortCandle, left);
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shortCandle.dataset.stackDy) || 0)}px * var(--scale))`;
@@ -11911,6 +12010,7 @@ document.body.innerHTML = HG_MARKUP;
         // the shortCandle's clear canvas takes the click instead.
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
@@ -11972,7 +12072,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginShortCandleDrag(shortCandle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(shortCandle, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -11994,6 +12094,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getShortCandlePos(shortCandle),
         wasStackedOn: shortCandle.dataset.stackedOn || null,
+        wasStackDy: Number(shortCandle.dataset.stackDy) || 0,
         stageRect,
       };
       try { shortCandle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -12007,7 +12108,6 @@ document.body.innerHTML = HG_MARKUP;
       const orig = shortCandleDragState.origPos;
       if (!shortCandleDragState.moved) {
         shortCandleDragState.moved = true;
-        unstackItem(shortCandle); // dragging a rider unstacks it
         armShortCandleClickSuppression();
         closePlantDetailsModal();
         shortCandle.classList.add('is-dragging');
@@ -12015,7 +12115,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + SHORT_CANDLE_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shortCandleDragState.wasStackDy || 0) + SHORT_CANDLE_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -12027,7 +12127,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getShortCandlePos(shortCandle).row, shortCandleDragState.startDesignY + dy);
       applyDragStackSnap(shortCandle, left, row, setShortCandlePos, shortCandleSpotFree);
       if (shortCandleDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + SHORT_CANDLE_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shortCandleDragState.wasStackDy || 0) + SHORT_CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = shortCandleDragState.startDesignX + dx;
         const py = shortCandleDragState.startDesignY + dy;
@@ -12064,8 +12164,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getShortCandlePos(shortCandle);
-      unstackItem(shortCandle); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(shortCandle, pos.left, pos.row) || resolveShortCandleDrop(pos.left, pos.row, shortCandle);
+      const target = shortCandle.dataset.stackedOn ? pos
+        : tryStackOnCarrier(shortCandle, pos.left, pos.row) || resolveShortCandleDrop(pos.left, pos.row, shortCandle);
       if (!target) {
         restoreDragOrigin(shortCandle, state, setShortCandlePos); // row full — snap back
         return;
@@ -12205,7 +12305,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginBannerDrag(banner, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(banner, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -12340,6 +12440,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const lamp = lampAtPoint(e.clientX, e.clientY);
         if (lamp) { beginLampDrag(lamp, e); return; }
+        const shelf = shelfAtPoint(e.clientX, e.clientY);
+        if (shelf) { beginShelfDrag(shelf, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -12389,6 +12491,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -12555,7 +12658,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginHangingDrag(hanging, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(hanging, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -12691,6 +12794,8 @@ document.body.innerHTML = HG_MARKUP;
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
         const lamp = lampAtPoint(e.clientX, e.clientY);
         if (lamp) { beginLampDrag(lamp, e); return; }
+        const shelf = shelfAtPoint(e.clientX, e.clientY);
+        if (shelf) { beginShelfDrag(shelf, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -12741,6 +12846,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -12793,6 +12899,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function setLampPos(lamp, left, row) {
       lamp.dataset.lampLeft = String(left);
+      syncStackDx(lamp, left);
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(lamp.dataset.stackDy) || 0)}px * var(--scale))`;
@@ -12911,6 +13018,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -12969,7 +13077,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginLampDrag(lamp, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       if (marqueeBeginGuard(lamp, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
@@ -12992,6 +13100,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteArmed: false,
         origPos: getLampPos(lamp),
         wasStackedOn: lamp.dataset.stackedOn || null,
+        wasStackDy: Number(lamp.dataset.stackDy) || 0,
         stageRect,
       };
       try { lamp.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -13005,7 +13114,6 @@ document.body.innerHTML = HG_MARKUP;
       const orig = lampDragState.origPos;
       if (!lampDragState.moved) {
         lampDragState.moved = true;
-        unstackItem(lamp); // dragging a rider unstacks it
         armLampClickSuppression();
         closePlantDetailsModal();
         lamp.classList.add('is-dragging');
@@ -13014,7 +13122,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + LAMP_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (lampDragState.wasStackDy || 0) + LAMP_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13026,7 +13134,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getLampPos(lamp).row, lampDragState.startDesignY + dy);
       applyDragStackSnap(lamp, left, row, setLampPos, lampSpotFree);
       if (lampDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + LAMP_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (lampDragState.wasStackDy || 0) + LAMP_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = lampDragState.startDesignX + dx;
         const py = lampDragState.startDesignY + dy;
@@ -13064,8 +13172,8 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getLampPos(lamp);
-      unstackItem(lamp); // fast-flick rider: no move unstacked it
-      const target = tryStackOnClock(lamp, pos.left, pos.row) || resolveLampDrop(pos.left, pos.row, lamp);
+      const target = lamp.dataset.stackedOn ? pos
+        : tryStackOnCarrier(lamp, pos.left, pos.row) || resolveLampDrop(pos.left, pos.row, lamp);
       if (!target) {
         restoreDragOrigin(lamp, state, setLampPos); // row full — snap back
         return;
@@ -13145,6 +13253,361 @@ document.body.innerHTML = HG_MARKUP;
       });
     }
 
+    // ---------- Shelves: a stackable shelf item ----------
+    // Bought in the shop for 7 of today's dew drops (his
+    // word). A shelf is a shelf item exactly like a
+    // clock, minus the function — a plain click does
+    // nothing — and stackable like the clock: items
+    // dropped on it sit on top and slide along it. His
+    // shelfshelf.png is a 32x32 sprite (ink 28x20 at
+    // (2,12)) shown at x1.
+    const SHELF_INK = { x: 2, y: 12, w: 28, h: 20 };
+
+    function getShelfPos(shelf) {
+      return { left: Number(shelf.dataset.shelfLeft) || 0, row: shelf.dataset.shelfRow || 'top' };
+    }
+
+    function setShelfPos(shelf, left, row) {
+      shelf.dataset.shelfLeft = String(left);
+      shelf.dataset.shelfRow = row;
+      syncStackDx(shelf, left);
+      shelf.style.left = `calc(${left}px * var(--scale))`;
+      shelf.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shelf.dataset.stackDy) || 0)}px * var(--scale))`;
+      shelf.style.zIndex = shelf.dataset.stackedOn
+        ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      // A rider stacked on top rides along at its
+      // slide offset (his word).
+      const rider = riderOf(shelf);
+      if (rider) {
+        setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
+        rider.style.zIndex = shelf.dataset.stackedOn
+          ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+      }
+    }
+
+    function shelfUnitSpotFree(left, row, exceptShelf) {
+      return shelfSpotFree(SHELF_INK, left, row, exceptShelf);
+    }
+
+    // Resolve a shelf drop like a clock drop: the point
+    // itself if free, else the nearest free spot on the
+    // row, else null (row full — the shelf snaps back).
+    function resolveShelfDrop(left, row, shelf) {
+      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      if (shelfUnitSpotFree(lo, row, shelf)) return { left: lo, row };
+      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+        if (lo - d >= POT_MIN_LEFT && shelfUnitSpotFree(lo - d, row, shelf)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && shelfUnitSpotFree(lo + d, row, shelf)) return { left: lo + d, row };
+      }
+      return null;
+    }
+
+    // The first free designed slot, then the nearest
+    // free spot to the first slot — the clocks' search,
+    // with the shelf's own blocking.
+    function findShelfSpot() {
+      for (const row of ['top', 'bottom']) {
+        for (const left of SLOT_COL_LEFT) {
+          if (shelfUnitSpotFree(left, row)) return { left, row };
+        }
+      }
+      for (const row of ['top', 'bottom']) {
+        const lo = SLOT_COL_LEFT[0];
+        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+          if (lo - d >= POT_MIN_LEFT && shelfUnitSpotFree(lo - d, row)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && shelfUnitSpotFree(lo + d, row)) return { left: lo + d, row };
+        }
+      }
+      return null; // both shelves are full
+    }
+
+    // Presses and clicks count only on the shelf's
+    // artwork, like the clock's face — the rest of the
+    // box is clear canvas and lets whatever is beneath
+    // take the press.
+    function pointInShelfInk(shelf, designX, designY) {
+      const pos = getShelfPos(shelf);
+      const x = designX - pos.left;
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shelf.dataset.stackDy) || 0));
+      return x >= SHELF_INK.x && x <= SHELF_INK.x + SHELF_INK.w
+        && y >= SHELF_INK.y && y <= SHELF_INK.y + SHELF_INK.h;
+    }
+
+    // The topmost shelf whose artwork contains the
+    // client point, or null. Later shelves paint above
+    // earlier ones.
+    function shelfAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = shelfs.length - 1; i >= 0; i--) {
+        if (pointInShelfInk(shelfs[i], designX, designY)) return shelfs[i];
+      }
+      return null;
+    }
+
+    function createShelf(left, row) {
+      const shelf = document.createElement('button');
+      shelf.classList.add('shelf-item');
+      shelf.dataset.shelfId = 's' + (++shelfIdSeq);
+      shelf.setAttribute('type', 'button');
+      setShelfPos(shelf, left, row);
+      shelf.setAttribute('aria-label', 'Shelf');
+      shelf.addEventListener('click', (e) => {
+        if (suppressShelfClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // a shelf is just decoration
+        // Route the click to whatever's artwork was
+        // actually clicked, like the clocks do: the
+        // shelf itself does nothing, a can, bin or plant
+        // under the shelf's clear canvas takes the click
+        // instead.
+        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
+        if (hangingAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(shelf);
+      shelfs.push(shelf);
+      wireShelfDrag(shelf);
+      return shelf;
+    }
+
+    function addShelf() {
+      const spot = findShelfSpot();
+      if (!spot) return null;
+      return createShelf(spot.left, spot.row);
+    }
+
+    function removeShelf(shelf) {
+      const rider = riderOf(shelf);
+      if (rider) unstackItem(rider); // stands where it was
+      const i = shelfs.indexOf(shelf);
+      if (i >= 0) shelfs.splice(i, 1);
+      shelf.remove();
+    }
+
+    // Removes a shelf from the shelf for good. Only
+    // called from a drop on the delete marker. Its
+    // price is refunded into today's tally (at his
+    // word).
+    function deleteShelf(shelf) {
+      refundShopPrice('shelf', shelf);
+      removeShelf(shelf);
+      updateDewDrops(); // the pill count rises at once
+      saveGarden();
+    }
+
+    // ---------- Drag-and-drop shelves (like the clocks) ----------
+    let shelfDragState = null;
+    let suppressShelfClick = false;
+    function armShelfClickSuppression() {
+      suppressShelfClick = true;
+    }
+
+    function shelfDesignDelta(e) {
+      const w = shelfDragState.stageRect.width || 1;
+      const h = shelfDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - shelfDragState.startClientX) * (256 / w),
+        dy: (e.clientY - shelfDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function beginShelfDrag(shelf, e) {
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(shelf, e)) return; // group drag, or selection cleared
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressPotClickFor = null;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      suppressLampClick = false;
+      suppressShelfClick = false;
+      suppressShortCandleClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      shelfDragState = {
+        shelf,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getShelfPos(shelf),
+        wasStackedOn: shelf.dataset.stackedOn || null,
+        wasStackDy: Number(shelf.dataset.stackDy) || 0,
+        stageRect,
+      };
+      try { shelf.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function moveShelfDrag(e) {
+      if (!shelfDragState) return;
+      const { dx, dy } = shelfDesignDelta(e);
+      if (!shelfDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const shelf = shelfDragState.shelf;
+      const orig = shelfDragState.origPos;
+      if (!shelfDragState.moved) {
+        shelfDragState.moved = true;
+        armShelfClickSuppression();
+        closePlantDetailsModal();
+        shelf.classList.add('is-dragging');
+        shelf.style.zIndex = 50;
+        // Same rule as the pots: no delete marker during
+        // the intro tutorial.
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shelfDragState.wasStackDy || 0) + SHELF_INK.y);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          shelfDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const row = dragRow(getShelfPos(shelf).row, shelfDragState.startDesignY + dy);
+      // Slides along / snaps onto a carrier like any
+      // rider; its own rider stays glued on top.
+      applyDragStackSnap(shelf, left, row, setShelfPos, shelfSpotFree);
+      liftRiderChain(shelf);
+      if (shelfDragState.deleteShown) {
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shelfDragState.wasStackDy || 0) + SHELF_INK.y);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = shelfDragState.startDesignX + dx;
+        const py = shelfDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        shelfDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endShelfDrag(cancelled, e) {
+      if (!shelfDragState) return;
+      const state = shelfDragState;
+      shelfDragState = null;
+      const shelf = state.shelf;
+      // The bins' fast-flick case: no pointermove
+      // events, but the release landed far from the
+      // press.
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      shelf.classList.remove('is-dragging', 'is-blocked');
+      unliftRiders();
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) restoreDragOrigin(shelf, state, setShelfPos);
+        return; // plain click — a shelf is just decoration
+      }
+      armShelfClickSuppression();
+      if (state.deleteArmed) {
+        deleteShelf(shelf);
+        return;
+      }
+      const pos = getShelfPos(shelf);
+      const target = shelf.dataset.stackedOn ? pos
+        : tryStackOnCarrier(shelf, pos.left, pos.row) || resolveShelfDrop(pos.left, pos.row, shelf);
+      if (!target) {
+        restoreDragOrigin(shelf, state, setShelfPos); // row full — snap back
+        return;
+      }
+      setShelfPos(shelf, target.left, target.row);
+      if (shelf.dataset.stackedOn) shelf.style.zIndex = target.row === 'top' ? '4' : '14';
+      recordMove('shelf', shelf, state.origPos, target);
+      saveGarden();
+    }
+
+    function wireShelfDrag(shelf) {
+      shelf.addEventListener('pointerdown', (e) => {
+        // Only a press on a shelf's artwork starts a
+        // shelf drag — routed to the shelf actually
+        // under the pointer.
+        const target = shelfAtPoint(e.clientX, e.clientY);
+        if (target) { beginShelfDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there — dew first, then a can, a
+        // clock, a bin or a pot, exactly like pressing
+        // the shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanDrag(can, e); return; }
+        const clock = clockAtPoint(e.clientX, e.clientY);
+        if (clock) { beginClockDrag(clock, e); return; }
+        const candle = candleAtPoint(e.clientX, e.clientY);
+        if (candle) { beginCandleDrag(candle, e); return; }
+        const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
+        if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
+        const hanging = hangingAtPoint(e.clientX, e.clientY);
+        if (hanging) { beginHangingDrag(hanging, e); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      shelf.addEventListener('pointermove', (e) => {
+        if (shelfDragState && shelfDragState.shelf === shelf) moveShelfDrag(e);
+      });
+      shelf.addEventListener('pointerup', (e) => {
+        if (shelfDragState && shelfDragState.shelf === shelf) endShelfDrag(false, e);
+      });
+      shelf.addEventListener('pointercancel', () => {
+        if (shelfDragState && shelfDragState.shelf === shelf) endShelfDrag(true);
+      });
+      shelf.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        // Don't hijack arrows while a modal is open.
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getShelfPos(shelf);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let row = pos.row;
+        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
+        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowUp') row = 'top';
+        if (e.key === 'ArrowDown') row = 'bottom';
+        if (left === pos.left && row === pos.row) return;
+        if (row !== pos.row) {
+          const target = resolveShelfDrop(left, row, shelf);
+          if (!target) return;
+          setShelfPos(shelf, target.left, target.row);
+        } else {
+          if (!shelfUnitSpotFree(left, row, shelf)) return;
+          setShelfPos(shelf, left, row);
+        }
+        saveGarden();
+      });
+    }
+
+
 
 
     // Drag safety net: if a pointerup is ever lost — the
@@ -13165,6 +13628,7 @@ document.body.innerHTML = HG_MARKUP;
       else if (shortCandleDragState) endShortCandleDrag(cancelled, e);
       else if (bannerDragState) endBannerDrag(cancelled, e);
       else if (lampDragState) endLampDrag(cancelled, e);
+      else if (shelfDragState) endShelfDrag(cancelled, e);
       else if (hangingDragState) endHangingDrag(cancelled, e);
     }
     document.addEventListener('pointerup', (e) => endAnyDrag(e, false));
@@ -13172,121 +13636,231 @@ document.body.innerHTML = HG_MARKUP;
     window.addEventListener('blur', () => endAnyDrag(null, true));
 
 
-    // ---------- Stacking on the clock (his word) ----------
-    // A shelf item dropped with its centre over a clock's
-    // face sits on top of the clock: its box bottom rests
-    // on the clock ink's top, centred on the clock, one
-    // rider per clock. Moving the clock carries the
-    // rider; grabbing the rider unstacks it; deleting
-    // the clock leaves the rider standing in place. The
-    // rider keeps the clock's left/row plus a vertical
+    // ---------- Stacking on a carrier (his word) ----------
+    // A shelf item dropped on a stackable carrier (the
+    // clock, the shelf) sits on top of it: its box
+    // bottom rests on the carrier ink's top, one rider
+    // per carrier. The rider may slide sideways along
+    // the carrier (his word) so long as at least half
+    // its hitbox width stays over the carrier's hitbox;
+    // past that it unstacks and drags normally. The
+    // slide offset (dataset.stackDx, from the carrier's
+    // left) persists in the bundle. Moving the carrier
+    // carries the rider at its offset; deleting the
+    // carrier leaves the rider standing in place. The
+    // rider keeps the carrier's row plus a vertical
     // offset (dataset.stackDy) applied in its set*Pos.
+    // A carrier can itself ride another carrier (a
+    // clock on a shelf, a shelf on a shelf); a shelf's
+    // 28-wide hitbox can never be half over a clock's
+    // 13-wide face, so a shelf does not stack on a
+    // clock.
     let clockIdSeq = 0;
-    function shelfLists() { return [pots, bins, cans, candles, shortCandles, lamps]; }
-    function riderOf(clock) {
-      const id = clock.dataset.clockId;
+    let shelfIdSeq = 0;
+    function shelfLists() { return [pots, bins, cans, clocks, candles, shortCandles, lamps, shelfs]; }
+    function carrierId(carrier) {
+      if (carrier.classList.contains('clock')) {
+        if (!carrier.dataset.clockId) carrier.dataset.clockId = 'c' + (++clockIdSeq);
+        return carrier.dataset.clockId;
+      }
+      if (!carrier.dataset.shelfId) carrier.dataset.shelfId = 's' + (++shelfIdSeq);
+      return carrier.dataset.shelfId;
+    }
+    function carrierById(id) {
+      return clocks.find(c => c.dataset.clockId === id)
+        || shelfs.find(sh => sh.dataset.shelfId === id) || null;
+    }
+    function carrierInk(carrier) {
+      return carrier.classList.contains('clock') ? CLOCK_INK : SHELF_INK;
+    }
+    function carrierPos(carrier) {
+      return carrier.classList.contains('clock') ? getClockPos(carrier) : getShelfPos(carrier);
+    }
+    function riderOf(carrier) {
+      const id = carrier.classList.contains('clock')
+        ? carrier.dataset.clockId : carrier.dataset.shelfId;
       if (!id) return null;
       for (const list of shelfLists()) {
         for (const el of list) if (el.dataset.stackedOn === id) return el;
       }
       return null;
     }
-    function stackDy() { return CLOCK_INK.y - 32; }
+    // The rider's grab hitbox (x/w inside its box).
+    function riderInk(el) {
+      if (el.classList.contains('pot')) { const b = potInkBox(el); return { x: b.left, w: b.w }; }
+      if (el.classList.contains('bin')) { const b = binInkBox(el); return { x: b.x, w: b.w }; }
+      if (el.classList.contains('can')) return CAN_INK;
+      if (el.classList.contains('clock')) return CLOCK_INK;
+      if (el.classList.contains('candle-short')) return SHORT_CANDLE_INK;
+      if (el.classList.contains('candle')) return CANDLE_INK;
+      if (el.classList.contains('lamp')) {
+        return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, w: LAMP_INK.w };
+      }
+      return SHELF_INK;
+    }
+    // At least half the rider's hitbox over the
+    // carrier's hitbox, on the carrier's row (his word).
+    function stackQualifies(el, left, row, carrier) {
+      const cp = carrierPos(carrier);
+      if (cp.row !== row) return false;
+      const ri = riderInk(el);
+      const ci = carrierInk(carrier);
+      const overlap = Math.min(left + ri.x + ri.w, cp.left + ci.x + ci.w)
+        - Math.max(left + ri.x, cp.left + ci.x);
+      return overlap * 2 >= ri.w;
+    }
     function setShelfItemPos(el, left, row) {
       if (el.classList.contains('pot')) setPotPos(el, left, row);
       else if (el.classList.contains('bin')) setBinPos(el, left, row);
       else if (el.classList.contains('can')) setCanPos(el, left, row);
+      else if (el.classList.contains('clock')) setClockPos(el, left, row);
       else if (el.classList.contains('candle-short')) setShortCandlePos(el, left, row);
       else if (el.classList.contains('candle')) setCandlePos(el, left, row);
       else if (el.classList.contains('lamp')) setLampPos(el, left, row);
+      else if (el.classList.contains('shelf-item')) setShelfPos(el, left, row);
     }
     function shelfItemPos(el) {
       if (el.classList.contains('pot')) return getPotPos(el);
       if (el.classList.contains('bin')) return getBinPos(el);
       if (el.classList.contains('can')) return getCanPos(el);
+      if (el.classList.contains('clock')) return getClockPos(el);
       if (el.classList.contains('candle-short')) return getShortCandlePos(el);
       if (el.classList.contains('candle')) return getCandlePos(el);
-      return getLampPos(el);
+      if (el.classList.contains('lamp')) return getLampPos(el);
+      return getShelfPos(el);
     }
-    function stackOnClock(el, clock) {
-      if (!clock.dataset.clockId) clock.dataset.clockId = 'c' + (++clockIdSeq);
-      el.dataset.stackedOn = clock.dataset.clockId;
-      el.dataset.stackDy = String(stackDy());
-      const cp = getClockPos(clock);
-      setShelfItemPos(el, cp.left, cp.row);
-      el.style.zIndex = cp.row === 'top' ? '4' : '14'; // just above the clock
+    function stackOnCarrier(el, carrier, dx) {
+      el.dataset.stackedOn = carrierId(carrier);
+      el.dataset.stackDx = String(dx || 0);
+      el.dataset.stackDy = String(carrierInk(carrier).y - 32);
+      const cp = carrierPos(carrier);
+      setShelfItemPos(el, cp.left + (dx || 0), cp.row);
+      el.style.zIndex = cp.row === 'top' ? '4' : '14'; // just above the carrier
+      const grand = riderOf(el); // a carrier riding a carrier
+      if (grand) grand.style.zIndex = cp.row === 'top' ? '5' : '15';
     }
     function unstackItem(el) {
       if (!el.dataset.stackedOn) return;
       delete el.dataset.stackedOn;
+      delete el.dataset.stackDx;
       delete el.dataset.stackDy;
       const pos = shelfItemPos(el);
       setShelfItemPos(el, pos.left, pos.row);
     }
-    // The free stackable clock whose face the item's
-    // centre is over on the same row, or null. The item
-    // itself doesn't count as the clock's rider (a rider
-    // dragged back over its own clock can re-stack).
-    function stackSnapClock(el, left, row) {
-      if (!isStackable('clock')) return null;
-      const cx = left + 16;
-      for (const clock of clocks) {
-        const cp = getClockPos(clock);
-        if (cp.row !== row) continue;
-        if (cx < cp.left + CLOCK_INK.x || cx > cp.left + CLOCK_INK.x + CLOCK_INK.w) continue;
-        const rider = riderOf(clock);
-        if (rider && rider !== el) continue;
-        return clock;
+    // Keep a rider's slide offset true to its left
+    // however it was moved (arrows, undo, carrier drag).
+    function syncStackDx(el, left) {
+      if (!el.dataset.stackedOn) return;
+      const carrier = carrierById(el.dataset.stackedOn);
+      if (carrier && carrier !== el) {
+        el.dataset.stackDx = String(left - carrierPos(carrier).left);
       }
-      return null;
     }
-    // Called from each shelf item's drop: if the item's
-    // centre is over a free stackable clock's face on
-    // the same row, stack it there and return the spot.
-    function tryStackOnClock(el, left, row) {
-      const clock = stackSnapClock(el, left, row);
-      if (!clock) return null;
-      stackOnClock(el, clock);
-      const cp = getClockPos(clock);
-      return { left: cp.left, row: cp.row };
+    // The free stackable carrier the item could stack
+    // on at this spot, or null. The item itself doesn't
+    // count as the carrier's rider (a rider dragged
+    // back over its own carrier can re-stack), and its
+    // own carrier wins over any other.
+    function stackSnapCarrier(el, left, row) {
+      let best = null;
+      const consider = (carrier, kind) => {
+        if (carrier === el || !isStackable(kind)) return;
+        if (!stackQualifies(el, left, row, carrier)) return;
+        const rider = riderOf(carrier);
+        if (rider && rider !== el) return;
+        if (el.dataset.stackedOn && carrierId(carrier) === el.dataset.stackedOn) best = carrier;
+        else if (!best) best = carrier;
+      };
+      for (const clock of clocks) consider(clock, 'clock');
+      for (const shelf of shelfs) consider(shelf, 'shelf');
+      return best;
     }
-    // While dragging (his word): over a clock's face the
-    // item snaps onto the clock's top, like it snaps to
-    // a shelf, instead of following the pointer; moving
-    // off resumes following. Visual only — stackedOn is
-    // set on drop by tryStackOnClock; stackDy alone
-    // carries the raised rendering (glow/delete X/name
-    // tag all read it), and the drop reads the snapped
-    // left, so it lands stacked.
+    // Called from each shelf item's drop: if the item
+    // qualifies over a free stackable carrier on the
+    // same row, stack it there (at its slide offset)
+    // and return the spot.
+    function tryStackOnCarrier(el, left, row) {
+      const carrier = stackSnapCarrier(el, left, row);
+      if (!carrier) return null;
+      const cp = carrierPos(carrier);
+      stackOnCarrier(el, carrier, left - cp.left);
+      return { left, row: cp.row };
+    }
+    // While dragging (his word): over a carrier the
+    // item snaps onto its top, like it snaps to a
+    // shelf, and slides along it while at least half
+    // its hitbox stays over the carrier's; past that
+    // it unstacks and follows the pointer normally.
+    // For an item not yet stacked the snap is visual
+    // only — stackedOn is set on drop by
+    // tryStackOnCarrier; stackDy alone carries the
+    // raised rendering, and the drop reads the snapped
+    // left, so it lands stacked at that offset.
     function applyDragStackSnap(el, left, row, setPos, spotFree) {
-      const clock = stackSnapClock(el, left, row);
-      if (clock) {
-        el.dataset.stackDy = String(stackDy());
-        setPos(el, getClockPos(clock).left, row);
+      const own = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
+      if (own && stackQualifies(el, left, row, own)) {
+        el.dataset.stackDx = String(left - carrierPos(own).left);
+        el.dataset.stackDy = String(carrierInk(own).y - 32);
+        setPos(el, left, row);
         el.classList.remove('is-blocked');
       } else {
-        if (!el.dataset.stackedOn) delete el.dataset.stackDy;
-        setPos(el, left, row);
-        // Blocked feedback while the drop point is occupied.
-        el.classList.toggle('is-blocked', !spotFree(left, row, el));
+        if (own) unstackItem(el); // slid off its carrier
+        const carrier = stackSnapCarrier(el, left, row);
+        if (carrier) {
+          el.dataset.stackDy = String(carrierInk(carrier).y - 32);
+          setPos(el, left, row);
+          el.classList.remove('is-blocked');
+        } else {
+          delete el.dataset.stackDy;
+          setPos(el, left, row);
+          // Blocked feedback while the drop point is occupied.
+          el.classList.toggle('is-blocked', !spotFree(left, row, el));
+        }
       }
       el.style.zIndex = 50; // setPos restores the row z; keep the drag lift
     }
     // A cancelled drag, or a drop with nowhere to land,
     // puts the item back where the drag started — back
-    // on its clock if it was a rider.
+    // on its carrier, at its old offset, if it was a
+    // rider.
     function restoreDragOrigin(el, state, setPos) {
       if (state.wasStackedOn) {
-        const clock = clocks.find(c => c.dataset.clockId === state.wasStackedOn);
-        if (clock && !riderOf(clock)) { stackOnClock(el, clock); return; }
+        const carrier = carrierById(state.wasStackedOn);
+        if (carrier && (!riderOf(carrier) || riderOf(carrier) === el)) {
+          stackOnCarrier(el, carrier, state.origPos.left - carrierPos(carrier).left);
+          return;
+        }
       }
       unstackItem(el);
       delete el.dataset.stackDy;
       setPos(el, state.origPos.left, state.origPos.row);
     }
-    function stackedClockIndex(el) {
-      if (!el.dataset.stackedOn) return -1;
-      return clocks.findIndex(c => c.dataset.clockId === el.dataset.stackedOn);
+    // The bundle fields for a rider: the carrier's
+    // index (clocks keep the old stackedOn field, so
+    // older bundles still read) plus the slide offset.
+    function stackEntryFields(el) {
+      if (!el.dataset.stackedOn) return {};
+      const dx = Number(el.dataset.stackDx) || 0;
+      const ci = clocks.findIndex(c => c.dataset.clockId === el.dataset.stackedOn);
+      if (ci >= 0) return { stackedOn: ci, stackDx: dx };
+      const si = shelfs.findIndex(sh => sh.dataset.shelfId === el.dataset.stackedOn);
+      if (si >= 0) return { stackedOnShelf: si, stackDx: dx };
+      return {};
+    }
+    // Lift a carrier's rider chain with it while it
+    // drags (glued on top, his word).
+    function liftRiderChain(carrier) {
+      let z = 51;
+      let rider = riderOf(carrier);
+      while (rider) {
+        rider.style.zIndex = z++;
+        rider.classList.add('is-rider-lifted');
+        rider = riderOf(rider);
+      }
+    }
+    function unliftRiders() {
+      stageEl.querySelectorAll('.is-rider-lifted')
+        .forEach(el => el.classList.remove('is-rider-lifted'));
     }
 
 
@@ -13307,7 +13881,7 @@ document.body.innerHTML = HG_MARKUP;
       return {
         pot: pots, bin: bins, can: cans, clock: clocks,
         candle: candles, shortCandle: shortCandles,
-        lamp: lamps, banner: banners, hanging: hangings,
+        lamp: lamps, shelf: shelfs, banner: banners, hanging: hangings,
       };
     }
     function marqueeKindOf(el) {
@@ -13319,6 +13893,7 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('clock')) return 'clock';
       if (el.classList.contains('candle')) return 'candle';
       if (el.classList.contains('lamp')) return 'lamp';
+      if (el.classList.contains('shelf-item')) return 'shelf';
       if (el.classList.contains('banner')) return 'banner';
       if (el.classList.contains('hanging')) return 'hanging';
       return null;
@@ -13332,6 +13907,7 @@ document.body.innerHTML = HG_MARKUP;
       if (kind === 'candle') return getCandlePos(el);
       if (kind === 'shortCandle') return getShortCandlePos(el);
       if (kind === 'lamp') return getLampPos(el);
+      if (kind === 'shelf') return getShelfPos(el);
       if (kind === 'banner') return getBannerPos(el);
       return getHangingPos(el);
     }
@@ -13343,6 +13919,7 @@ document.body.innerHTML = HG_MARKUP;
       else if (kind === 'candle') setCandlePos(el, pos.left, pos.row);
       else if (kind === 'shortCandle') setShortCandlePos(el, pos.left, pos.row);
       else if (kind === 'lamp') setLampPos(el, pos.left, pos.row);
+      else if (kind === 'shelf') setShelfPos(el, pos.left, pos.row);
       else if (kind === 'banner') setBannerPos(el, pos.left, pos.top);
       else setHangingPos(el, pos.left, pos.top);
     }
@@ -13359,6 +13936,7 @@ document.body.innerHTML = HG_MARKUP;
       if (kind === 'lamp') {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, y: LAMP_INK.y, w: LAMP_INK.w, h: LAMP_INK.h };
       }
+      if (kind === 'shelf') return SHELF_INK;
       if (kind === 'banner') return BANNER_INK;
       return HANGING_INK;
     }
@@ -13461,7 +14039,7 @@ document.body.innerHTML = HG_MARKUP;
     }
     function marqueeAnyDragActive() {
       return !!(dragState || binDragState || canDragState || clockDragState
-        || candleDragState || shortCandleDragState || lampDragState
+        || candleDragState || shortCandleDragState || lampDragState || shelfDragState
         || bannerDragState || hangingDragState);
     }
     // Does this press grab an item (or collect dew)?
@@ -13476,6 +14054,7 @@ document.body.innerHTML = HG_MARKUP;
         || candleAtPoint(e.clientX, e.clientY)
         || shortCandleAtPoint(e.clientX, e.clientY)
         || lampAtPoint(e.clientX, e.clientY)
+        || shelfAtPoint(e.clientX, e.clientY)
         || bannerAtPoint(e.clientX, e.clientY)
         || hangingAtPoint(e.clientX, e.clientY));
     }
@@ -13553,6 +14132,7 @@ document.body.innerHTML = HG_MARKUP;
       armCandleClickSuppression();
       armShortCandleClickSuppression();
       armLampClickSuppression();
+      armShelfClickSuppression();
       armBannerClickSuppression();
       armHangingClickSuppression();
     }
@@ -13565,6 +14145,7 @@ document.body.innerHTML = HG_MARKUP;
       suppressCandleClick = false;
       suppressShortCandleClick = false;
       suppressLampClick = false;
+      suppressShelfClick = false;
       suppressBannerClick = false;
       suppressHangingClick = false;
     }
@@ -13604,13 +14185,15 @@ document.body.innerHTML = HG_MARKUP;
       };
       try { anchor.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
     }
-    // A rider whose clock is in the group rides the
-    // clock (setClockPos carries it) and is not moved
-    // directly — moving both would move it twice.
+    // A rider whose carrier is in the group rides the
+    // carrier (setClockPos / setShelfPos carries it)
+    // and is not moved directly — moving both would
+    // move it twice.
     function groupCarriedRider(state, item) {
       if (!item.wasStackedOn) return false;
-      return state.items.some(it => it.kind === 'clock'
-        && it.el.dataset.clockId === item.wasStackedOn);
+      return state.items.some(it => (it.kind === 'clock' || it.kind === 'shelf')
+        && (it.el.dataset.clockId === item.wasStackedOn
+          || it.el.dataset.shelfId === item.wasStackedOn));
     }
     function groupTargetPos(state, item, dx, dy, rowDelta) {
       if (marqueeIsWall(item.kind)) {
@@ -13620,10 +14203,12 @@ document.body.innerHTML = HG_MARKUP;
       return { left: item.orig.left + dx, row: rowIdx === 1 ? 'bottom' : 'top' };
     }
     function applyGroupPositions(state, dx, dy, rowDelta) {
-      // Clocks first, so a carried rider lands with its
-      // clock before anything else reads positions.
+      // Carriers first, so a carried rider lands with
+      // its carrier before anything else reads
+      // positions.
       const ordered = [...state.items].sort((a, b) =>
-        (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+        ((a.kind === 'clock' || a.kind === 'shelf') ? 0 : 1)
+        - ((b.kind === 'clock' || b.kind === 'shelf') ? 0 : 1));
       for (const item of ordered) {
         if (groupCarriedRider(state, item)) continue;
         marqueeSetPos(item.kind, item.el, groupTargetPos(state, item, dx, dy, rowDelta));
@@ -13631,10 +14216,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const item of state.items) {
         if (groupCarriedRider(state, item)) item.el.style.zIndex = 51;
         else if (!marqueeIsWall(item.kind)) item.el.style.zIndex = 50;
-        if (item.kind === 'clock') {
-          const rider = riderOf(item.el);
-          if (rider) { rider.style.zIndex = 51; rider.classList.add('is-rider-lifted'); }
-        }
+        if (item.kind === 'clock' || item.kind === 'shelf') liftRiderChain(item.el);
       }
     }
     // Blocking at a hypothetical group delta: each shelf
@@ -13717,8 +14299,8 @@ document.body.innerHTML = HG_MARKUP;
         closePlantDetailsModal();
         hideNamePopup();
         for (const item of state.items) {
-          // A rider dragged without its clock unstacks,
-          // exactly like a single rider drag.
+          // A rider dragged without its carrier
+          // unstacks, exactly like a single rider drag.
           if (item.wasStackedOn && !groupCarriedRider(state, item)) unstackItem(item.el);
           item.el.classList.add('is-dragging');
           if (item.kind === 'pot') notePotDragged(item.el);
@@ -13741,12 +14323,16 @@ document.body.innerHTML = HG_MARKUP;
     }
     function restoreGroupOrigin(state) {
       const ordered = [...state.items].sort((a, b) =>
-        (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+        ((a.kind === 'clock' || a.kind === 'shelf') ? 0 : 1)
+        - ((b.kind === 'clock' || b.kind === 'shelf') ? 0 : 1));
       for (const item of ordered) {
-        if (groupCarriedRider(state, item)) continue; // the clock carries it back
+        if (groupCarriedRider(state, item)) continue; // the carrier carries it back
         if (item.wasStackedOn && !marqueeIsWall(item.kind)) {
-          const clock = clocks.find(c => c.dataset.clockId === item.wasStackedOn);
-          if (clock && !riderOf(clock)) { stackOnClock(item.el, clock); continue; }
+          const carrier = carrierById(item.wasStackedOn);
+          if (carrier && (!riderOf(carrier) || riderOf(carrier) === item.el)) {
+            stackOnCarrier(item.el, carrier, item.orig.left - carrierPos(carrier).left);
+            continue;
+          }
         }
         unstackItem(item.el);
         delete item.el.dataset.stackDy;
@@ -13774,13 +14360,10 @@ document.body.innerHTML = HG_MARKUP;
       }
       if (!state.moved) return; // plain click on a selected item
       armAllClickSuppression();
+      unliftRiders();
       for (const item of state.items) {
         item.el.classList.remove('is-dragging', 'is-blocked', 'is-rider-lifted');
         if (item.kind === 'lamp' && item.el._glowEl) item.el._glowEl.style.display = '';
-        if (item.kind === 'clock') {
-          const rider = riderOf(item.el);
-          if (rider) rider.classList.remove('is-rider-lifted');
-        }
       }
       if (cancelled) {
         restoreGroupOrigin(state);
@@ -14277,8 +14860,9 @@ document.body.innerHTML = HG_MARKUP;
     // The "stackable" tag (his word): items tagged
     // stackable can have other items put on top of them,
     // and the top item rides along when the bottom one
-    // moves. The clock is stackable (his word).
-    const STACKABLE_KINDS = new Set(['clock']);
+    // moves. The clock and the shelf are stackable
+    // (his word).
+    const STACKABLE_KINDS = new Set(['clock', 'shelf']);
     function isStackable(kind) {
       return STACKABLE_KINDS.has(kind);
     }
@@ -14293,6 +14877,7 @@ document.body.innerHTML = HG_MARKUP;
       banner: 'A triangle banner.',
       hanging: 'A hanging plant.',
       lamp: 'A lamp.',
+      shelf: 'A shelf.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -14345,6 +14930,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 12, inkW: 28, inkH: 20, price: 7, priceFont: 8 },
       ];
     }
 
@@ -14595,6 +15181,14 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const lamp = addLamp();
         if (!lamp) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'shelf') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        const shelf = addShelf();
+        if (!shelf) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -16545,7 +17139,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState || marqueeState || groupDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || shelfDragState || bannerDragState || hangingDragState || marqueeState || groupDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
