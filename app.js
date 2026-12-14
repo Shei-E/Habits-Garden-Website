@@ -4081,8 +4081,9 @@ body {
    widening downward from the bulb (his word). Shelf
    only, shining over the items like the candle glow
    (same front layer and .glow-clip shelf cut,
-   original colours and alphas kept exactly, lamp
-   itself in front at z 46). */
+   original colours and alphas kept exactly; the
+   lamp itself layers like any other item, only
+   the glow stays in front, his word). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
@@ -13246,7 +13247,10 @@ document.body.innerHTML = HG_MARKUP;
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(lamp)}px * var(--scale))`;
-      lamp.style.zIndex = '46'; // in front of its own glow (z 45), like the candles
+      lamp.style.zIndex = lamp.dataset.stackedOn
+        ? stackedZ(lamp, row)
+        : lamp.dataset.underShelf ? underZ(lamp, row)
+        : (row === 'top' ? '3' : '13'); // normal item tier; only the glow is in front (his word)
       placeLampGlow(lamp, left, row);
     }
 
@@ -14403,13 +14407,14 @@ document.body.innerHTML = HG_MARKUP;
     // it paints in front of every shelf beneath it.
     // A shelf itself stays at the row tier: recency
     // (DOM order) decides shelf against shelf.
-    // Glow sources paint in front of their glow
-    // (z 45) in every state — row, stacked, or in
-    // front of a shelf — while other items stay
-    // behind the glow and get lit by it.
+    // Candles paint in front of their glow (z 45)
+    // in every state — row, stacked, or in front
+    // of a shelf. The lamp layers like everything
+    // else; only its glow stays in front (his
+    // word), so it gets lit like other items.
     function glowSourceZ(el) {
       return el.classList.contains('candle') || el.classList.contains('candle-short')
-        || el.classList.contains('lamp') ? '46' : null;
+        ? '46' : null;
     }
     function stackedZ(el, row) {
       if (glowSourceZ(el)) return glowSourceZ(el);
