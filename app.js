@@ -12357,6 +12357,27 @@ document.body.innerHTML = HG_MARKUP;
     }
 
 
+    // Drag safety net: if a pointerup is ever lost — the
+    // element removed mid-drag by a cloud restore, the
+    // release landing outside the window — the drag state
+    // would stick, the delete X would stay up and nothing
+    // could be dragged again. A document-level release
+    // ends whichever drag is active; the element's own
+    // handler running first makes this a no-op.
+    function endAnyDrag(e, cancelled) {
+      if (dragState) endPotDrag(e, cancelled);
+      else if (binDragState) endBinDrag(cancelled, e);
+      else if (canDragState) endCanDrag(cancelled, e);
+      else if (clockDragState) endClockDrag(cancelled, e);
+      else if (candleDragState) endCandleDrag(cancelled, e);
+      else if (shortCandleDragState) endShortCandleDrag(cancelled, e);
+      else if (bannerDragState) endBannerDrag(cancelled, e);
+      else if (hangingDragState) endHangingDrag(cancelled, e);
+    }
+    document.addEventListener('pointerup', (e) => endAnyDrag(e, false));
+    document.addEventListener('pointercancel', (e) => endAnyDrag(e, true));
+    window.addEventListener('blur', () => endAnyDrag(null, true));
+
     // ---------- The shop ----------
     // The stock: the pots tab sells every pot design (the
     // design's colour-major order — a colour per row, the
