@@ -1922,6 +1922,19 @@ body {
   z-index: 2;
 }
 .cn-clear[hidden] { display: none !important; }
+.cn-time-input {
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #000;
+  background: none;
+  border: 0;
+  border-bottom: calc(1px * var(--scale)) solid #000;
+  width: calc(28px * var(--scale));
+  padding: 0;
+  outline: none;
+}
+.cn-time-input[hidden] { display: none !important; }
 
 /* Monthly day of month picker */
 .ap-monthly-picker {
@@ -4868,6 +4881,8 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
             <span class="cn-time-value" id="cn-min-val">00</span>
             <button type="button" class="ap-step cn-step" id="cn-min-next" aria-label="Minute later"></button>
           </span>
+          <input class="cn-time-input" id="cn-time-input" type="text" inputmode="numeric"
+            maxlength="5" placeholder="xx:xx" aria-label="Type the time" hidden>
         </div>
 
         <div class="cn-row cn-row--repeat" id="cn-repeat-row">
@@ -13347,6 +13362,33 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-hour-next').addEventListener('click', () => stepTime('h', 1));
       cnEl('cn-min-prev').addEventListener('click', () => stepTime('m', -1));
       cnEl('cn-min-next').addEventListener('click', () => stepTime('m', 1));
+      // Double-click the time to type it in (his word):
+      // Enter or clicking away sets it, Esc cancels.
+      const cnTimeInput = cnEl('cn-time-input');
+      const openTimeInput = () => {
+        cnTimeInput.value = cnDraft.time;
+        cnTimeInput.hidden = false;
+        cnTimeInput.focus();
+        cnTimeInput.select();
+      };
+      const closeTimeInput = (commit) => {
+        if (cnTimeInput.hidden) return;
+        cnTimeInput.hidden = true;
+        if (!commit) return;
+        const m = cnTimeInput.value.trim().match(/^(\d{1,2}):?(\d{2})?$/);
+        if (!m) { renderClockMenu(); return; }
+        const h = Math.min(23, Number(m[1]));
+        const min = Math.min(59, Number(m[2] || 0));
+        cnDraft.time = pad2(h) + ':' + pad2(min);
+        commitCnAlarm();
+      };
+      cnEl('cn-hour-val').addEventListener('dblclick', openTimeInput);
+      cnEl('cn-min-val').addEventListener('dblclick', openTimeInput);
+      cnTimeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') closeTimeInput(true);
+        else if (e.key === 'Escape') { e.stopPropagation(); closeTimeInput(false); }
+      });
+      cnTimeInput.addEventListener('blur', () => closeTimeInput(true));
       const stepRepeat = (delta) => {
         const i = repeatOptions.indexOf(cnDraft.repeatType);
         cnDraft.repeatType = repeatOptions[(i + delta + repeatOptions.length) % repeatOptions.length];
