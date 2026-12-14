@@ -3898,17 +3898,21 @@ body {
 }
 /* A transparent yellow glow orb around the flame (his
    word), fading out from the flame's centre, pulsing
-   gently. Shelf only — not in the shop — and kept in
-   the background, behind the candle and the pots. */
+   gently. Shelf only — not in the shop. It shines over
+   the items around it (his word): above every shelf
+   tier (pots, stacked/front items, hanging plants at
+   z 20), below watering/encounters/popups/UI, blended
+   screen so it lightens what it falls on. */
 .candle-glow {
   position: absolute;
   width: calc(28px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.42) 0%, rgba(255, 190, 60, 0.2) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
-  z-index: 0;
+  z-index: 25;
+  mix-blend-mode: screen;
   animation: candle-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes candle-glow-pulse {
@@ -4047,19 +4051,21 @@ body {
 }
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
-   only, in the background like the candle glow. */
+   only, shining over the items like the candle glow
+   (same z tier and screen blend). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
 .lamp-glow {
   position: absolute;
   width: calc(17px * var(--scale));
-  height: calc(28px * var(--scale));
+  height: calc(23px * var(--scale));
   transform: translateX(-50%);
   clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
-  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.68) 0%, rgba(255, 195, 70, 0.32) 55%, rgba(255, 180, 50, 0) 100%);
+  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.52) 0%, rgba(255, 195, 70, 0.26) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
-  z-index: 0;
+  z-index: 25;
+  mix-blend-mode: screen;
   animation: lamp-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes lamp-glow-pulse {
@@ -11917,7 +11923,7 @@ document.body.innerHTML = HG_MARKUP;
       return flame;
     }
 
-    // The shelf glow: its own element in the background,
+    // The shelf glow: its own element over the items,
     // centred on the flame, following the candle.
     function makeCandleGlow() {
       const glow = document.createElement('div');
@@ -13251,8 +13257,8 @@ document.body.innerHTML = HG_MARKUP;
       return null;
     }
 
-    // The lamp's light cone: its own element in the
-    // background, widening downward from the bulb,
+    // The lamp's light cone: its own element over the
+    // items, widening downward from the bulb,
     // following the lamp.
     function makeLampGlow() {
       const glow = document.createElement('div');
