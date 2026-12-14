@@ -12819,7 +12819,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
       const y = designY - SLOT_ROW_TOP[pos.row];
-      const inkX = lamp.dataset.facing === 'right' ? 32 - LAMP_INK.x - LAMP_INK.w : LAMP_INK.x;
+      const inkX = lamp.dataset.facing === 'right' ? 10 : LAMP_INK.x; // stem at x15 facing right
       return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
 
