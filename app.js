@@ -3854,7 +3854,7 @@ body {
   width: calc(34px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translateX(-50%);
-  clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
+  clip-path: polygon(35% 0, 65% 0, 73% 100%, 27% 100%);
   background: linear-gradient(to bottom, rgba(255, 220, 110, 0.50) 0%, rgba(255, 195, 70, 0.22) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
   z-index: 0;
@@ -12724,7 +12724,7 @@ document.body.innerHTML = HG_MARKUP;
     // ink shrunk by 1 unit per side, like the pots.
     // A cone of light falls downward from the bulb
     // (shelf only, in the background).
-    const LAMP_INK = { x: 14, y: 7, w: 10, h: 25 }; // his red box
+    const LAMP_INK = { x: 19, y: 7, w: 5, h: 25 }; // his red box, left edge +5
     const LAMP_DETECT = 12;
 
     function getLampPos(lamp) {
