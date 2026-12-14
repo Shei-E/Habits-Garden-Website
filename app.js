@@ -3658,6 +3658,9 @@ body {
   transition: none;
   transform: translateY(calc(-2px * var(--scale)));
 }
+.is-rider-lifted {
+  transform: translateY(calc(-2px * var(--scale)));
+}
 
 /* The blocked-drop outline hugs the clock's ink (13x13 at
    (10,19)). */
@@ -11269,7 +11272,10 @@ document.body.innerHTML = HG_MARKUP;
       setClockPos(clock, left, row);
       clock.style.zIndex = 50; // setClockPos restores the row z; keep the drag lift
       const rider = riderOf(clock);
-      if (rider) rider.style.zIndex = 51; // glued on top while dragging
+      if (rider) {
+        rider.style.zIndex = 51; // glued on top while dragging
+        rider.classList.add('is-rider-lifted'); // lifts with the clock
+      }
       clock.classList.toggle('is-blocked', !clockSpotFree(left, row, clock));
       if (clockDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
@@ -11298,6 +11304,8 @@ document.body.innerHTML = HG_MARKUP;
         if (state.moved) closePlantDetailsModal();
       }
       clock.classList.remove('is-dragging', 'is-blocked');
+      const endRider = riderOf(clock);
+      if (endRider) endRider.classList.remove('is-rider-lifted');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
         if (state.moved) setClockPos(clock, state.origPos.left, state.origPos.row);
