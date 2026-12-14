@@ -9303,14 +9303,15 @@ document.body.innerHTML = HG_MARKUP;
         const top = SLOT_ROW_TOP[p.row] + dy + 32 - shelfH(sh);
         const dw = shelfW(sh) - shelfBaseW(sh); // centre-slice growth
         const legH = shelfLegH(sh);
+        // Board plus the leg-to-leg area beneath it —
+        // the hollow between the legs is hitbox too
+        // (his word).
         if (sh.dataset.shelfVariant === '2') {
           box(p.left + 14, top + 18, 20 + dw, 3); // board
-          box(p.left + 17, top + 21, 3, legH); // legs
-          box(p.left + 28 + dw, top + 21, 3, legH);
+          box(p.left + 17, top + 21, 14 + dw, legH); // legs + hollow
         } else {
           box(p.left + 10, top + 27, 28 + dw, 3); // board
-          box(p.left + 13, top + 30, 3, legH); // legs
-          box(p.left + 32 + dw, top + 30, 3, legH);
+          box(p.left + 13, top + 30, 22 + dw, legH); // legs + hollow
         }
       }
       for (const lamp of lamps) {
@@ -13628,10 +13629,13 @@ document.body.innerHTML = HG_MARKUP;
       return null; // both shelves are full
     }
 
-    // Presses and clicks count only on the shelf's
-    // artwork, like the clock's face — the rest of the
-    // box is clear canvas and lets whatever is beneath
-    // take the press.
+    // Presses and clicks count on the shelf's artwork
+    // plus the area inside it between the legs (his
+    // word) — the rest of the box is clear canvas and
+    // lets whatever is beneath take the press. An item
+    // standing in front still wins on its own artwork:
+    // its element paints above the shelf, and the
+    // shelf is only consulted on clear canvas.
     function pointInShelfInk(shelf, designX, designY) {
       const pos = getShelfPos(shelf);
       // X in unscaled sprite coordinates: the ends map
@@ -13647,14 +13651,16 @@ document.body.innerHTML = HG_MARKUP;
       // y however tall the legs are.
       const y = designY - (SLOT_ROW_TOP[pos.row] + 32 - shelfH(shelf)
         + effectiveStackDy(shelf));
-      // Board and legs only: presses elsewhere fall
-      // through to whatever stands in front of the shelf.
+      // Board, legs, and the hollow between the legs
+      // (his word): below the board the hitbox spans
+      // leg to leg. The board's overhangs stay clear
+      // canvas below board level.
       if (shelf.dataset.shelfVariant === '2') {
         if (y >= 18 && y <= 21) return x >= 14 && x <= 34;
-        return y > 21 && y <= shelfH(shelf) && ((x >= 17 && x <= 20) || (x >= 28 && x <= 31));
+        return y > 21 && y <= shelfH(shelf) && x >= 17 && x <= 31;
       }
       if (y >= 27 && y <= 30) return x >= 10 && x <= 38;
-      return y > 30 && y <= shelfH(shelf) && ((x >= 13 && x <= 16) || (x >= 32 && x <= 35));
+      return y > 30 && y <= shelfH(shelf) && x >= 13 && x <= 35;
     }
 
     // The topmost shelf whose artwork contains the
