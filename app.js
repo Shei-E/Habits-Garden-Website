@@ -1926,9 +1926,10 @@ body {
   position: absolute;
   left: calc(23px * var(--scale));
   top: calc(43px * var(--scale));
-  color: #000;
+  color: #bda499;
   z-index: 2;
 }
+.cn-add:hover { color: #8b7367; }
 .cn-add[hidden] { display: none !important; }
 .cn-link-btn { color: #bda499 !important; }
 .cn-link-btn:hover { color: #8b7367 !important; }
