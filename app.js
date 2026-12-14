@@ -4866,8 +4866,11 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         </div>
 
         <div class="cn-row cn-row--modes">
-          <button type="button" class="ap-day-btn cn-mode-btn is-active" id="cn-mode-time">Set time</button>
-          <button type="button" class="ap-day-btn cn-mode-btn" id="cn-mode-plant">Link plant</button>
+          <span class="cn-repeat-control">
+            <button type="button" class="ap-step ap-step--prev cn-step" id="cn-mode-prev" aria-label="Previous option"></button>
+            <span class="cn-repeat-value" id="cn-mode-val">Set time</span>
+            <button type="button" class="ap-step cn-step" id="cn-mode-next" aria-label="Next option"></button>
+          </span>
         </div>
 
         <div class="cn-row cn-row--time">
@@ -13206,8 +13209,7 @@ document.body.innerHTML = HG_MARKUP;
         tab.classList.toggle('is-active', i === cnAlarmIndex);
       });
       const linked = cnDraft.mode === 'plant';
-      cnEl('cn-mode-time').classList.toggle('is-active', !linked);
-      cnEl('cn-mode-plant').classList.toggle('is-active', linked);
+      cnEl('cn-mode-val').textContent = linked ? 'Link plant' : 'Set time';
       const [hh, mm] = cnDraft.time.split(':');
       cnEl('cn-hour-val').textContent = hh;
       cnEl('cn-min-val').textContent = mm;
@@ -13346,11 +13348,18 @@ document.body.innerHTML = HG_MARKUP;
         tab.addEventListener('click', () => selectCnAlarm(Number(tab.dataset.alarm)));
       });
       cnEl('cn-close').addEventListener('click', closeClockMenu);
-      cnEl('cn-mode-time').addEventListener('click', () => {
-        cnDraft.mode = 'repeat';
-        commitCnAlarm();
-      });
-      cnEl('cn-mode-plant').addEventListener('click', beginLinkPick);
+      // Set time / Link plant scrolls like Repeat (his
+      // word); scrolling to Link plant starts the pick.
+      const stepMode = () => {
+        if (cnDraft.mode === 'plant') {
+          cnDraft.mode = 'repeat';
+          commitCnAlarm();
+        } else {
+          beginLinkPick();
+        }
+      };
+      cnEl('cn-mode-prev').addEventListener('click', stepMode);
+      cnEl('cn-mode-next').addEventListener('click', stepMode);
       const stepTime = (part, delta) => {
         let [h, m] = cnDraft.time.split(':').map(Number);
         if (part === 'h') h = (h + delta + 24) % 24;
