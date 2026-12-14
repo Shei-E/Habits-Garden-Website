@@ -1922,6 +1922,14 @@ body {
   z-index: 2;
 }
 .cn-clear[hidden] { display: none !important; }
+.cn-add {
+  position: absolute;
+  left: calc(23px * var(--scale));
+  top: calc(43px * var(--scale));
+  color: #000;
+  z-index: 2;
+}
+.cn-add[hidden] { display: none !important; }
 .cn-link-btn { }
 .cn-link-btn[hidden] { display: none !important; }
 .cn-time-input {
@@ -4869,7 +4877,8 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <button type="button" class="ap-day-btn cn-alarm-tab" data-alarm="2">Alarm 3</button>
         </div>
 
-        <div class="cn-row cn-row--modes">
+        <button type="button" class="ap-day-btn cn-add" id="cn-add" hidden>Add alarm</button>
+        <div class="cn-row cn-row--modes" id="cn-mode-row">
           <span class="cn-label cn-label--mode">Clock mode</span>
           <span class="cn-repeat-control">
             <button type="button" class="ap-step ap-step--prev cn-step" id="cn-mode-prev" aria-label="Previous option"></button>
@@ -13191,6 +13200,7 @@ document.body.innerHTML = HG_MARKUP;
     let cnClock = null;
     let cnAlarmIndex = 0;
     let cnDraft = null; // the alarm being edited (not yet saved)
+    let cnEditing = false; // false: empty slot, only Add alarm shows
     let linkPickState = null;
 
     function defaultAlarm() {
@@ -13214,15 +13224,17 @@ document.body.innerHTML = HG_MARKUP;
         tab.style.color = i === cnAlarmIndex ? '#000' : '';
       });
       const linked = cnDraft.mode === 'plant';
+      cnEl('cn-add').hidden = cnEditing;
+      cnEl('cn-mode-row').hidden = !cnEditing;
       cnEl('cn-mode-val').textContent = linked ? 'Link plant' : 'Set time';
       const [hh, mm] = cnDraft.time.split(':');
       cnEl('cn-hour-val').textContent = hh;
       cnEl('cn-min-val').textContent = mm;
-      cnEl('cn-repeat-row').hidden = linked;
+      cnEl('cn-repeat-row').hidden = linked || !cnEditing;
       // No time until a plant is actually linked (his word).
-      cnEl('cn-time-row').hidden = linked && !cnDraft.plantName;
+      cnEl('cn-time-row').hidden = !cnEditing || (linked && !cnDraft.plantName);
       const linkedText = cnEl('cn-linked-text');
-      linkedText.hidden = !linked || !cnDraft.plantName;
+      linkedText.hidden = !cnEditing || !linked || !cnDraft.plantName;
       if (linked) {
         linkedText.textContent = 'On ' + cnDraft.time + ' during ' + (cnDraft.plantName || 'plant') + "'s due day";
       }
@@ -13238,15 +13250,16 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-year-month-val').textContent = monthNames[cnDraft.repeatMonth || 0];
       cnEl('cn-year-day-num').value = cnDraft.repeatDayNum || '';
       cnEl('cn-year-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
-      cnEl('cn-link-btn').hidden = !linked;
+      cnEl('cn-link-btn').hidden = !cnEditing || !linked;
       cnEl('cn-link-btn').textContent = cnDraft.plantName ? 'relink' : 'click to link';
       cnEl('cn-link-btn').style.color = cnDraft.plantName ? '' : '#000';
-      cnEl('cn-clear').hidden = !clockAlarms(cnClock)[cnAlarmIndex];
+      cnEl('cn-clear').hidden = !cnEditing || !clockAlarms(cnClock)[cnAlarmIndex];
     }
 
     function selectCnAlarm(i) {
       cnAlarmIndex = i;
       const saved = clockAlarms(cnClock)[i];
+      cnEditing = !!saved;
       cnDraft = saved ? JSON.parse(JSON.stringify(saved)) : defaultAlarm();
       renderClockMenu();
     }
@@ -13447,8 +13460,14 @@ document.body.innerHTML = HG_MARKUP;
       };
       cnEl('cn-year-month-prev').addEventListener('click', () => stepMonth(-1));
       cnEl('cn-year-month-next').addEventListener('click', () => stepMonth(1));
+      cnEl('cn-add').addEventListener('click', () => {
+        cnEditing = true;
+        cnDraft = defaultAlarm();
+        commitCnAlarm();
+      });
       cnEl('cn-clear').addEventListener('click', () => {
         clockAlarms(cnClock)[cnAlarmIndex] = null;
+        cnEditing = false;
         cnDraft = defaultAlarm();
         saveGarden();
         renderClockMenu();
