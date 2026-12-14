@@ -3311,8 +3311,8 @@ body {
    (his word): drag an edge or corner to stretch it. */
 .marquee-resize-handle {
   position: absolute;
-  width: calc(5px * var(--scale));
-  height: calc(5px * var(--scale));
+  width: calc(2.5px * var(--scale));
+  height: calc(2.5px * var(--scale));
   background: #fff;
   border: calc(1px * var(--scale)) solid #8b7367;
   box-sizing: border-box;
@@ -3828,8 +3828,8 @@ body {
    wick with its bottom on the wick's top. */
 .candle-flame {
   position: absolute;
-  width: calc(5px * var(--scale));
-  height: calc(5px * var(--scale));
+  width: calc(2.5px * var(--scale));
+  height: calc(2.5px * var(--scale));
   background-image: url("assets/flame.png");
   background-size: calc(40px * var(--scale)) calc(16px * var(--scale));
   background-position: calc(0px * var(--scale)) calc(-11px * var(--scale));
@@ -14578,8 +14578,8 @@ document.body.innerHTML = HG_MARKUP;
             const handle = document.createElement('div');
             handle.classList.add('marquee-resize-handle');
             handle.dataset.handle = name;
-            handle.style.left = `calc(${spots[name][0] - 2.5}px * var(--scale))`;
-            handle.style.top = `calc(${spots[name][1] - 2.5}px * var(--scale))`;
+            handle.style.left = `calc(${spots[name][0] - 1.25}px * var(--scale))`;
+            handle.style.top = `calc(${spots[name][1] - 1.25}px * var(--scale))`;
             stageEl.appendChild(handle);
             marqueeOverlayEls.push(handle);
           }
