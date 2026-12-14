@@ -1846,6 +1846,77 @@ body {
   outline-offset: 1px;
 }
 
+/* Clock notification menu: the Add Plant page's panel,
+   fonts and day-button style, rows down the panel. */
+.cn-row {
+  position: absolute;
+  left: calc(23px * var(--scale));
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--scale));
+  z-index: 2;
+}
+.cn-row--alarms { top: calc(31px * var(--scale)); }
+.cn-row--modes { top: calc(43px * var(--scale)); }
+.cn-row--time { top: calc(57px * var(--scale)); }
+.cn-row--repeat { top: calc(69px * var(--scale)); }
+.cn-label {
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #000;
+  min-width: calc(21px * var(--scale));
+}
+.cn-time-control, .cn-repeat-control {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--scale));
+}
+.cn-step {
+  width: calc(7px * var(--scale));
+  height: calc(7px * var(--scale));
+  flex-shrink: 0;
+  background: url("assets/ui-tiny-button-1.png") center / contain no-repeat !important;
+  cursor: pointer;
+}
+.cn-step.ap-step--prev { transform: scaleX(-1); }
+.cn-time-value, .cn-colon {
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #000;
+  min-width: calc(10px * var(--scale));
+  text-align: center;
+}
+.cn-colon { min-width: 0; }
+.cn-repeat-value {
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #000;
+  width: calc(33px * var(--scale));
+  text-align: center;
+}
+.cn-linked-text {
+  position: absolute;
+  left: calc(23px * var(--scale));
+  top: calc(69px * var(--scale));
+  margin: 0;
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #000;
+  white-space: nowrap;
+  z-index: 2;
+}
+.cn-clear {
+  position: absolute;
+  left: calc(23px * var(--scale));
+  top: calc(84px * var(--scale));
+  z-index: 2;
+}
+.cn-clear[hidden] { display: none !important; }
+
 /* Monthly day of month picker */
 .ap-monthly-picker {
   display: inline-flex;
@@ -3704,6 +3775,65 @@ body {
   top: calc(21px * var(--scale));
 }
 
+/* Lamps on the shelf: a shelf item like the candles.
+   His lamp1.png is a 32x32 sprite (ink 14x19 at
+   (9,13)) shown at x1 in the 32x32 box. */
+.lamp {
+  position: absolute;
+  width: calc(32px * var(--scale));
+  height: calc(32px * var(--scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: url("assets/lamp1.png");
+  background-position: bottom center;
+  background-size: calc(32px * var(--scale));
+  background-repeat: no-repeat;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  transition: left 0.18s ease, top 0.18s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.lamp.is-dragging {
+  z-index: 50;
+  cursor: grabbing;
+  transition: none;
+  transform: translateY(calc(-2px * var(--scale)));
+}
+.lamp.is-dragging.is-blocked::after {
+  content: "";
+  position: absolute;
+  left: calc(9px * var(--scale));
+  bottom: calc(0px * var(--scale));
+  width: calc(14px * var(--scale));
+  height: calc(19px * var(--scale));
+  outline: 2px dashed #e05656;
+}
+/* The lamp's light: a cone of transparent yellow
+   widening downward from the bulb (his word). Shelf
+   only, in the background like the candle glow. */
+.lamp-glow {
+  position: absolute;
+  width: calc(34px * var(--scale));
+  height: calc(28px * var(--scale));
+  transform: translateX(-50%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.50) 0%, rgba(255, 195, 70, 0.22) 55%, rgba(255, 180, 50, 0) 100%);
+  pointer-events: none;
+  z-index: 0;
+  animation: lamp-glow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes lamp-glow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.82; }
+}
+
 /* Hanging plants on the wall: bought in the shop and
    hung anywhere — no shelf snap, they stay where they
    are dropped, in front of the pots (his word).
@@ -4696,6 +4826,82 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       </div>
     </div>
 
+    <!-- Clock notification menu: mirrors the Add Plant
+         page (same panel, fonts and buttons). Three
+         alarms per clock; each is either a time with a
+         Repeat rule or a time on a linked plant's due
+         day (mutually exclusive, his word). -->
+    <div class="ap-modal cn-modal" id="clock-notify-modal" aria-hidden="true" role="dialog" aria-modal="true"
+      aria-labelledby="cn-title">
+      <div class="ap-container">
+        <img class="ap-panel" src="assets/ui-plant-1.png" alt="">
+        <div class="ap-header">
+          <h2 class="ap-title" id="cn-title">Set Notification</h2>
+        </div>
+        <button class="ap-close" id="cn-close" type="button" aria-label="Close"></button>
+
+        <div class="cn-row cn-row--alarms" role="tablist" aria-label="Alarms">
+          <button type="button" class="ap-day-btn cn-alarm-tab is-active" data-alarm="0">Alarm 1</button>
+          <button type="button" class="ap-day-btn cn-alarm-tab" data-alarm="1">Alarm 2</button>
+          <button type="button" class="ap-day-btn cn-alarm-tab" data-alarm="2">Alarm 3</button>
+        </div>
+
+        <div class="cn-row cn-row--modes">
+          <button type="button" class="ap-day-btn cn-mode-btn is-active" id="cn-mode-time">Set time</button>
+          <button type="button" class="ap-day-btn cn-mode-btn" id="cn-mode-plant">Link plant</button>
+        </div>
+
+        <div class="cn-row cn-row--time">
+          <span class="cn-label">Time</span>
+          <span class="cn-time-control">
+            <button type="button" class="ap-step ap-step--prev cn-step" id="cn-hour-prev" aria-label="Hour earlier"></button>
+            <span class="cn-time-value" id="cn-hour-val">09</span>
+            <button type="button" class="ap-step cn-step" id="cn-hour-next" aria-label="Hour later"></button>
+            <span class="cn-colon">:</span>
+            <button type="button" class="ap-step ap-step--prev cn-step" id="cn-min-prev" aria-label="Minute earlier"></button>
+            <span class="cn-time-value" id="cn-min-val">00</span>
+            <button type="button" class="ap-step cn-step" id="cn-min-next" aria-label="Minute later"></button>
+          </span>
+        </div>
+
+        <div class="cn-row cn-row--repeat" id="cn-repeat-row">
+          <span class="cn-label">Repeat</span>
+          <span class="cn-repeat-control">
+            <button type="button" class="ap-step ap-step--prev cn-step" id="cn-repeat-prev" aria-label="Previous repeat option"></button>
+            <span class="cn-repeat-value" id="cn-repeat-val">daily</span>
+            <button type="button" class="ap-step cn-step" id="cn-repeat-next" aria-label="Next repeat option"></button>
+          </span>
+          <span class="ap-days-picker" id="cn-days-picker" aria-label="Choose days of week" hidden>
+            <button type="button" class="ap-day-btn cn-day-btn is-active" data-day="sun">sun</button>
+            <button type="button" class="ap-day-btn cn-day-btn is-active" data-day="mon">mon</button>
+            <button type="button" class="ap-day-btn cn-day-btn" data-day="tue">tue</button>
+            <button type="button" class="ap-day-btn cn-day-btn" data-day="wed">wed</button>
+            <button type="button" class="ap-day-btn cn-day-btn" data-day="thu">thu</button>
+            <button type="button" class="ap-day-btn cn-day-btn" data-day="fri">fri</button>
+            <button type="button" class="ap-day-btn cn-day-btn" data-day="sat">sat</button>
+          </span>
+          <span class="ap-monthly-picker" id="cn-monthly-picker" hidden>
+            <span class="ap-monthly-text">on the</span>
+            <input class="ap-day-num-input" id="cn-day-num" type="text" inputmode="numeric" maxlength="2" placeholder="__" aria-label="Day of month">
+            <span class="ap-ordinal-suffix" id="cn-ordinal-suffix">th</span>
+          </span>
+          <span class="ap-yearly-picker" id="cn-yearly-picker" hidden>
+            <span class="ap-yearly-text">on</span>
+            <span class="ap-month-control">
+              <button type="button" class="ap-step ap-step--prev cn-step" id="cn-year-month-prev" aria-label="Previous month"></button>
+              <span class="ap-month-value" id="cn-year-month-val">Jan</span>
+              <button type="button" class="ap-step cn-step" id="cn-year-month-next" aria-label="Next month"></button>
+            </span>
+            <input class="ap-day-num-input" id="cn-year-day-num" type="text" inputmode="numeric" maxlength="2" placeholder="__" aria-label="Day of month">
+            <span class="ap-ordinal-suffix" id="cn-year-ordinal-suffix">th</span>
+          </span>
+        </div>
+
+        <p class="cn-linked-text" id="cn-linked-text" hidden></p>
+        <button type="button" class="ap-remove cn-clear" id="cn-clear" hidden>clear alarm</button>
+      </div>
+    </div>
+
     <!-- Add Flower Popup Modal (for bins): mirrors the Add Plant
          modal — a name field and a scrolling flower picker. No
          flower artwork exists yet, so the picker offers the
@@ -4882,6 +5088,7 @@ document.body.innerHTML = HG_MARKUP;
     const clocks = [];
     const candles = [];
     const shortCandles = [];
+    const lamps = [];
     const banners = [];
     const hangings = [];
     const repeatVal = document.getElementById('ap-repeat-val');
@@ -5252,6 +5459,12 @@ document.body.innerHTML = HG_MARKUP;
       }
       pot.classList.remove('pot--top', 'pot--bottom');
       pot.classList.add(`pot--${row}`);
+      // Stacked on a clock, the pot rides above its row
+      // class with an inline top; unstacked, the class
+      // rules again.
+      pot.style.top = pot.dataset.stackDy
+        ? `calc(${SLOT_ROW_TOP[row] + Number(pot.dataset.stackDy)}px * var(--scale))`
+        : '';
       // Every move (drag, arrow keys, reset, add-a-pot) goes through
       // here, so this is the one place that keeps a signed-in
       // account's saved garden up to date on positions.
@@ -5300,6 +5513,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (w + 3) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (w + 12) / 2) return false;
       }
       return true;
     }
@@ -5650,7 +5866,7 @@ document.body.innerHTML = HG_MARKUP;
     function undoMove() {
       while (moveUndoStack.length) {
         const m = moveUndoStack.pop();
-        const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, banner: banners, hanging: hangings };
+        const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, lamp: lamps, banner: banners, hanging: hangings };
         if (!lists[m.kind] || !lists[m.kind].includes(m.el)) continue; // deleted since
         if (m.kind === 'pot') setPotPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'bin') setBinPos(m.el, m.from.left, m.from.row);
@@ -5658,6 +5874,7 @@ document.body.innerHTML = HG_MARKUP;
         else if (m.kind === 'clock') setClockPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'candle') setCandlePos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'shortCandle') setShortCandlePos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'lamp') setLampPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
         saveGarden();
@@ -5751,6 +5968,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginPotDrag(pot, e) {
       if (dragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(pot); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       // A fresh press supersedes any stale click suppression
       // (a drag whose click never arrived must not eat the
@@ -5875,13 +6093,14 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getPotPos(pot);
-      const target = resolveDrop(pos.left, pos.row, pot);
+      const target = tryStackOnClock(pot, pos.left, pos.row) || resolveDrop(pos.left, pos.row, pot);
       if (!target) {
         setPotPos(pot, state.origPos.left, state.origPos.row); // row full — snap back
         playSfx('potplace'); // it still lands, back where it started
         return;
       }
       setPotPos(pot, target.left, target.row);
+      if (pot.dataset.stackedOn) pot.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('pot', pot, state.origPos, target);
       if (target.left !== state.origPos.left || target.row !== state.origPos.row) {
         noteFirstPotMoved();
@@ -5947,6 +6166,8 @@ document.body.innerHTML = HG_MARKUP;
           if (candleTarget) { beginCandleDrag(candleTarget, e); return; }
           const shortCandleTarget = shortCandleAtPoint(e.clientX, e.clientY);
           if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
+          const lampTarget = lampAtPoint(e.clientX, e.clientY);
+          if (lampTarget) { beginLampDrag(lampTarget, e); return; }
           const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
           if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
           const hangingTarget = hangingAtPoint(e.clientX, e.clientY);
@@ -6274,6 +6495,7 @@ document.body.innerHTML = HG_MARKUP;
         ['bin', closeBinPage],
         ['signin', closeSignInModal],
         ['details', closePlantDetailsModal],
+        ['clock', closeClockMenu],
       ];
       for (const [name, close] of panels) {
         if (name === except) continue;
@@ -8161,18 +8383,25 @@ document.body.innerHTML = HG_MARKUP;
     function bfTick() {
       const st = butterflyState;
       if (!st) return;
+      // Timers run on real elapsed time, not tick counts:
+      // a backgrounded tab throttles setInterval, and
+      // counting ticks froze the charge while the bar's
+      // CSS animation kept filling (his report).
+      const nowMs = performance.now();
+      const dt = Math.min(60000, nowMs - (st.lastTickMs || nowMs));
+      st.lastTickMs = nowMs;
       updateBfPoint(st);
       if (st.clickedMs > 0) {
         // The click pause: the butterfly hangs where it
         // was clicked, bouncing, until the pause runs out.
-        st.clickedMs -= BF_TICK_MS;
+        st.clickedMs -= dt;
         if (st.clickedMs <= 0) {
           st.el.classList.remove('is-clicked');
           rewardButterfly();
         }
         return;
       }
-      st.phaseMs += BF_TICK_MS;
+      st.phaseMs += dt;
       if (st.phase === 'rest') {
         // On a flower it hovers: the old hover drift from
         // the first flight design, re-added at his word —
@@ -8252,10 +8481,10 @@ document.body.innerHTML = HG_MARKUP;
         // figure — while it holds, lisT and the shift
         // timer both wait.
         if (st.lisHoldMs > 0) {
-          st.lisHoldMs -= BF_TICK_MS;
+          st.lisHoldMs -= dt;
         } else {
-          st.lisT += BF_TICK_MS / 1000;
-          st.lisShiftMs -= BF_TICK_MS;
+          st.lisT += dt / 1000;
+          st.lisShiftMs -= dt;
           if (st.lisShiftMs <= 0) {
             bfPickLisCentre(st);
             st.lisShiftMs = 4000 + Math.random() * 2000;
@@ -8292,7 +8521,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       if (st.phase === 'settle') {
-        st.settleMs -= BF_TICK_MS;
+        st.settleMs -= dt;
         const q = 1 - Math.max(0, st.settleMs) / 260;
         const ease = 1 - (1 - q) * (1 - q);
         st.x = st.settleFromX + (st.tx - st.settleFromX) * ease;
@@ -8401,7 +8630,7 @@ document.body.innerHTML = HG_MARKUP;
       st.phase = 'rest';
       st.phaseMs = 0;
       st.hoverPhase = 0;
-      st.restMs = 10000 + Math.random() * 5000; // 10–15 seconds (at his word)
+      st.restMs = 5000; // 5 seconds to charge (at his word)
       // The bar appears for the whole float (at his
       // word): centred on the pot, above the butterfly,
       // and STILL — the butterfly drifts under it while
@@ -9203,6 +9432,8 @@ document.body.innerHTML = HG_MARKUP;
           plant: null,
         };
         if (pot.dataset.decor === 'true') entry.decor = true;
+        const potStack = stackedClockIndex(pot);
+        if (potStack >= 0) entry.stackedOn = potStack;
         if (pot.classList.contains('has-plant')) {
           const plant = {};
           PLANT_DATA_KEYS.forEach(k => { if (pot.dataset[k] !== undefined) plant[k] = pot.dataset[k]; });
@@ -9227,6 +9458,7 @@ document.body.innerHTML = HG_MARKUP;
           left: Number(bin.dataset.binLeft),
           row: bin.dataset.binRow,
           flower,
+          ...(stackedClockIndex(bin) >= 0 ? { stackedOn: stackedClockIndex(bin) } : {}),
         });
       }
       // Watering cans ride along too, after the bins: each
@@ -9236,6 +9468,7 @@ document.body.innerHTML = HG_MARKUP;
           can: true,
           left: Number(can.dataset.canLeft),
           row: can.dataset.canRow,
+          ...(stackedClockIndex(can) >= 0 ? { stackedOn: stackedClockIndex(can) } : {}),
         });
       }
       // Clocks ride along the same way, after the cans.
@@ -9244,6 +9477,7 @@ document.body.innerHTML = HG_MARKUP;
           clock: true,
           left: Number(clock.dataset.clockLeft),
           row: clock.dataset.clockRow,
+          alarms: clockAlarms(clock),
         });
       }
       // And candles, after the clocks.
@@ -9252,6 +9486,7 @@ document.body.innerHTML = HG_MARKUP;
           candle: true,
           left: Number(candle.dataset.candleLeft),
           row: candle.dataset.candleRow,
+          ...(stackedClockIndex(candle) >= 0 ? { stackedOn: stackedClockIndex(candle) } : {}),
         });
       }
       // And short candles, after the candles.
@@ -9260,9 +9495,19 @@ document.body.innerHTML = HG_MARKUP;
           shortCandle: true,
           left: Number(shortCandle.dataset.shortCandleLeft),
           row: shortCandle.dataset.shortCandleRow,
+          ...(stackedClockIndex(shortCandle) >= 0 ? { stackedOn: stackedClockIndex(shortCandle) } : {}),
         });
       }
-      // And banners, after the short candles.
+      // And lamps, after the short candles.
+      for (const lamp of lamps) {
+        entries.push({
+          lamp: true,
+          left: Number(lamp.dataset.lampLeft),
+          row: lamp.dataset.lampRow,
+          ...(stackedClockIndex(lamp) >= 0 ? { stackedOn: stackedClockIndex(lamp) } : {}),
+        });
+      }
+      // And banners, after the lamps.
       for (const banner of banners) {
         entries.push({
           banner: true,
@@ -9361,12 +9606,13 @@ document.body.innerHTML = HG_MARKUP;
       const clockEntries = entries.filter(e => e && e.clock);
       const candleEntries = entries.filter(e => e && e.candle);
       const shortCandleEntries = entries.filter(e => e && e.shortCandle);
+      const lampEntries = entries.filter(e => e && e.lamp);
       const bannerEntries = entries.filter(e => e && e.banner);
       const hangingEntries = entries.filter(e => e && e.hanging);
       // (e.sandTimer: the sand timer was removed from the
       // shop for now — a saved one is dropped, not
       // restored as a pot.)
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.banner) && !(e && e.hanging) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.banner) && !(e && e.hanging) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -9414,6 +9660,7 @@ document.body.innerHTML = HG_MARKUP;
       // day-2 unlock; it is filtered out of the pot
       // entries above and otherwise ignored.)
       restoringGarden = true;
+      const pendingStacks = [];
       while (pots.length > potEntries.length) {
         const extra = pots[pots.length - 1];
         pots.splice(pots.length - 1, 1);
@@ -9429,6 +9676,7 @@ document.body.innerHTML = HG_MARKUP;
         const pot = pots[i];
         if (!pot) return;
         setPotPos(pot, entry.left, entry.row);
+        if (entry.stackedOn !== undefined) pendingStacks.push([pot, entry.stackedOn]);
         pot.dataset.homeLeft = entry.homeLeft;
         pot.dataset.homeRow = entry.homeRow;
         if (entry.potType) applyPotType(pot, entry.potType);
@@ -9461,6 +9709,7 @@ document.body.innerHTML = HG_MARKUP;
       while (bins.length) removeBin(bins[bins.length - 1]);
       for (const be of binEntries) {
         const bin = createBin(be.left, be.row);
+        if (bin && be.stackedOn !== undefined) pendingStacks.push([bin, be.stackedOn]);
         if (bin && be.flower) {
           setBinFlower(bin, {
             name: be.flower.name || '',
@@ -9476,22 +9725,34 @@ document.body.innerHTML = HG_MARKUP;
       // Watering cans are rebuilt the same way.
       while (cans.length) removeCan(cans[cans.length - 1]);
       for (const ce of canEntries) {
-        createCan(ce.left, ce.row);
+        const el = createCan(ce.left, ce.row);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
       }
       // And clocks.
       while (clocks.length) removeClock(clocks[clocks.length - 1]);
       for (const ce of clockEntries) {
-        createClock(ce.left, ce.row);
+        const clock = createClock(ce.left, ce.row);
+        if (clock && Array.isArray(ce.alarms)) {
+          clock._alarms = [ce.alarms[0] || null, ce.alarms[1] || null, ce.alarms[2] || null];
+        }
       }
       // And candles.
       while (candles.length) removeCandle(candles[candles.length - 1]);
       for (const ce of candleEntries) {
-        createCandle(ce.left, ce.row);
+        const el = createCandle(ce.left, ce.row);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
       }
       // And short candles.
       while (shortCandles.length) removeShortCandle(shortCandles[shortCandles.length - 1]);
       for (const ce of shortCandleEntries) {
-        createShortCandle(ce.left, ce.row);
+        const el = createShortCandle(ce.left, ce.row);
+        if (el && ce.stackedOn !== undefined) pendingStacks.push([el, ce.stackedOn]);
+      }
+      // And lamps.
+      while (lamps.length) removeLamp(lamps[lamps.length - 1]);
+      for (const le of lampEntries) {
+        const el = createLamp(le.left, le.row);
+        if (el && le.stackedOn !== undefined) pendingStacks.push([el, le.stackedOn]);
       }
       // And banners.
       while (banners.length) removeBanner(banners[banners.length - 1]);
@@ -9502,6 +9763,13 @@ document.body.innerHTML = HG_MARKUP;
       while (hangings.length) removeHanging(hangings[hangings.length - 1]);
       for (const he of hangingEntries) {
         createHanging(he.left, he.top);
+      }
+      // Riders go back on their clocks once everything
+      // exists (the clock index is into the bundle's
+      // clock entries, restored in order above).
+      for (const [el, idx] of pendingStacks) {
+        const clock = clocks[idx];
+        if (clock && !riderOf(clock)) stackOnClock(el, clock);
       }
       restoringGarden = false;
       if (anyPlant) {
@@ -9577,6 +9845,9 @@ document.body.innerHTML = HG_MARKUP;
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (4 + 3) / 2) return false;
       }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (4 + 12) / 2) return false;
+      }
       return true;
     }
 
@@ -9603,7 +9874,7 @@ document.body.innerHTML = HG_MARKUP;
       bin.dataset.binLeft = String(left);
       bin.dataset.binRow = row;
       bin.style.left = `calc(${left}px * var(--scale))`;
-      bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16}px * var(--scale))`;
+      bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + (Number(bin.dataset.stackDy) || 0)}px * var(--scale))`;
       bin.style.zIndex = row === 'top' ? '3' : '13';
     }
 
@@ -9722,6 +9993,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginBinDrag(bin, e) {
       if (dragState || binDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(bin); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressBinClick = false;
@@ -9815,12 +10087,13 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getBinPos(bin);
-      const target = resolveBinDrop(pos.left, pos.row, bin);
+      const target = tryStackOnClock(bin, pos.left, pos.row) || resolveBinDrop(pos.left, pos.row, bin);
       if (!target) {
         setBinPos(bin, state.origPos.left, state.origPos.row); // row full — snap back
         return;
       }
       setBinPos(bin, target.left, target.row);
+      if (bin.dataset.stackedOn) bin.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('bin', bin, state.origPos, target);
       saveGarden();
     }
@@ -9855,6 +10128,8 @@ document.body.innerHTML = HG_MARKUP;
         // And a press on a short candle belongs to it.
         const shortCandleTarget = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandleTarget) { beginShortCandleDrag(shortCandleTarget, e); return; }
+        const lampTarget = lampAtPoint(e.clientX, e.clientY);
+        if (lampTarget) { beginLampDrag(lampTarget, e); return; }
         // And a press on a banner belongs to the banner.
         const bannerTarget = bannerAtPoint(e.clientX, e.clientY);
         if (bannerTarget) { beginBannerDrag(bannerTarget, e); return; }
@@ -9944,7 +10219,7 @@ document.body.innerHTML = HG_MARKUP;
       can.dataset.canLeft = String(left);
       can.dataset.canRow = row;
       can.style.left = `calc(${left}px * var(--scale))`;
-      can.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      can.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(can.dataset.stackDy) || 0)}px * var(--scale))`;
       can.style.zIndex = row === 'top' ? '3' : '13';
     }
 
@@ -9968,6 +10243,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CAN_DETECT + 3) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CAN_DETECT + 12) / 2) return false;
       }
       return true;
     }
@@ -10044,7 +10322,8 @@ document.body.innerHTML = HG_MARKUP;
         if (canAtPoint(e.clientX, e.clientY)) { beginCanTarget(can); return; }
         if (clockAtPoint(e.clientX, e.clientY)) return; // a clock just tells the time
         if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
-        if (shortCandleAtPoint(e.clientX, e.clientY)) return; // a short candle is just decoration
+        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return; // a short candle is just decoration
         if (bannerAtPoint(e.clientX, e.clientY)) return; // a banner is just decoration
         if (hangingAtPoint(e.clientX, e.clientY)) return; // a hanging plant is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -10448,8 +10727,9 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCanDrag(can, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(can); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressBinClick = false;
@@ -10536,12 +10816,13 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCanPos(can);
-      const target = resolveCanDrop(pos.left, pos.row, can);
+      const target = tryStackOnClock(can, pos.left, pos.row) || resolveCanDrop(pos.left, pos.row, can);
       if (!target) {
         setCanPos(can, state.origPos.left, state.origPos.row); // row full — snap back
         return;
       }
       setCanPos(can, target.left, target.row);
+      if (can.dataset.stackedOn) can.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('can', can, state.origPos, target);
       saveGarden();
     }
@@ -10569,6 +10850,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -10636,6 +10919,12 @@ document.body.innerHTML = HG_MARKUP;
       clock.style.left = `calc(${left}px * var(--scale))`;
       clock.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
       clock.style.zIndex = row === 'top' ? '3' : '13';
+      // A rider stacked on top rides along (his word).
+      const rider = riderOf(clock);
+      if (rider) {
+        setShelfItemPos(rider, left, row);
+        rider.style.zIndex = row === 'top' ? '4' : '14';
+      }
     }
 
     function clockSpotFree(left, row, exceptClock) {
@@ -10658,6 +10947,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CLOCK_DETECT + 3) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CLOCK_DETECT + 12) / 2) return false;
       }
       return true;
     }
@@ -10768,6 +11060,7 @@ document.body.innerHTML = HG_MARKUP;
     function createClock(left, row) {
       const clock = document.createElement('button');
       clock.classList.add('clock');
+      clock.dataset.clockId = 'c' + (++clockIdSeq);
       clock.setAttribute('type', 'button');
       setClockPos(clock, left, row);
       clock.setAttribute('aria-label', 'Clock');
@@ -10781,14 +11074,16 @@ document.body.innerHTML = HG_MARKUP;
         if (suppressClockClick) return; // the tail of a drag, not a click
         const isKeyboard = (!e.clientX && !e.clientY);
         if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
-        if (isKeyboard) return; // a clock just tells the time
+        if (isKeyboard) { openClockMenu(clock); return; }
         // Route the click to whatever's artwork was
         // actually clicked, like the cans do: the clock
         // itself does nothing, a can, bin or plant under
         // the clock's clear canvas takes the click instead.
-        if (clockAtPoint(e.clientX, e.clientY)) return;
+        const clickedClock = clockAtPoint(e.clientX, e.clientY);
+        if (clickedClock) { openClockMenu(clickedClock); return; }
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -10811,6 +11106,8 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function removeClock(clock) {
+      const rider = riderOf(clock);
+      if (rider) unstackItem(rider); // stands where it was
       const i = clocks.indexOf(clock);
       if (i >= 0) clocks.splice(i, 1);
       clock.remove();
@@ -10843,7 +11140,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginClockDrag(clock, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -10966,6 +11263,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -11031,7 +11330,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.dataset.candleLeft = String(left);
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
-      candle.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      candle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0)}px * var(--scale))`;
       candle.style.zIndex = row === 'top' ? '3' : '13';
       placeCandleGlow(candle, left, row, 18);
     }
@@ -11056,6 +11355,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of shortCandles) {
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CANDLE_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CANDLE_DETECT + 12) / 2) return false;
       }
       return true;
     }
@@ -11135,7 +11437,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeCandleGlow(candle, left, row, flameTop) {
       if (!candle._glowEl) return;
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
-      candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + flameTop + 2.5}px * var(--scale))`;
+      candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0) + flameTop + 2.5}px * var(--scale))`;
     }
 
     function createCandle(left, row) {
@@ -11156,6 +11458,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -11215,8 +11518,9 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginCandleDrag(candle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(candle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressBinClick = false;
@@ -11305,12 +11609,13 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCandlePos(candle);
-      const target = resolveCandleDrop(pos.left, pos.row, candle);
+      const target = tryStackOnClock(candle, pos.left, pos.row) || resolveCandleDrop(pos.left, pos.row, candle);
       if (!target) {
         setCandlePos(candle, state.origPos.left, state.origPos.row); // row full — snap back
         return;
       }
       setCandlePos(candle, target.left, target.row);
+      if (candle.dataset.stackedOn) candle.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('candle', candle, state.origPos, target);
       saveGarden();
     }
@@ -11338,6 +11643,8 @@ document.body.innerHTML = HG_MARKUP;
         if (clock) { beginClockDrag(clock, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
         const banner = bannerAtPoint(e.clientX, e.clientY);
         if (banner) { beginBannerDrag(banner, e); return; }
         const hanging = hangingAtPoint(e.clientX, e.clientY);
@@ -11406,7 +11713,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.dataset.shortCandleLeft = String(left);
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
-      shortCandle.style.top = `calc(${SLOT_ROW_TOP[row]}px * var(--scale))`;
+      shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shortCandle.dataset.stackDy) || 0)}px * var(--scale))`;
       shortCandle.style.zIndex = row === 'top' ? '3' : '13';
       placeCandleGlow(shortCandle, left, row, 21);
     }
@@ -11431,6 +11738,9 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const c of candles) {
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SHORT_CANDLE_DETECT + CANDLE_DETECT) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (SHORT_CANDLE_DETECT + 12) / 2) return false;
       }
       return true;
     }
@@ -11507,6 +11817,7 @@ document.body.innerHTML = HG_MARKUP;
         // itself does nothing, a can, bin or plant under
         // the shortCandle's clear canvas takes the click instead.
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
@@ -11568,8 +11879,9 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginShortCandleDrag(shortCandle, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(shortCandle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressBinClick = false;
@@ -11658,12 +11970,13 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getShortCandlePos(shortCandle);
-      const target = resolveShortCandleDrop(pos.left, pos.row, shortCandle);
+      const target = tryStackOnClock(shortCandle, pos.left, pos.row) || resolveShortCandleDrop(pos.left, pos.row, shortCandle);
       if (!target) {
         setShortCandlePos(shortCandle, state.origPos.left, state.origPos.row); // row full — snap back
         return;
       }
       setShortCandlePos(shortCandle, target.left, target.row);
+      if (shortCandle.dataset.stackedOn) shortCandle.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('shortCandle', shortCandle, state.origPos, target);
       saveGarden();
     }
@@ -11797,7 +12110,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginBannerDrag(banner, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -11928,6 +12241,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -11976,6 +12291,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -12142,7 +12458,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function beginHangingDrag(hanging, e) {
-      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState) return;
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
@@ -12274,6 +12590,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candle) { beginCandleDrag(candle, e); return; }
         const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
         if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const lamp = lampAtPoint(e.clientX, e.clientY);
+        if (lamp) { beginLampDrag(lamp, e); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
         if (bin) { beginBinDrag(bin, e); return; }
         const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
@@ -12323,6 +12641,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -12357,6 +12676,386 @@ document.body.innerHTML = HG_MARKUP;
     }
 
 
+    // ---------- Lamps: a shelf item ----------
+    // Bought in the shop for 3 of today's dew drops. A
+    // lamp is a shelf item exactly like a lamp: it
+    // sits on a shelf row, drags with the same rules
+    // (delete X included), blocks and is blocked by
+    // everything else, and rides the garden bundle.
+    // His lamp1.png is a 32x32 sprite (ink 14x19 at
+    // (9,13)) shown at x1. Its detection width is the
+    // ink shrunk by 1 unit per side, like the pots.
+    // A cone of light falls downward from the bulb
+    // (shelf only, in the background).
+    const LAMP_INK = { x: 9, y: 13, w: 14, h: 19 };
+    const LAMP_DETECT = 12;
+
+    function getLampPos(lamp) {
+      return { left: Number(lamp.dataset.lampLeft) || 0, row: lamp.dataset.lampRow || 'top' };
+    }
+
+    function setLampPos(lamp, left, row) {
+      lamp.dataset.lampLeft = String(left);
+      lamp.dataset.lampRow = row;
+      lamp.style.left = `calc(${left}px * var(--scale))`;
+      lamp.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(lamp.dataset.stackDy) || 0)}px * var(--scale))`;
+      lamp.style.zIndex = row === 'top' ? '3' : '13';
+      placeLampGlow(lamp, left, row);
+    }
+
+    function lampSpotFree(left, row, exceptLamp) {
+      for (const c of lamps) {
+        if (c === exceptLamp) continue;
+        if (c.dataset.lampRow === row && Math.abs(Number(c.dataset.lampLeft) - left) < LAMP_DETECT) return false;
+      }
+      for (const p of pots) {
+        const s = getPotPos(p);
+        if (s.row === row && Math.abs(s.left - left) < (LAMP_DETECT + getPotDetectWidth(p)) / 2) return false;
+      }
+      for (const b of bins) {
+        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (LAMP_DETECT + 4) / 2) return false;
+      }
+      for (const c of cans) {
+        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (LAMP_DETECT + CAN_DETECT) / 2) return false;
+      }
+      for (const c of clocks) {
+        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (LAMP_DETECT + CLOCK_DETECT) / 2) return false;
+      }
+      for (const c of candles) {
+        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (LAMP_DETECT + CANDLE_DETECT) / 2) return false;
+      }
+      for (const c of shortCandles) {
+        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (LAMP_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
+      }
+      for (const l of lamps) {
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (LAMP_DETECT + 12) / 2) return false;
+      }
+      return true;
+    }
+
+    // Resolve a lamp drop like a clock drop: the point
+    // itself if free, else the nearest free spot on the
+    // row, else null (row full — the lamp snaps back).
+    function resolveLampDrop(left, row, lamp) {
+      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      if (lampSpotFree(lo, row, lamp)) return { left: lo, row };
+      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+        if (lo - d >= POT_MIN_LEFT && lampSpotFree(lo - d, row, lamp)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && lampSpotFree(lo + d, row, lamp)) return { left: lo + d, row };
+      }
+      return null;
+    }
+
+    // The first free designed slot, then the nearest free
+    // spot to the first slot — the clocks' search, with
+    // the lamp's own blocking.
+    function findLampSpot() {
+      for (const row of ['top', 'bottom']) {
+        for (const left of SLOT_COL_LEFT) {
+          if (lampSpotFree(left, row)) return { left, row };
+        }
+      }
+      for (const row of ['top', 'bottom']) {
+        const lo = SLOT_COL_LEFT[0];
+        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
+          if (lo - d >= POT_MIN_LEFT && lampSpotFree(lo - d, row)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && lampSpotFree(lo + d, row)) return { left: lo + d, row };
+        }
+      }
+      return null; // both shelves are full
+    }
+
+    // Presses and clicks count only on the lamp's
+    // artwork, like the clock's face — the rest of the
+    // box is clear canvas and lets whatever is beneath
+    // take the press.
+    function pointInLampInk(lamp, designX, designY) {
+      const pos = getLampPos(lamp);
+      const x = designX - pos.left;
+      const y = designY - SLOT_ROW_TOP[pos.row];
+      return x >= LAMP_INK.x && x <= LAMP_INK.x + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
+    }
+
+    // The topmost lamp whose artwork contains the
+    // client point, or null. Later lamps paint above
+    // earlier ones.
+    function lampAtPoint(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
+      const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
+      for (let i = lamps.length - 1; i >= 0; i--) {
+        if (pointInLampInk(lamps[i], designX, designY)) return lamps[i];
+      }
+      return null;
+    }
+
+    // The lamp's light cone: its own element in the
+    // background, widening downward from the bulb,
+    // following the lamp.
+    function makeLampGlow() {
+      const glow = document.createElement('div');
+      glow.className = 'lamp-glow';
+      return glow;
+    }
+
+    function placeLampGlow(lamp, left, row) {
+      if (!lamp._glowEl) return;
+      const dy = Number(lamp.dataset.stackDy) || 0;
+      lamp._glowEl.style.left = `calc(${left + 16}px * var(--scale))`;
+      lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 15}px * var(--scale))`;
+    }
+
+    function createLamp(left, row) {
+      const lamp = document.createElement('button');
+      lamp.classList.add('lamp');
+      lamp.setAttribute('type', 'button');
+      setLampPos(lamp, left, row);
+      lamp.setAttribute('aria-label', 'Lamp');
+      lamp.addEventListener('click', (e) => {
+        if (suppressLampClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // a lamp is just decoration
+        // Route the click to whatever's artwork was
+        // actually clicked, like the clocks do: the lamp
+        // itself does nothing, a can, bin or plant under
+        // the lamp's clear canvas takes the click instead.
+        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
+        if (hangingAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      lamp._glowEl = makeLampGlow();
+      stageEl.appendChild(lamp._glowEl);
+      placeLampGlow(lamp, left, row);
+      stageEl.appendChild(lamp);
+      lamps.push(lamp);
+      wireLampDrag(lamp);
+      return lamp;
+    }
+
+    function addLamp() {
+      const spot = findLampSpot();
+      if (!spot) return null;
+      return createLamp(spot.left, spot.row);
+    }
+
+    function removeLamp(lamp) {
+      const i = lamps.indexOf(lamp);
+      if (i >= 0) lamps.splice(i, 1);
+      if (lamp._glowEl) lamp._glowEl.remove();
+      lamp.remove();
+    }
+
+    // Removes a lamp from the shelf for good. Only
+    // called from a drop on the delete marker. Its price
+    // is refunded into today's tally (at his word).
+    function deleteLamp(lamp) {
+      refundShopPrice('lamp', lamp);
+      removeLamp(lamp);
+      updateDewDrops(); // the pill count rises at once
+      saveGarden();
+    }
+
+    // ---------- Drag-and-drop lamps (like the clocks) ----------
+    let lampDragState = null;
+    let suppressLampClick = false;
+    function armLampClickSuppression() {
+      suppressLampClick = true;
+    }
+
+    function lampDesignDelta(e) {
+      const w = lampDragState.stageRect.width || 1;
+      const h = lampDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - lampDragState.startClientX) * (256 / w),
+        dy: (e.clientY - lampDragState.startClientY) * (144 / h),
+      };
+    }
+
+    function beginLampDrag(lamp, e) {
+      if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
+      if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      unstackItem(lamp); // grabbing a rider unstacks it
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      suppressNextPotClick = false;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      suppressLampClick = false;
+      suppressShortCandleClick = false;
+      const stageRect = stageEl.getBoundingClientRect();
+      lampDragState = {
+        lamp,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startDesignX: (e.clientX - stageRect.left) * (256 / (stageRect.width || 1)),
+        startDesignY: (e.clientY - stageRect.top) * (144 / (stageRect.height || 1)),
+        moved: false,
+        deleteShown: false,
+        deleteArmed: false,
+        origPos: getLampPos(lamp),
+        stageRect,
+      };
+      try { lamp.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function moveLampDrag(e) {
+      if (!lampDragState) return;
+      const { dx, dy } = lampDesignDelta(e);
+      if (!lampDragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      const lamp = lampDragState.lamp;
+      const orig = lampDragState.origPos;
+      if (!lampDragState.moved) {
+        lampDragState.moved = true;
+        armLampClickSuppression();
+        closePlantDetailsModal();
+        lamp.classList.add('is-dragging');
+        lamp.style.zIndex = 50;
+        // Same rule as the pots: no delete marker during
+        // the intro tutorial.
+        if (deleteXEl && hasMovedFirstPot) {
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + LAMP_INK.y);
+          deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
+          deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
+          deleteXEl.classList.add('is-visible');
+          lampDragState.deleteShown = true;
+        }
+      }
+      e.preventDefault();
+      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const row = dragRow(getLampPos(lamp).row, lampDragState.startDesignY + dy);
+      setLampPos(lamp, left, row);
+      lamp.style.zIndex = 50; // setLampPos restores the row z; keep the drag lift
+      lamp.classList.toggle('is-blocked', !lampSpotFree(left, row, lamp));
+      if (lampDragState.deleteShown) {
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + LAMP_INK.y);
+        const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+        const px = lampDragState.startDesignX + dx;
+        const py = lampDragState.startDesignY + dy;
+        const armed =
+          px >= box.left + ink - 4 && px <= box.left + DELETE_X_SIZE - ink + 4 &&
+          py >= box.top + ink - 4 && py <= box.top + DELETE_X_SIZE - ink + 4;
+        lampDragState.deleteArmed = armed;
+        deleteXEl.classList.toggle('is-armed', armed);
+      }
+    }
+
+    function endLampDrag(cancelled, e) {
+      if (!lampDragState) return;
+      const state = lampDragState;
+      lampDragState = null;
+      const lamp = state.lamp;
+      // The bins' fast-flick case: no pointermove events,
+      // but the release landed far from the press.
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
+        const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
+        const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
+        if (state.moved) closePlantDetailsModal();
+      }
+      lamp.classList.remove('is-dragging', 'is-blocked');
+      if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
+      if (cancelled || !state.moved) {
+        if (state.moved) setLampPos(lamp, state.origPos.left, state.origPos.row);
+        return; // plain click — a lamp is just decoration
+      }
+      armLampClickSuppression();
+      if (state.deleteArmed) {
+        deleteLamp(lamp);
+        return;
+      }
+      const pos = getLampPos(lamp);
+      const target = tryStackOnClock(lamp, pos.left, pos.row) || resolveLampDrop(pos.left, pos.row, lamp);
+      if (!target) {
+        setLampPos(lamp, state.origPos.left, state.origPos.row); // row full — snap back
+        return;
+      }
+      setLampPos(lamp, target.left, target.row);
+      if (lamp.dataset.stackedOn) lamp.style.zIndex = target.row === 'top' ? '4' : '14';
+      recordMove('lamp', lamp, state.origPos, target);
+      saveGarden();
+    }
+
+    function wireLampDrag(lamp) {
+      lamp.addEventListener('pointerdown', (e) => {
+        // Only a press on a lamp's artwork starts a
+        // lamp drag — routed to the lamp actually
+        // under the pointer.
+        const target = lampAtPoint(e.clientX, e.clientY);
+        if (target) { beginLampDrag(target, e); return; }
+        // Clear canvas: the press belongs to whatever's
+        // artwork is there — dew first, then a can, a
+        // clock, a bin or a pot, exactly like pressing
+        // the shelf itself.
+        const dewTarget = dewPotAtPoint(e.clientX, e.clientY);
+        if (dewTarget) {
+          dewSwallowPot = dewTarget;
+          collectDew(dewTarget);
+          return;
+        }
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanDrag(can, e); return; }
+        const clock = clockAtPoint(e.clientX, e.clientY);
+        if (clock) { beginClockDrag(clock, e); return; }
+        const candle = candleAtPoint(e.clientX, e.clientY);
+        if (candle) { beginCandleDrag(candle, e); return; }
+        const shortCandle = shortCandleAtPoint(e.clientX, e.clientY);
+        if (shortCandle) { beginShortCandleDrag(shortCandle, e); return; }
+        const banner = bannerAtPoint(e.clientX, e.clientY);
+        if (banner) { beginBannerDrag(banner, e); return; }
+        const hanging = hangingAtPoint(e.clientX, e.clientY);
+        if (hanging) { beginHangingDrag(hanging, e); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { beginBinDrag(bin, e); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInDragZone);
+        if (pot) beginPotDrag(pot, e);
+      });
+      lamp.addEventListener('pointermove', (e) => {
+        if (lampDragState && lampDragState.lamp === lamp) moveLampDrag(e);
+      });
+      lamp.addEventListener('pointerup', (e) => {
+        if (lampDragState && lampDragState.lamp === lamp) endLampDrag(false, e);
+      });
+      lamp.addEventListener('pointercancel', () => {
+        if (lampDragState && lampDragState.lamp === lamp) endLampDrag(true);
+      });
+      lamp.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        // Don't hijack arrows while a modal is open.
+        if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
+        e.preventDefault();
+        const pos = getLampPos(lamp);
+        const step = e.shiftKey ? 10 : 2;
+        let left = pos.left;
+        let row = pos.row;
+        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
+        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowUp') row = 'top';
+        if (e.key === 'ArrowDown') row = 'bottom';
+        if (left === pos.left && row === pos.row) return;
+        if (row !== pos.row) {
+          const target = resolveLampDrop(left, row, lamp);
+          if (!target) return;
+          setLampPos(lamp, target.left, target.row);
+        } else {
+          if (!lampSpotFree(left, row, lamp)) return;
+          setLampPos(lamp, left, row);
+        }
+        saveGarden();
+      });
+    }
+
+
+
     // Drag safety net: if a pointerup is ever lost — the
     // element removed mid-drag by a cloud restore, the
     // release landing outside the window — the drag state
@@ -12372,11 +13071,362 @@ document.body.innerHTML = HG_MARKUP;
       else if (candleDragState) endCandleDrag(cancelled, e);
       else if (shortCandleDragState) endShortCandleDrag(cancelled, e);
       else if (bannerDragState) endBannerDrag(cancelled, e);
+      else if (lampDragState) endLampDrag(cancelled, e);
       else if (hangingDragState) endHangingDrag(cancelled, e);
     }
     document.addEventListener('pointerup', (e) => endAnyDrag(e, false));
     document.addEventListener('pointercancel', (e) => endAnyDrag(e, true));
     window.addEventListener('blur', () => endAnyDrag(null, true));
+
+
+    // ---------- Stacking on the clock (his word) ----------
+    // A shelf item dropped with its centre over a clock's
+    // face sits on top of the clock: its box bottom rests
+    // on the clock ink's top, centred on the clock, one
+    // rider per clock. Moving the clock carries the
+    // rider; grabbing the rider unstacks it; deleting
+    // the clock leaves the rider standing in place. The
+    // rider keeps the clock's left/row plus a vertical
+    // offset (dataset.stackDy) applied in its set*Pos.
+    let clockIdSeq = 0;
+    function shelfLists() { return [pots, bins, cans, candles, shortCandles, lamps]; }
+    function riderOf(clock) {
+      const id = clock.dataset.clockId;
+      if (!id) return null;
+      for (const list of shelfLists()) {
+        for (const el of list) if (el.dataset.stackedOn === id) return el;
+      }
+      return null;
+    }
+    function stackDy() { return CLOCK_INK.y - 32; }
+    function setShelfItemPos(el, left, row) {
+      if (el.classList.contains('pot')) setPotPos(el, left, row);
+      else if (el.classList.contains('bin')) setBinPos(el, left, row);
+      else if (el.classList.contains('can')) setCanPos(el, left, row);
+      else if (el.classList.contains('candle-short')) setShortCandlePos(el, left, row);
+      else if (el.classList.contains('candle')) setCandlePos(el, left, row);
+      else if (el.classList.contains('lamp')) setLampPos(el, left, row);
+    }
+    function shelfItemPos(el) {
+      if (el.classList.contains('pot')) return getPotPos(el);
+      if (el.classList.contains('bin')) return getBinPos(el);
+      if (el.classList.contains('can')) return getCanPos(el);
+      if (el.classList.contains('candle-short')) return getShortCandlePos(el);
+      if (el.classList.contains('candle')) return getCandlePos(el);
+      return getLampPos(el);
+    }
+    function stackOnClock(el, clock) {
+      if (!clock.dataset.clockId) clock.dataset.clockId = 'c' + (++clockIdSeq);
+      el.dataset.stackedOn = clock.dataset.clockId;
+      el.dataset.stackDy = String(stackDy());
+      const cp = getClockPos(clock);
+      setShelfItemPos(el, cp.left, cp.row);
+      el.style.zIndex = cp.row === 'top' ? '4' : '14'; // just above the clock
+    }
+    function unstackItem(el) {
+      if (!el.dataset.stackedOn) return;
+      delete el.dataset.stackedOn;
+      delete el.dataset.stackDy;
+      const pos = shelfItemPos(el);
+      setShelfItemPos(el, pos.left, pos.row);
+    }
+    // Called from each shelf item's drop: if the item's
+    // centre is over a free stackable clock's face on
+    // the same row, stack it there and return the spot.
+    function tryStackOnClock(el, left, row) {
+      if (!isStackable('clock')) return null;
+      const cx = left + 16;
+      for (const clock of clocks) {
+        const cp = getClockPos(clock);
+        if (cp.row !== row) continue;
+        if (cx < cp.left + CLOCK_INK.x || cx > cp.left + CLOCK_INK.x + CLOCK_INK.w) continue;
+        if (riderOf(clock)) continue;
+        stackOnClock(el, clock);
+        return { left: cp.left, row: cp.row };
+      }
+      return null;
+    }
+    function stackedClockIndex(el) {
+      if (!el.dataset.stackedOn) return -1;
+      return clocks.findIndex(c => c.dataset.clockId === el.dataset.stackedOn);
+    }
+
+    // ---------- Clock notifications (his word) ----------
+    // Clicking a clock opens "Set Notification", styled
+    // like the add-plant page. Each clock holds 3 alarms;
+    // an alarm is a time plus either a Repeat rule (the
+    // add-plant page's) or a linked plant — it fires at
+    // that time on the plant's due days. The two are
+    // mutually exclusive. Firing shows a browser
+    // notification (the site must be open in a tab).
+    const cnModal = document.getElementById('clock-notify-modal');
+    let cnClock = null;
+    let cnAlarmIndex = 0;
+    let cnDraft = null; // the alarm being edited (not yet saved)
+    let linkPickState = null;
+
+    function defaultAlarm() {
+      return {
+        time: '09:00', mode: 'repeat', repeatType: 'daily',
+        repeatDays: ['sun', 'mon'], repeatDayNum: 1, repeatMonth: 0,
+        plantName: '',
+      };
+    }
+    function clockAlarms(clock) {
+      if (!clock._alarms) clock._alarms = [null, null, null];
+      return clock._alarms;
+    }
+    function cnEl(id) { return document.getElementById(id); }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function renderClockMenu() {
+      if (!cnModal || !cnDraft) return;
+      cnModal.querySelectorAll('.cn-alarm-tab').forEach((tab, i) => {
+        tab.classList.toggle('is-active', i === cnAlarmIndex);
+      });
+      const linked = cnDraft.mode === 'plant';
+      cnEl('cn-mode-time').classList.toggle('is-active', !linked);
+      cnEl('cn-mode-plant').classList.toggle('is-active', linked);
+      const [hh, mm] = cnDraft.time.split(':');
+      cnEl('cn-hour-val').textContent = hh;
+      cnEl('cn-min-val').textContent = mm;
+      cnEl('cn-repeat-row').hidden = linked;
+      const linkedText = cnEl('cn-linked-text');
+      linkedText.hidden = !linked;
+      if (linked) {
+        linkedText.textContent = cnDraft.time + ' during ' + (cnDraft.plantName || 'plant') + "'s due day";
+      }
+      cnEl('cn-repeat-val').textContent = cnDraft.repeatType;
+      cnEl('cn-days-picker').hidden = cnDraft.repeatType !== 'weekly';
+      cnEl('cn-monthly-picker').hidden = cnDraft.repeatType !== 'monthly';
+      cnEl('cn-yearly-picker').hidden = cnDraft.repeatType !== 'yearly';
+      cnModal.querySelectorAll('.cn-day-btn').forEach(btn => {
+        btn.classList.toggle('is-active', cnDraft.repeatDays.includes(btn.dataset.day));
+      });
+      cnEl('cn-day-num').value = cnDraft.repeatDayNum || '';
+      cnEl('cn-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
+      cnEl('cn-year-month-val').textContent = monthNames[cnDraft.repeatMonth || 0];
+      cnEl('cn-year-day-num').value = cnDraft.repeatDayNum || '';
+      cnEl('cn-year-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
+      cnEl('cn-clear').hidden = !clockAlarms(cnClock)[cnAlarmIndex];
+    }
+
+    function selectCnAlarm(i) {
+      cnAlarmIndex = i;
+      const saved = clockAlarms(cnClock)[i];
+      cnDraft = saved ? JSON.parse(JSON.stringify(saved)) : defaultAlarm();
+      renderClockMenu();
+    }
+
+    function commitCnAlarm() {
+      if (!cnClock || !cnDraft) return;
+      clockAlarms(cnClock)[cnAlarmIndex] = JSON.parse(JSON.stringify(cnDraft));
+      // First alarm set: ask for notification permission.
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default'
+        && Notification.requestPermission) {
+        Notification.requestPermission();
+      }
+      saveGarden();
+      renderClockMenu();
+    }
+
+    function openClockMenu(clock) {
+      if (!cnModal) return;
+      closeOtherPanels('clock');
+      cnClock = clock;
+      selectCnAlarm(0);
+      cnModal.classList.remove('is-closing');
+      cnModal.classList.add('is-open');
+      cnModal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeClockMenu() {
+      if (!cnModal || !cnModal.classList.contains('is-open') || cnModal.classList.contains('is-closing')) return;
+      if (sfxSuppressNextClose) sfxSuppressNextClose = false;
+      else playSfx('close');
+      cnModal.classList.remove('is-open');
+      cnModal.classList.add('is-closing');
+      cnModal.setAttribute('aria-hidden', 'true');
+      function onAnimationEnd(e) {
+        if (e.animationName === 'ap-fall-fade-out') {
+          cnModal.classList.remove('is-closing');
+          cnModal.removeEventListener('animationend', onAnimationEnd);
+        }
+      }
+      cnModal.addEventListener('animationend', onAnimationEnd);
+    }
+
+    // Link plant: the menu closes and down arrows point
+    // at every plant (the can pick's arrows); clicking a
+    // plant links it and the menu reopens.
+    function beginLinkPick() {
+      const clock = cnClock;
+      const index = cnAlarmIndex;
+      const draft = cnDraft;
+      closeClockMenu();
+      endLinkPick();
+      const els = [];
+      pots.forEach(pot => {
+        if (!pot.classList.contains('has-plant') || pot.dataset.decor === 'true') return;
+        const ink = plantInkBox(pot);
+        const p = getPotPos(pot);
+        const potInk = potInkBox(pot);
+        const arrow = document.createElement('img');
+        arrow.classList.add('can-arrow');
+        arrow.src = 'assets/ui-arrow-down.png';
+        arrow.alt = '';
+        arrow.style.left = `calc(${p.left + potInk.left + potInk.w / 2 - 4.5}px * var(--scale))`;
+        arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + (ink ? ink.top : 0) - 3 - 11 + (Number(pot.dataset.stackDy) || 0)}px * var(--scale))`;
+        stageEl.appendChild(arrow);
+        els.push(arrow);
+      });
+      const prompt = document.createElement('div');
+      prompt.classList.add('can-prompt');
+      prompt.textContent = 'choose a plant to link';
+      const cp = getClockPos(clock);
+      prompt.style.left = `calc(${cp.left + 16}px * var(--scale))`;
+      prompt.style.top = `calc(${SLOT_ROW_TOP[cp.row] + CLOCK_INK.y - 5}px * var(--scale))`;
+      stageEl.appendChild(prompt);
+      els.push(prompt);
+      linkPickState = { clock, index, draft, els };
+    }
+
+    function endLinkPick() {
+      if (!linkPickState) return;
+      linkPickState.els.forEach(el => el.remove());
+      linkPickState = null;
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!linkPickState) return;
+      e.stopPropagation();
+    }, true);
+    document.addEventListener('click', (e) => {
+      if (!linkPickState) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const { clock, index, draft } = linkPickState;
+      endLinkPick();
+      const pot = (e.clientX || e.clientY)
+        ? potAtPoint(e.clientX, e.clientY, isInPlantZone) : null;
+      if (!pot || !pot.classList.contains('has-plant') || pot.dataset.decor === 'true') return;
+      draft.mode = 'plant';
+      draft.plantName = pot.dataset.plantName || 'plant';
+      cnClock = clock;
+      cnAlarmIndex = index;
+      cnDraft = draft;
+      commitCnAlarm();
+      openClockMenu(clock);
+      selectCnAlarm(index);
+    }, true);
+
+    if (cnModal) {
+      cnModal.querySelectorAll('.cn-alarm-tab').forEach(tab => {
+        tab.addEventListener('click', () => selectCnAlarm(Number(tab.dataset.alarm)));
+      });
+      cnEl('cn-close').addEventListener('click', closeClockMenu);
+      cnEl('cn-mode-time').addEventListener('click', () => {
+        cnDraft.mode = 'repeat';
+        commitCnAlarm();
+      });
+      cnEl('cn-mode-plant').addEventListener('click', beginLinkPick);
+      const stepTime = (part, delta) => {
+        let [h, m] = cnDraft.time.split(':').map(Number);
+        if (part === 'h') h = (h + delta + 24) % 24;
+        else m = (m + delta + 60) % 60;
+        cnDraft.time = pad2(h) + ':' + pad2(m);
+        commitCnAlarm();
+      };
+      cnEl('cn-hour-prev').addEventListener('click', () => stepTime('h', -1));
+      cnEl('cn-hour-next').addEventListener('click', () => stepTime('h', 1));
+      cnEl('cn-min-prev').addEventListener('click', () => stepTime('m', -1));
+      cnEl('cn-min-next').addEventListener('click', () => stepTime('m', 1));
+      const stepRepeat = (delta) => {
+        const i = repeatOptions.indexOf(cnDraft.repeatType);
+        cnDraft.repeatType = repeatOptions[(i + delta + repeatOptions.length) % repeatOptions.length];
+        commitCnAlarm();
+      };
+      cnEl('cn-repeat-prev').addEventListener('click', () => stepRepeat(-1));
+      cnEl('cn-repeat-next').addEventListener('click', () => stepRepeat(1));
+      cnModal.querySelectorAll('.cn-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const day = btn.dataset.day;
+          cnDraft.repeatDays = cnDraft.repeatDays.includes(day)
+            ? cnDraft.repeatDays.filter(d => d !== day)
+            : [...cnDraft.repeatDays, day];
+          commitCnAlarm();
+        });
+      });
+      const dayNumChanged = (input) => {
+        const v = parseInt(input.value, 10);
+        cnDraft.repeatDayNum = isNaN(v) ? 1 : Math.max(1, Math.min(31, v));
+        commitCnAlarm();
+      };
+      cnEl('cn-day-num').addEventListener('change', (e) => dayNumChanged(e.target));
+      cnEl('cn-year-day-num').addEventListener('change', (e) => dayNumChanged(e.target));
+      const stepMonth = (delta) => {
+        cnDraft.repeatMonth = ((cnDraft.repeatMonth || 0) + delta + 12) % 12;
+        commitCnAlarm();
+      };
+      cnEl('cn-year-month-prev').addEventListener('click', () => stepMonth(-1));
+      cnEl('cn-year-month-next').addEventListener('click', () => stepMonth(1));
+      cnEl('cn-clear').addEventListener('click', () => {
+        clockAlarms(cnClock)[cnAlarmIndex] = null;
+        cnDraft = defaultAlarm();
+        saveGarden();
+        renderClockMenu();
+      });
+    }
+
+    // Firing: checked every 15 seconds; an alarm fires
+    // once per day at its minute when its repeat rule
+    // matches today, or its linked plant is due today.
+    function alarmDueToday(alarm, today) {
+      if (alarm.mode === 'plant') {
+        const pot = pots.find(p => p.classList.contains('has-plant')
+          && p.dataset.decor !== 'true'
+          && (p.dataset.plantName || '') === alarm.plantName);
+        return !!pot && isDueOn(pot, today);
+      }
+      return isDueOn({
+        dataset: {
+          repeatType: alarm.repeatType,
+          repeatDays: JSON.stringify(alarm.repeatDays || []),
+          repeatDayNum: String(alarm.repeatDayNum || 1),
+          repeatMonth: String(alarm.repeatMonth || 0),
+        },
+      }, today);
+    }
+
+    function checkClockAlarms(now) {
+      now = now || new Date();
+      const hhmm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+      const dateStr = getLocalDateStr(now);
+      let fired = {};
+      fired = lsGet('hg.alarmFired.v1') || {};
+      let changed = false;
+      clocks.forEach(clock => {
+        clockAlarms(clock).forEach((alarm, i) => {
+          if (!alarm || alarm.time !== hhmm) return;
+          const key = (clock.dataset.clockId || '') + ':' + i;
+          if (fired[key] === dateStr) return;
+          if (!alarmDueToday(alarm, now)) return;
+          fired[key] = dateStr;
+          changed = true;
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            const body = alarm.mode === 'plant'
+              ? alarm.plantName + ' is due today'
+              : 'Reminder for ' + alarm.time;
+            new Notification('Habits Garden', { body });
+          }
+        });
+      });
+      if (changed) {
+        lsSet('hg.alarmFired.v1', fired);
+      }
+    }
+    setInterval(() => checkClockAlarms(), 15000);
+
 
     // ---------- The shop ----------
     // The stock: the pots tab sells every pot design (the
@@ -12455,9 +13505,8 @@ document.body.innerHTML = HG_MARKUP;
     // The "stackable" tag (his word): items tagged
     // stackable can have other items put on top of them,
     // and the top item rides along when the bottom one
-    // moves. Nothing is stackable yet — tag a kind here
-    // to turn it on for that item.
-    const STACKABLE_KINDS = new Set([]);
+    // moves. The clock is stackable (his word).
+    const STACKABLE_KINDS = new Set(['clock']);
     function isStackable(kind) {
       return STACKABLE_KINDS.has(kind);
     }
@@ -12471,6 +13520,7 @@ document.body.innerHTML = HG_MARKUP;
       candleshort: 'A decorative candle',
       banner: 'A triangle banner.',
       hanging: 'A hanging plant.',
+      lamp: 'A lamp.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -12522,6 +13572,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
+        { kind: 'lamp', id: 'lamp', src: 'assets/lamp1.png', h: 32, inkLeft: 9, inkTop: 13, inkW: 14, inkH: 19, price: 3, priceFont: 8 },
       ];
     }
 
@@ -12756,6 +13807,14 @@ document.body.innerHTML = HG_MARKUP;
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
         const shortCandle = addShortCandle();
         if (!shortCandle) return false; // both shelves are full
+        spendDew(item.price);
+        updateDewDrops(); // the pill count drops at once
+        saveGarden();
+        return true;
+      } else if (item.kind === 'lamp') {
+        if (collectedDewTotal() < item.price) return false; // not enough of today's dew
+        const lamp = addLamp();
+        if (!lamp) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
@@ -14706,11 +15765,13 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || bannerDragState || hangingDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
-        || shopModal.classList.contains('is-open'));
+        || shopModal.classList.contains('is-open')
+        || (cnModal && cnModal.classList.contains('is-open'))
+        || linkPickState);
     }
 
     // ---------- Hover name tag ----------
@@ -15510,6 +16571,8 @@ document.body.innerHTML = HG_MARKUP;
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         endCanTarget();
+        endLinkPick();
+        closeClockMenu();
         closeModal();
         closePlantDetailsModal();
       }
