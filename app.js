@@ -5619,6 +5619,22 @@ document.body.innerHTML = HG_MARKUP;
     function shelfSpotFree(ink, left, row, exceptEl) {
       const a0 = left + ink.x + 1;
       const a1 = left + ink.x + ink.w - 1;
+      // A rider blocks nothing on the shelf, but riders
+      // sharing a carrier block each other (several can
+      // sit on one carrier, his word): a stacked item's
+      // candidate spot must clear its sibling riders.
+      if (exceptEl && exceptEl.dataset.stackedOn) {
+        const carrier = carrierById(exceptEl.dataset.stackedOn);
+        if (carrier) {
+          for (const sib of ridersOf(carrier)) {
+            if (sib === exceptEl) continue;
+            const sp = shelfItemPos(sib);
+            if (sp.row !== row) continue;
+            const si = riderInk(sib);
+            if (a0 < sp.left + si.x + si.w - 1 && sp.left + si.x + 1 < a1) return false;
+          }
+        }
+      }
       const hit = (el, elLeft, elRow, elInk) =>
         el !== exceptEl && !el.dataset.stackedOn && elRow === row
         && !(el.dataset.underShelf && exceptEl
@@ -10110,7 +10126,7 @@ document.body.innerHTML = HG_MARKUP;
       // order above), at their saved slide offset.
       for (const [el, kind, idx, dx] of pendingStacks) {
         const carrier = kind === 'clock' ? clocks[idx] : shelfs[idx];
-        if (carrier && carrier !== el && !riderOf(carrier)) {
+        if (carrier && carrier !== el) {
           stackOnCarrier(el, carrier, dx || 0);
         }
       }
@@ -11234,10 +11250,9 @@ document.body.innerHTML = HG_MARKUP;
         ? (row === 'top' ? '4' : '14')
         : clock.dataset.underShelf ? (row === 'top' ? '4' : '14')
         : (row === 'top' ? '3' : '13');
-      // A rider stacked on top rides along at its
-      // slide offset (his word).
-      const rider = riderOf(clock);
-      if (rider) {
+      // Riders stacked on top ride along at their
+      // slide offsets (his word).
+      for (const rider of ridersOf(clock)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
         rider.style.zIndex = clock.dataset.stackedOn
           ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
@@ -11402,8 +11417,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function removeClock(clock) {
-      const rider = riderOf(clock);
-      if (rider) unstackItem(rider); // stands where it was
+      for (const rider of ridersOf(clock)) unstackItem(rider); // stand where they were
       const i = clocks.indexOf(clock);
       if (i >= 0) clocks.splice(i, 1);
       clock.remove();
@@ -13357,10 +13371,9 @@ document.body.innerHTML = HG_MARKUP;
       shelf.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shelf.dataset.stackDy) || 0)}px * var(--scale))`;
       shelf.style.zIndex = shelf.dataset.stackedOn
         ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
-      // A rider stacked on top rides along at its
-      // slide offset (his word).
-      const rider = riderOf(shelf);
-      if (rider) {
+      // Riders stacked on top ride along at their
+      // slide offsets (his word).
+      for (const rider of ridersOf(shelf)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
         rider.style.zIndex = shelf.dataset.stackedOn
           ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
@@ -13483,8 +13496,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function removeShelf(shelf) {
-      const rider = riderOf(shelf);
-      if (rider) unstackItem(rider); // stands where it was
+      for (const rider of ridersOf(shelf)) unstackItem(rider); // stand where they were
       for (const el of underItemsOf(shelf)) clearUnder(el); // stand where they were
       const i = shelfs.indexOf(shelf);
       if (i >= 0) shelfs.splice(i, 1);
@@ -13740,15 +13752,17 @@ document.body.innerHTML = HG_MARKUP;
     // ---------- Stacking on a carrier (his word) ----------
     // A shelf item dropped on a stackable carrier (the
     // clock, the shelf) sits on top of it: its box
-    // bottom rests on the carrier ink's top, one rider
-    // per carrier. The rider may slide sideways along
+    // bottom rests on the carrier ink's top, and
+    // several riders can share one carrier (his word)
+    // so long as they don't overlap each other. The
+    // rider may slide sideways along
     // the carrier (his word) so long as at least half
     // its hitbox width stays over the carrier's hitbox;
     // past that it unstacks and drags normally. The
     // slide offset (dataset.stackDx, from the carrier's
     // left) persists in the bundle. Moving the carrier
-    // carries the rider at its offset; deleting the
-    // carrier leaves the rider standing in place. The
+    // carries every rider at its offset; deleting the
+    // carrier leaves the riders standing in place. The
     // rider keeps the carrier's row plus a vertical
     // offset (dataset.stackDy) applied in its set*Pos.
     // A carrier can itself ride another carrier (a
@@ -13777,14 +13791,61 @@ document.body.innerHTML = HG_MARKUP;
     function carrierPos(carrier) {
       return carrier.classList.contains('clock') ? getClockPos(carrier) : getShelfPos(carrier);
     }
-    function riderOf(carrier) {
+    function ridersOf(carrier) {
       const id = carrier.classList.contains('clock')
         ? carrier.dataset.clockId : carrier.dataset.shelfId;
-      if (!id) return null;
+      if (!id) return [];
+      const out = [];
       for (const list of shelfLists()) {
-        for (const el of list) if (el.dataset.stackedOn === id) return el;
+        for (const el of list) if (el.dataset.stackedOn === id) out.push(el);
       }
-      return null;
+      return out;
+    }
+    function riderOf(carrier) {
+      return ridersOf(carrier)[0] || null;
+    }
+    // Does the item at this left overlap a sibling rider
+    // already on the carrier? Intervals shrunk 1 unit
+    // per side, the blocking convention.
+    function riderOverlapsSibling(el, left, carrier) {
+      const ri = riderInk(el);
+      const a0 = left + ri.x + 1;
+      const a1 = left + ri.x + ri.w - 1;
+      for (const sib of ridersOf(carrier)) {
+        if (sib === el) continue;
+        const sp = shelfItemPos(sib);
+        const si = riderInk(sib);
+        if (a0 < sp.left + si.x + si.w - 1 && sp.left + si.x + 1 < a1) return true;
+      }
+      return false;
+    }
+    // The nearest left to the desired one where the item
+    // sits on the carrier without overlapping a sibling
+    // rider — sliding stops at the sibling instead of
+    // passing through it, so the boundary on the side
+    // the item came from wins. Null when the carrier
+    // has no room for it at all.
+    function clampRiderLeft(el, left, row, carrier) {
+      if (!riderOverlapsSibling(el, left, carrier)) return left;
+      const ri = riderInk(el);
+      const from = shelfItemPos(el).left;
+      const candidates = [];
+      for (const sib of ridersOf(carrier)) {
+        if (sib === el) continue;
+        const sp = shelfItemPos(sib);
+        const si = riderInk(sib);
+        candidates.push(sp.left + si.x + 1 - (ri.x + ri.w - 1)); // just left of sib
+        candidates.push(sp.left + si.x + si.w - 1 - (ri.x + 1)); // just right of sib
+      }
+      const ok = candidates.filter(c =>
+        stackQualifies(el, c, row, carrier) && !riderOverlapsSibling(el, c, carrier));
+      if (!ok.length) return null;
+      ok.sort((a, b) => {
+        const sideA = (a - from) * (left - from) < 0 ? 1 : 0;
+        const sideB = (b - from) * (left - from) < 0 ? 1 : 0;
+        return sideA - sideB || Math.abs(a - left) - Math.abs(b - left);
+      });
+      return ok[0];
     }
     // The rider's grab hitbox (x/w inside its box).
     function riderInk(el) {
@@ -13837,8 +13898,9 @@ document.body.innerHTML = HG_MARKUP;
       const cp = carrierPos(carrier);
       setShelfItemPos(el, cp.left + (dx || 0), cp.row);
       el.style.zIndex = cp.row === 'top' ? '4' : '14'; // just above the carrier
-      const grand = riderOf(el); // a carrier riding a carrier
-      if (grand) grand.style.zIndex = cp.row === 'top' ? '5' : '15';
+      for (const grand of ridersOf(el)) { // a carrier riding a carrier
+        grand.style.zIndex = cp.row === 'top' ? '5' : '15';
+      }
     }
     function unstackItem(el) {
       if (!el.dataset.stackedOn) return;
@@ -13857,18 +13919,20 @@ document.body.innerHTML = HG_MARKUP;
         el.dataset.stackDx = String(left - carrierPos(carrier).left);
       }
     }
-    // The free stackable carrier the item could stack
-    // on at this spot, or null. The item itself doesn't
-    // count as the carrier's rider (a rider dragged
-    // back over its own carrier can re-stack), and its
-    // own carrier wins over any other.
-    function stackSnapCarrier(el, left, row) {
+    // The stackable carrier the item could stack on at
+    // this spot, or null. Several riders can share a
+    // carrier, but they may not overlap each other, so
+    // a spot over a sibling rider doesn't count (the
+    // item itself is not its own sibling). Its own
+    // carrier wins over any other. With ignoreOverlap
+    // the geometric carrier is returned anyway, so the
+    // drag can clamp beside the sibling or show blocked.
+    function stackSnapCarrier(el, left, row, ignoreOverlap) {
       let best = null;
       const consider = (carrier, kind) => {
         if (carrier === el || !isStackable(kind)) return;
         if (!stackQualifies(el, left, row, carrier)) return;
-        const rider = riderOf(carrier);
-        if (rider && rider !== el) return;
+        if (!ignoreOverlap && riderOverlapsSibling(el, left, carrier)) return;
         if (el.dataset.stackedOn && carrierId(carrier) === el.dataset.stackedOn) best = carrier;
         else if (!best) best = carrier;
       };
@@ -14032,18 +14096,25 @@ document.body.innerHTML = HG_MARKUP;
         el.classList.toggle('is-blocked', !spotFree(left, row, el));
         if (el.classList.contains('is-blocked')) delete el.dataset.underShelf;
       } else if (own && stackQualifies(el, left, row, own)) {
-        el.dataset.stackDx = String(left - carrierPos(own).left);
+        // Sliding stops at a sibling rider instead of
+        // overlapping it.
+        const clamped = clampRiderLeft(el, left, row, own);
+        const slideLeft = clamped === null ? shelfItemPos(el).left : clamped;
+        el.dataset.stackDx = String(slideLeft - carrierPos(own).left);
         el.dataset.stackDy = String(carrierInk(own).y - 32);
-        setPos(el, left, row);
+        setPos(el, slideLeft, row);
         el.classList.remove('is-blocked');
       } else {
         if (own) unstackItem(el); // slid off its carrier
         delete el.dataset.underShelf;
-        const carrier = stackSnapCarrier(el, left, row);
+        const carrier = stackSnapCarrier(el, left, row, true);
         if (carrier) {
+          // Snap beside any riders already up there; a
+          // carrier with no room shows blocked instead.
+          const clamped = clampRiderLeft(el, left, row, carrier);
           el.dataset.stackDy = String(carrierInk(carrier).y - 32);
-          setPos(el, left, row);
-          el.classList.remove('is-blocked');
+          setPos(el, clamped === null ? left : clamped, row);
+          el.classList.toggle('is-blocked', clamped === null);
         } else {
           delete el.dataset.stackDy;
           setPos(el, left, row);
@@ -14066,7 +14137,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       if (state.wasStackedOn) {
         const carrier = carrierById(state.wasStackedOn);
-        if (carrier && (!riderOf(carrier) || riderOf(carrier) === el)) {
+        if (carrier) {
           stackOnCarrier(el, carrier, state.origPos.left - carrierPos(carrier).left);
           return;
         }
@@ -14091,16 +14162,18 @@ document.body.innerHTML = HG_MARKUP;
       if (si >= 0) return { stackedOnShelf: si, stackDx: dx };
       return {};
     }
-    // Lift a carrier's rider chain with it while it
-    // drags (glued on top, his word).
+    // Lift a carrier's riders (and theirs, recursively)
+    // with it while it drags (glued on top, his word).
     function liftRiderChain(carrier) {
       let z = 51;
-      let rider = riderOf(carrier);
-      while (rider) {
-        rider.style.zIndex = z++;
-        rider.classList.add('is-rider-lifted');
-        rider = riderOf(rider);
-      }
+      const lift = (el) => {
+        for (const rider of ridersOf(el)) {
+          rider.style.zIndex = z++;
+          rider.classList.add('is-rider-lifted');
+          lift(rider);
+        }
+      };
+      lift(carrier);
     }
     function unliftRiders() {
       stageEl.querySelectorAll('.is-rider-lifted')
@@ -14641,7 +14714,7 @@ document.body.innerHTML = HG_MARKUP;
         if (groupCarriedRider(state, item)) continue; // the carrier carries it back
         if (item.wasStackedOn && !marqueeIsWall(item.kind)) {
           const carrier = carrierById(item.wasStackedOn);
-          if (carrier && (!riderOf(carrier) || riderOf(carrier) === item.el)) {
+          if (carrier) {
             stackOnCarrier(item.el, carrier, item.orig.left - carrierPos(carrier).left);
             continue;
           }
