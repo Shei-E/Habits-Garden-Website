@@ -13646,7 +13646,7 @@ document.body.innerHTML = HG_MARKUP;
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
       can: 'A watering can for when you forget to water your plants. Click the watering can and select a plant to mark the most recent due date as watered.',
-      clock: 'A clock that displays the time.',
+      clock: 'An alarm clock. Click to set notifications for your plants',
       candle: 'A decorative candle',
       candleshort: 'A decorative candle',
       banner: 'A triangle banner.',
