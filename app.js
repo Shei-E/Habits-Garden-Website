@@ -2228,6 +2228,25 @@ body {
   left: calc(4px * var(--scale));
 }
 
+/* The seat drop scales with the plant on the small pots
+   (the generic small-pot bottoms above would otherwise
+   outrank the dorado/dracaena rules and lose it). */
+.ap-carousel-track.is-small-pot .ap-plant--dorado .ap-plant-sprite {
+  bottom: calc(3px * var(--scale));
+}
+
+.ap-carousel-track.is-smaller-pot .ap-plant--dorado .ap-plant-sprite {
+  bottom: calc(3px * var(--scale));
+}
+
+.ap-carousel-track.is-small-pot .ap-plant--dracaena .ap-plant-sprite {
+  bottom: calc(3.5px * var(--scale));
+}
+
+.ap-carousel-track.is-smaller-pot .ap-plant--dracaena .ap-plant-sprite {
+  bottom: calc(3.75px * var(--scale));
+}
+
 .ap-plant-pot {
   position: absolute;
   left: 0;
@@ -2442,6 +2461,43 @@ body {
 .pot.pot--blue-smallest .pot-plant[src*="dracaena"],
 .pot.pot--grey-smallest .pot-plant[src*="dracaena"] {
   margin-left: calc(0.25px * var(--scale));
+}
+
+/* The seat drop scales with the plant too, like the
+   dracaena's side shift above: unscaled, a dorado on a
+   smallest pot dropped the full 8 and its leaves hung
+   below the pot's bottom (over the shelf board when
+   stacked), and the dracaena likewise sat too low. */
+.pot.pot--white-smaller .pot-plant[src*="dorado"],
+.pot.pot--orange-smaller .pot-plant[src*="dorado"],
+.pot.pot--yellow-smaller .pot-plant[src*="dorado"],
+.pot.pot--blue-smaller .pot-plant[src*="dorado"],
+.pot.pot--grey-smaller .pot-plant[src*="dorado"] {
+  margin-bottom: calc(-6px * var(--scale));
+}
+
+.pot.pot--white-smallest .pot-plant[src*="dorado"],
+.pot.pot--orange-smallest .pot-plant[src*="dorado"],
+.pot.pot--yellow-smallest .pot-plant[src*="dorado"],
+.pot.pot--blue-smallest .pot-plant[src*="dorado"],
+.pot.pot--grey-smallest .pot-plant[src*="dorado"] {
+  margin-bottom: calc(-4px * var(--scale));
+}
+
+.pot.pot--white-smaller .pot-plant[src*="dracaena"],
+.pot.pot--orange-smaller .pot-plant[src*="dracaena"],
+.pot.pot--yellow-smaller .pot-plant[src*="dracaena"],
+.pot.pot--blue-smaller .pot-plant[src*="dracaena"],
+.pot.pot--grey-smaller .pot-plant[src*="dracaena"] {
+  margin-bottom: calc(-5.25px * var(--scale));
+}
+
+.pot.pot--white-smallest .pot-plant[src*="dracaena"],
+.pot.pot--orange-smallest .pot-plant[src*="dracaena"],
+.pot.pot--yellow-smallest .pot-plant[src*="dracaena"],
+.pot.pot--blue-smallest .pot-plant[src*="dracaena"],
+.pot.pot--grey-smallest .pot-plant[src*="dracaena"] {
+  margin-bottom: calc(-3.5px * var(--scale));
 }
 
 .pot.pot--white .pot-plant {
@@ -5467,6 +5523,23 @@ document.body.innerHTML = HG_MARKUP;
     // image, and the image itself is offset by the .pot-plant
     // CSS left for the pot's size, plus the bud / peace-lily
     // centring nudges (which scale with the plant).
+    // How far a plant's ink sits below the usual seat, in
+    // design units: dorado 8, dracaena 6 net (its 7-unit
+    // seat drop minus the 1 unit of air under its ink),
+    // scaled with the plant on the smaller pots, matching
+    // the .pot-plant margin-bottom rules. Every anchor
+    // computed from the seat (ink box, dew icon/scatter)
+    // subtracts/adds this, so the lowered plants' effects
+    // sit on the plant instead of floating a seat-drop
+    // above it.
+    function plantSeatShift(pot) {
+      const src = plantSpriteSrc(pot);
+      const pScale = plantRenderScale(pot);
+      if (src.includes('dorado')) return 8 * pScale;
+      if (src.includes('dracaena')) return 6 * pScale;
+      return 0;
+    }
+
     function plantInkBox(pot) {
       if (!pot.classList.contains('has-plant')) return null;
       const src = plantSpriteSrc(pot);
@@ -5477,13 +5550,7 @@ document.body.innerHTML = HG_MARKUP;
       if (src.includes('bud')) imgLeft += 0.5 * pScale;
       if (src.includes('peace-lily')) imgLeft -= 1 * pScale;
       if (src.includes('dracaena')) imgLeft += 0.5 * pScale;
-      // Dorado renders 8 units lower than usual (see the
-      // .pot-plant[src*="dorado"] rule), so its ink box sits
-      // 8 units lower too; the dracaena likewise sits 7 lower,
-      // minus the 1 unit of air its sprite keeps under its ink.
-      let topShift = 0;
-      if (src.includes('dorado')) topShift = 8;
-      else if (src.includes('dracaena')) topShift = 6;
+      const topShift = plantSeatShift(pot);
       return {
         left: imgLeft + ink.left * pScale,
         top: POT_SIZE - seat - ink.h * pScale + topShift,
@@ -7569,7 +7636,7 @@ document.body.innerHTML = HG_MARKUP;
       if (pot._dewEffectEl) { pot._dewEffectEl.remove(); pot._dewEffectEl = null; }
       if (!show) return;
 
-      const seat = getPotSprite(pot).h;
+      const seat = getPotSprite(pot).h - plantSeatShift(pot);
       const ink = plantInkSize(pot);
       const pScale = plantRenderScale(pot);
 
@@ -7783,7 +7850,7 @@ document.body.innerHTML = HG_MARKUP;
     function animateDewScatterOut(pot, effect) {
       const drops = Array.from(effect.children || []);
       if (!drops.length || typeof drops[0].animate !== 'function') { effect.remove(); return; }
-      const seat = getPotSprite(pot).h;
+      const seat = getPotSprite(pot).h - plantSeatShift(pot);
       const ink = plantInkSize(pot);
       const pScale = plantRenderScale(pot);
       const centreX = 16;
