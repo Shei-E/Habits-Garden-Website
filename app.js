@@ -3314,7 +3314,7 @@ body {
   width: calc(2.5px * var(--scale));
   height: calc(2.5px * var(--scale));
   background: #fff;
-  border: calc(0.5px * var(--scale)) solid #8b7367;
+  border: calc(0.75px * var(--scale)) solid #8b7367;
   box-sizing: border-box;
   z-index: 67;
   touch-action: none;
@@ -3931,6 +3931,13 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+/* No top transition while resizing: height changes
+   instantly, so a lagging top would make the feet
+   dip below the row and settle back (his word:
+   the bottom of the feet don't move). */
+.shelf-item.is-resizing {
+  transition: none;
 }
 .shelf-item.is-dragging {
   z-index: 50;
@@ -14812,6 +14819,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getShelfPos(shelf),
         origW: shelfW(shelf), origH: shelfH(shelf),
       };
+      shelf.classList.add('is-resizing');
       try { stageEl.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
       e.preventDefault();
     }
@@ -14863,6 +14871,7 @@ document.body.innerHTML = HG_MARKUP;
       const state = shelfResizeState;
       shelfResizeState = null;
       const shelf = state.shelf;
+      shelf.classList.remove('is-resizing');
       if (cancelled) {
         applyShelfSize(shelf, state.origPos.left, state.origW, state.origH);
       } else if (state.moved) {
