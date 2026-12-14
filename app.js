@@ -3971,7 +3971,7 @@ body {
   left: calc(11px * var(--scale));
 }
 /* Shelves on the shelf (his word): a stackable shelf
-   item like the clock. His shelfshelf.png is a 48x32
+   item like the clock. His shelf-shelf.png is a 48x32
    sprite (ink 28x5 at (10,27)) shown at x1; its size
    is adjustable (see shelfW/shelfH). */
 .shelf-item {
@@ -4010,7 +4010,7 @@ body {
   height: calc(var(--shelf-ink-h, 6px) * var(--scale));
   outline: 2px dashed #e05656;
 }
-/* The taller second shelf (his shelfshelf2.png, ink
+/* The taller second shelf (his shelf-shelf2.png, ink
    20x14 at (14,18), also 48 wide). */
 /* Board and legs are separate layers (his word):
    vertical resize grows/shrinks only the legs, the
@@ -4029,7 +4029,7 @@ body {
   position: absolute;
   top: 0;
   height: 100%;
-  background-image: url("assets/shelfshelf.png");
+  background-image: url("assets/shelf-shelf.png");
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -4038,7 +4038,7 @@ body {
   pointer-events: none;
 }
 .shelf-item.is-variant2 .shelf-slice {
-  background-image: url("assets/shelfshelf2.png");
+  background-image: url("assets/shelf-shelf2.png");
 }
 .shelf-item.is-variant2.is-dragging.is-blocked::after {
   left: calc(var(--shelf-ink-x, 14px) * var(--scale));
@@ -13543,8 +13543,8 @@ document.body.innerHTML = HG_MARKUP;
     // clock, minus the function — a plain click does
     // nothing — and stackable like the clock: items
     // dropped on it sit on top and slide along it. His
-    // shelfshelf.png is a 48x32 sprite (ink 28x6 at
-    // (10,26)) shown at x1; shelfshelf2.png likewise
+    // shelf-shelf.png is a 48x32 sprite (ink 28x6 at
+    // (10,26)) shown at x1; shelf-shelf2.png likewise
     // 48x32 (ink 20x14 at (14,18)).
     const SHELF_INK = { x: 10, y: 26, w: 28, h: 6 };
     const SHELF2_INK = { x: 14, y: 18, w: 20, h: 14 };
@@ -16197,8 +16197,8 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
-        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 26, inkW: 28, inkH: 6, price: 7, priceFont: 8 },
-        { kind: 'shelf2', id: 'shelf2', src: 'assets/shelfshelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelf-shelf.png', h: 32, inkLeft: 2, inkTop: 26, inkW: 28, inkH: 6, price: 7, priceFont: 8 },
+        { kind: 'shelf2', id: 'shelf2', src: 'assets/shelf-shelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
       ];
     }
 
