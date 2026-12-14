@@ -12949,6 +12949,7 @@ document.body.innerHTML = HG_MARKUP;
         armLampClickSuppression();
         closePlantDetailsModal();
         lamp.classList.add('is-dragging');
+        if (lamp._glowEl) lamp._glowEl.style.display = 'none';
         lamp.style.zIndex = 50;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
@@ -12991,6 +12992,7 @@ document.body.innerHTML = HG_MARKUP;
         if (state.moved) closePlantDetailsModal();
       }
       lamp.classList.remove('is-dragging', 'is-blocked');
+      if (lamp._glowEl) lamp._glowEl.style.display = '';
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
         if (state.moved) restoreDragOrigin(lamp, state, setLampPos);
