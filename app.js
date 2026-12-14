@@ -12814,7 +12814,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
       const dy = Number(lamp.dataset.stackDy) || 0;
-      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 25 : 10)}px * var(--scale))`;
+      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 26 : 9)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 17}px * var(--scale))`;
     }
 
