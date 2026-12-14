@@ -5793,6 +5793,22 @@ document.body.innerHTML = HG_MARKUP;
     // sits off-centre, like the lamp's stem.) A rider
     // stacked on a clock sits above the shelf and blocks
     // nothing; nor does its clock block the rider.
+    // The layer an item blocks on (his word): row,
+    // on a carrier, and in front of a shelf are
+    // different layers even at the same height — a
+    // front item (z14) stands over a row item (z13)
+    // at stackDy 0, and in front of a stacked shelf
+    // over a rider on the host board at stackDy -6.
+    // Height still separates levels within a layer:
+    // riders on boards at different heights, front
+    // items at different surfaces. Only items on
+    // the same layer at the same height block.
+    function blockLevel(el) {
+      if (!el) return 'row:0';
+      const kind = el.dataset.stackedOn ? 'on'
+        : el.dataset.underShelf ? 'front' : 'row';
+      return kind + ':' + effectiveStackDy(el);
+    }
     function shelfSpotFree(ink, left, row, exceptEl) {
       const a0 = left + ink.x + 1;
       const a1 = left + ink.x + ink.w - 1;
@@ -5812,14 +5828,14 @@ document.body.innerHTML = HG_MARKUP;
           }
         }
       }
-      // Items block only at their own surface level:
-      // a rider on a shelf (raised stackDy) blocks
-      // nothing on the row, but blocks an item
-      // standing in front of a shelf stacked on that
-      // shelf — they share the host board. The host
-      // chain of a front item (its shelf, and the
-      // carrier that shelf rides) never blocks it.
-      const levelDy = exceptEl ? effectiveStackDy(exceptEl) : 0;
+      // Items block only on their own layer (see
+      // blockLevel): moving an item off a shelf item
+      // to the bottom, it can stand in front of an
+      // item on the shelf — front layer over the
+      // on-carrier and row layers. The host chain
+      // of a front item (its shelf, and the carrier
+      // that shelf rides) never blocks it either.
+      const level = blockLevel(exceptEl);
       const exemptCarriers = new Set();
       if (exceptEl && exceptEl.dataset.stackedOn) {
         exemptCarriers.add(exceptEl.dataset.stackedOn);
@@ -5834,7 +5850,7 @@ document.body.innerHTML = HG_MARKUP;
         }
       }
       const hit = (el, elLeft, elRow, elInk) =>
-        el !== exceptEl && effectiveStackDy(el) === levelDy && elRow === row
+        el !== exceptEl && blockLevel(el) === level && elRow === row
         && !(el.dataset.underShelf && exceptEl
           && exceptEl.dataset.shelfId === el.dataset.underShelf)
         && a0 < elLeft + elInk.x + elInk.w - 1
@@ -14785,6 +14801,11 @@ document.body.innerHTML = HG_MARKUP;
       for (const list of shelfLists()) {
         for (const el of list) {
           if (el === shelf || el.dataset.stackedOn) continue;
+          // Other layers never block the shelf: a
+          // front item of another shelf stands over
+          // it, a rider above it. Only same-layer
+          // items must be adoptable in front.
+          if (blockLevel(el) !== blockLevel(shelf)) continue;
           const pos = shelfItemPos(el);
           if (pos.row !== row) continue;
           const ri = riderInk(el);
@@ -15655,7 +15676,7 @@ document.body.innerHTML = HG_MARKUP;
     function groupBlockedAt(state, dx, dy, rowDelta) {
       const inGroup = new Set(state.items.map(it => it.el));
       const others = marqueeAllItems().filter(it =>
-        !marqueeIsWall(it.kind) && !inGroup.has(it.el) && !it.el.dataset.stackedOn);
+        !marqueeIsWall(it.kind) && !inGroup.has(it.el));
       for (const item of state.items) {
         if (marqueeIsWall(item.kind) || groupCarriedRider(state, item)) continue;
         const pos = groupTargetPos(state, item, dx, dy, rowDelta);
@@ -15663,6 +15684,10 @@ document.body.innerHTML = HG_MARKUP;
         const a0 = pos.left + ink.x + 1;
         const a1 = pos.left + ink.x + ink.w - 1;
         for (const other of others) {
+          // Different layers never block (his word):
+          // row, on-carrier and front items overlap
+          // freely across layers, as in shelfSpotFree.
+          if (blockLevel(other.el) !== blockLevel(item.el)) continue;
           if (item.el.dataset.underShelf
             && other.el.dataset.shelfId === item.el.dataset.underShelf) continue;
           if (other.el.dataset.underShelf
