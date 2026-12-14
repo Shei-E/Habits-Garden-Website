@@ -3828,8 +3828,8 @@ body {
    wick with its bottom on the wick's top. */
 .candle-flame {
   position: absolute;
-  width: calc(2.5px * var(--scale));
-  height: calc(2.5px * var(--scale));
+  width: calc(5px * var(--scale));
+  height: calc(5px * var(--scale));
   background-image: url("assets/flame.png");
   background-size: calc(40px * var(--scale)) calc(16px * var(--scale));
   background-position: calc(0px * var(--scale)) calc(-11px * var(--scale));
@@ -10717,7 +10717,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return; // a candle is just decoration
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return; // a shelf is just decoration
+        if (selectShelfForAdjust(e)) return; // clicking a shelf selects it for adjustment
         if (bannerAtPoint(e.clientX, e.clientY)) return; // a banner is just decoration
         if (hangingAtPoint(e.clientX, e.clientY)) return; // a hanging plant is just decoration
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -11464,8 +11464,8 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
+        if (selectShelfForAdjust(e)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -11828,7 +11828,7 @@ document.body.innerHTML = HG_MARKUP;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -12169,7 +12169,7 @@ document.body.innerHTML = HG_MARKUP;
         // the shortCandle's clear canvas takes the click instead.
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
@@ -12651,7 +12651,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -13006,7 +13006,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         const can = canAtPoint(e.clientX, e.clientY);
         if (can) { beginCanTarget(can); return; }
         const bin = binAtPoint(e.clientX, e.clientY);
@@ -13179,7 +13179,7 @@ document.body.innerHTML = HG_MARKUP;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         if (bannerAtPoint(e.clientX, e.clientY)) return;
         if (hangingAtPoint(e.clientX, e.clientY)) return;
         const can = canAtPoint(e.clientX, e.clientY);
@@ -13671,13 +13671,13 @@ document.body.innerHTML = HG_MARKUP;
         if (suppressShelfClick) return; // the tail of a drag, not a click
         const isKeyboard = (!e.clientX && !e.clientY);
         if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
-        if (isKeyboard) return; // a shelf is just decoration
+        if (isKeyboard) { setMarqueeSelection([shelf]); return; }
         // Route the click to whatever's artwork was
         // actually clicked, like the clocks do: the
         // shelf itself does nothing, a can, bin or plant
         // under the shelf's clear canvas takes the click
         // instead.
-        if (shelfAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (shortCandleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
@@ -14598,6 +14598,14 @@ document.body.innerHTML = HG_MARKUP;
     function clearMarqueeSelection() {
       if (!marqueeSelection.size && !marqueeOverlayEls.length) return;
       setMarqueeSelection([]);
+    }
+    // Clicking a shelf selects it alone (his word), so
+    // its resize handles appear without a marquee drag.
+    function selectShelfForAdjust(e) {
+      const shelf = shelfAtPoint(e.clientX, e.clientY);
+      if (!shelf) return false;
+      setMarqueeSelection([shelf]);
+      return true;
     }
     function marqueeSelectRect(rect) {
       const hits = marqueeAllItems()
