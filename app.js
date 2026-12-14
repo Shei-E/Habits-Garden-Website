@@ -1922,7 +1922,7 @@ body {
   z-index: 2;
 }
 .cn-clear[hidden] { display: none !important; }
-.cn-link-btn { color: #000; }
+.cn-link-btn { }
 .cn-link-btn[hidden] { display: none !important; }
 .cn-time-input {
   font-family: "Tiny5", monospace;
@@ -13240,6 +13240,7 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-year-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
       cnEl('cn-link-btn').hidden = !linked;
       cnEl('cn-link-btn').textContent = cnDraft.plantName ? 'relink' : 'click to link';
+      cnEl('cn-link-btn').style.color = cnDraft.plantName ? '' : '#000';
       cnEl('cn-clear').hidden = !clockAlarms(cnClock)[cnAlarmIndex];
     }
 
