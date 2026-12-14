@@ -1902,15 +1902,15 @@ body {
 }
 .cn-linked-text {
   position: absolute;
-  left: calc(23px * var(--scale));
-  top: calc(69px * var(--scale));
+  left: calc(152px * var(--scale));
+  top: calc(57px * var(--scale));
   margin: 0;
   font-family: "Tiny5", monospace;
   font-size: calc(7px * var(--scale));
   line-height: 1;
   color: #000;
   white-space: nowrap;
-  max-width: calc(200px * var(--scale));
+  max-width: calc(82px * var(--scale));
   overflow: hidden;
   text-overflow: ellipsis;
   z-index: 2;
@@ -13223,7 +13223,7 @@ document.body.innerHTML = HG_MARKUP;
       const linkedText = cnEl('cn-linked-text');
       linkedText.hidden = !linked;
       if (linked) {
-        linkedText.textContent = cnDraft.time + ' during ' + (cnDraft.plantName || 'plant') + "'s due day";
+        linkedText.textContent = 'during ' + (cnDraft.plantName || 'plant') + "'s due day";
       }
       cnEl('cn-repeat-val').textContent = cnDraft.repeatType;
       cnEl('cn-days-picker').hidden = cnDraft.repeatType !== 'weekly';
