@@ -14874,6 +14874,63 @@ document.body.innerHTML = HG_MARKUP;
       }
       refreshMarqueeSelectionVisual();
     }
+    // Double-clicking a shelf resets its size to
+    // natural (his word). Growing back respects
+    // blocking like a shelf drop: the shelf slides to
+    // the nearest free spot on its row (items it lands
+    // over stand in front of it), and if the row has
+    // no room at natural size nothing changes. A
+    // shelf riding a carrier slides along the board
+    // instead; no room there also leaves it as is.
+    // Riders stay on the board and front items
+    // re-qualify through applyShelfSize; Ctrl+Z
+    // undoes it like a resize.
+    function resetShelfSize(shelf) {
+      const orig = { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) };
+      const natW = shelfBaseW(shelf);
+      if (orig.w === natW && orig.h === 32) return false;
+      // Tentative natural size: the blocking tests
+      // read the current ink.
+      shelf.dataset.shelfW = String(natW);
+      shelf.dataset.shelfH = '32';
+      let left = orig.left;
+      if (shelf.dataset.stackedOn) {
+        const carrier = carrierById(shelf.dataset.stackedOn);
+        if (carrier && (!stackQualifies(shelf, left, orig.row, carrier)
+          || riderOverlapsSibling(shelf, left, carrier))) {
+          const clamped = clampStackLeft(shelf, left, orig.row, carrier);
+          if (clamped === null) {
+            shelf.dataset.shelfW = String(orig.w);
+            shelf.dataset.shelfH = String(orig.h);
+            return false; // no room on the carrier
+          }
+          left = clamped;
+        }
+      } else {
+        const target = resolveShelfDrop(left, orig.row, shelf);
+        if (!target) {
+          shelf.dataset.shelfW = String(orig.w);
+          shelf.dataset.shelfH = String(orig.h);
+          return false; // row full at natural size
+        }
+        left = target.left;
+      }
+      applyShelfSize(shelf, left, natW, 32);
+      if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+      recordMove('shelf', shelf, orig,
+        { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
+      saveGarden();
+      refreshMarqueeSelectionVisual();
+      return true;
+    }
+    function handleShelfDoubleClick(e) {
+      if (marqueePanelOpen() || canTargetState || linkPickState) return;
+      if (marqueeAnyDragActive() || groupDragState || marqueeState) return;
+      const shelf = shelfAtPoint(e.clientX, e.clientY);
+      if (!shelf) return;
+      setMarqueeSelection([shelf]); // handles stay up, at natural size
+      resetShelfSize(shelf);
+    }
 
 
     // ---- Group drag ----
@@ -15264,6 +15321,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     stageEl.addEventListener('pointerdown', beginMarquee);
+    stageEl.addEventListener('dblclick', handleShelfDoubleClick);
     stageEl.addEventListener('pointermove', (e) => {
       if (shelfResizeState) moveShelfResize(e);
       else if (groupDragState) moveGroupDrag(e);
