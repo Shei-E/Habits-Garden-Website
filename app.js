@@ -1864,6 +1864,7 @@ body {
   text-underline-offset: calc(2px * var(--scale));
 }
 .cn-row--modes { top: calc(43px * var(--scale)); }
+.cn-label--mode { min-width: calc(45px * var(--scale)); }
 .cn-row--time { top: calc(57px * var(--scale)); }
 .cn-row--repeat { top: calc(69px * var(--scale)); }
 .cn-label {
@@ -4873,6 +4874,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         </div>
 
         <div class="cn-row cn-row--modes">
+          <span class="cn-label cn-label--mode">Clock mode</span>
           <span class="cn-repeat-control">
             <button type="button" class="ap-step ap-step--prev cn-step" id="cn-mode-prev" aria-label="Previous option"></button>
             <span class="cn-repeat-value" id="cn-mode-val">Set time</span>
