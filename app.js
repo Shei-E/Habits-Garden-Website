@@ -3314,7 +3314,7 @@ body {
   width: calc(2.5px * var(--scale));
   height: calc(2.5px * var(--scale));
   background: #fff;
-  border: calc(1px * var(--scale)) solid #8b7367;
+  border: calc(0.5px * var(--scale)) solid #8b7367;
   box-sizing: border-box;
   z-index: 67;
   touch-action: none;
