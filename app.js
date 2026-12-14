@@ -13971,8 +13971,15 @@ document.body.innerHTML = HG_MARKUP;
     }
     function applyDragStackSnap(el, left, row, setPos, spotFree, pointerY) {
       const own = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
-      const under = own ? null : underSnapShelf(el, left, row, pointerY);
-      if (under) {
+      const under = underSnapShelf(el, left, row, pointerY);
+      // A rider dragged down below its own shelf's board
+      // goes under that shelf (his report): pointer height
+      // chooses top vs below even for the item already on
+      // top, so unstack it and let the below branch take
+      // over. (A rider on some other carrier keeps
+      // sliding on that carrier instead.)
+      if (under && (!own || under === own)) {
+        if (own) unstackItem(el);
         // Tentative until drop; spotFree exempts this
         // shelf, so a clear under-space shows unblocked.
         el.dataset.underShelf = carrierId(under);
