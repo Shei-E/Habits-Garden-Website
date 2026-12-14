@@ -12756,7 +12756,7 @@ document.body.innerHTML = HG_MARKUP;
     // ink shrunk by 1 unit per side, like the pots.
     // A cone of light falls downward from the bulb
     // (shelf only, in the background).
-    const LAMP_INK = { x: 14, y: 7, w: 10, h: 25 }; // his red box: x14-24, base going up
+    const LAMP_INK = { x: 16, y: 7, w: 8, h: 25 }; // his red box: x14-24, base going up
     const LAMP_DETECT = 10;
 
     function getLampPos(lamp) {
