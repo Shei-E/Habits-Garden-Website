@@ -3902,10 +3902,16 @@ body {
    the candle/lamp sit on the same layer, following
    the same layer logic as any other item (his word):
    syncGlowLayer gives the clip the source's normal
-   tier (row / stacked / front-of-shelf) and re-appends
-   clip then source, so within that tier the glow
-   paints over neighbouring items and the source over
-   its own glow. The gradient keeps its
+   tier (row / stacked / front-of-shelf); only an
+   actual move of the source re-appends clip then
+   source, so within that tier the glow paints over
+   neighbouring items and the source over its own
+   glow. Candle glow never shines on a candle or
+   short candle (his word): refreshCandleGlowMasks
+   cuts every nearby candle sprite and flame out of
+   the clip's mask, exact alpha and all, so the
+   layering against everything else is untouched.
+   The gradient keeps its
    original colours and alphas exactly, so over the
    background it looks as it always did; a screen
    blend would pale it (screen can only lighten, and
@@ -12023,12 +12029,114 @@ document.body.innerHTML = HG_MARKUP;
       return glow;
     }
 
+    // Candles don't shine on candles (his word). Each
+    // candle glow clip carries a mask: opaque
+    // everywhere, with the sprite and flame of every
+    // candle / short candle near enough to catch the
+    // light cut out of it (mask-composite: exclude,
+    // exact sprite alpha, so no rectangular notch and
+    // no tint on the artwork, semi-transparent pixels
+    // included). Nothing about the layering changes:
+    // same tier, same DOM recency against every other
+    // item, glow still over the neighbours it shines
+    // on — the mask only removes the candle pixels
+    // from the glow itself. Lamp glow is untouched:
+    // he said candles, so a lamp still lights them.
+    // Refreshed from placeCandleGlow (every candle
+    // position render, carrier moves included), on
+    // create/remove, and when riders lift/unlift, so
+    // the holes track stacked, front-of-shelf and
+    // dragged candles (the -2 drag/lift offset too).
+    // The flame's first frame, cropped at runtime
+    // for use as a mask hole: the whole 40x16 strip
+    // as a mask layer would cut seven extra flame
+    // holes to the right. Until it loads (or if the
+    // crop fails), the hole is the flame ink's
+    // 3x5 bounding box instead.
+    let flameMaskUrl = null;
+    try {
+      const flameImg = new Image();
+      flameImg.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          if (!canvas.getContext) return;
+          canvas.width = 5;
+          canvas.height = 5;
+          canvas.getContext('2d').drawImage(flameImg, 0, 11, 5, 5, 0, 0, 5, 5);
+          flameMaskUrl = canvas.toDataURL();
+          refreshCandleGlowMasks();
+        } catch (err) { /* bounding-box hole stays */ }
+      };
+      flameImg.src = 'assets/flame.png';
+    } catch (err) { /* bounding-box hole stays */ }
+
+    function refreshCandleGlowMasks() {
+      const targets = [...candles, ...shortCandles];
+      for (const source of targets) {
+        const clip = source._glowClipEl;
+        if (!clip) continue;
+        const sp = source.classList.contains('candle-short')
+          ? getShortCandlePos(source) : getCandlePos(source);
+        const cx = sp.left + 15.5;
+        const cy = SLOT_ROW_TOP[sp.row] + effectiveStackDy(source)
+          + (source.classList.contains('candle-short') ? 23.5 : 20.5);
+        const images = ['linear-gradient(#000, #000)'];
+        const sizes = ['100% 100%'];
+        const positions = ['0 0'];
+        for (const target of targets) {
+          const short = target.classList.contains('candle-short');
+          const tp = short ? getShortCandlePos(target) : getCandlePos(target);
+          const lift = (target.classList.contains('is-dragging')
+            || target.classList.contains('is-rider-lifted')) ? 2 : 0;
+          const top = SLOT_ROW_TOP[tp.row] + effectiveStackDy(target) - lift;
+          // Artwork box (ink + flame): x+13..18,
+          // y+18..32 (short candle y+21..32). Only
+          // candles the glow can reach need a hole;
+          // the gradient is transparent well inside
+          // 24 units of the flame centre, pulse and
+          // all.
+          if (tp.left + 18 < cx - 24 || tp.left + 13 > cx + 24
+            || top + 32 < cy - 24 || top + (short ? 21 : 18) > cy + 24) continue;
+          // Sprite: 16x16 at box (8,16). Flame: its
+          // first frame at box (13,18) / (13,21), or
+          // the ink's 3x5 bounding box at (14,18) /
+          // (14,21) until the crop loads.
+          images.push(`url("assets/${short ? 'candle-short' : 'candle'}.png")`,
+            flameMaskUrl ? `url("${flameMaskUrl}")` : 'linear-gradient(#000, #000)');
+          sizes.push('calc(16px * var(--scale)) calc(16px * var(--scale))',
+            flameMaskUrl
+              ? 'calc(5px * var(--scale)) calc(5px * var(--scale))'
+              : 'calc(3px * var(--scale)) calc(5px * var(--scale))');
+          positions.push(
+            `calc(${tp.left + 8}px * var(--scale)) calc(${top + 16}px * var(--scale))`,
+            flameMaskUrl
+              ? `calc(${tp.left + 13}px * var(--scale)) calc(${top + (short ? 21 : 18)}px * var(--scale))`
+              : `calc(${tp.left + 14}px * var(--scale)) calc(${top + (short ? 21 : 18)}px * var(--scale))`);
+        }
+        const image = images.join(', ');
+        const size = sizes.join(', ');
+        const position = positions.join(', ');
+        clip.style.maskImage = image;
+        clip.style.maskSize = size;
+        clip.style.maskPosition = position;
+        clip.style.maskRepeat = 'no-repeat';
+        clip.style.maskComposite = images.length > 1
+          ? Array(images.length - 1).fill('exclude').join(', ') : 'add';
+        clip.style.webkitMaskImage = image;
+        clip.style.webkitMaskSize = size;
+        clip.style.webkitMaskPosition = position;
+        clip.style.webkitMaskRepeat = 'no-repeat';
+        clip.style.webkitMaskComposite = 'destination-out';
+      }
+    }
+
     function placeCandleGlow(candle, left, row, flameTop) {
       if (!candle._glowEl) return;
       placeGlowClip(candle._glowClipEl, row);
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
       candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle) + flameTop + 2.5}px * var(--scale))`;
       syncGlowLayer(candle);
+      refreshCandleGlowMasks(); // holes track every candle move
     }
 
     function createCandle(left, row) {
@@ -12067,6 +12175,7 @@ document.body.innerHTML = HG_MARKUP;
       placeCandleGlow(candle, left, row, 18);
       stageEl.appendChild(candle);
       candles.push(candle);
+      refreshCandleGlowMasks(); // it is a hole in other glows now
       wireCandleDrag(candle);
       return candle;
     }
@@ -12082,6 +12191,7 @@ document.body.innerHTML = HG_MARKUP;
       if (i >= 0) candles.splice(i, 1);
       if (candle._glowClipEl) candle._glowClipEl.remove();
       candle.remove();
+      refreshCandleGlowMasks(); // its hole leaves other glows
     }
 
     // Removes a candle from the shelf for good. Only
@@ -12413,6 +12523,7 @@ document.body.innerHTML = HG_MARKUP;
       placeCandleGlow(shortCandle, left, row, 21);
       stageEl.appendChild(shortCandle);
       shortCandles.push(shortCandle);
+      refreshCandleGlowMasks(); // it is a hole in other glows now
       wireShortCandleDrag(shortCandle);
       return shortCandle;
     }
@@ -12428,6 +12539,7 @@ document.body.innerHTML = HG_MARKUP;
       if (i >= 0) shortCandles.splice(i, 1);
       if (shortCandle._glowClipEl) shortCandle._glowClipEl.remove();
       shortCandle.remove();
+      refreshCandleGlowMasks(); // its hole leaves other glows
     }
 
     // Removes a shortCandle from the shelf for good. Only
@@ -14909,11 +15021,13 @@ document.body.innerHTML = HG_MARKUP;
         }
       };
       lift(carrier);
+      refreshCandleGlowMasks(); // lifted candles sit 2 higher
     }
     function unliftRiders() {
       for (const list of shelfLists()) {
         for (const el of list) el.classList.remove('is-rider-lifted');
       }
+      refreshCandleGlowMasks();
     }
 
 
