@@ -3280,6 +3280,13 @@ body {
 
 /* The devshowpoint marker: a plain red dot on the point
    the butterfly is chasing (see toggleBfPoint). */
+.dev-hitbox {
+  position: absolute;
+  border: calc(1px * var(--scale)) solid #ff3b30;
+  box-sizing: border-box;
+  z-index: 67;
+  pointer-events: none;
+}
 .bf-point {
   position: absolute;
   width: calc(3px * var(--scale));
@@ -9002,6 +9009,74 @@ document.body.innerHTML = HG_MARKUP;
       bfPointEl.style.display = 'block';
       bfPointEl.style.left = `calc(${st.tx + 8.5}px * var(--scale))`;
       bfPointEl.style.top = `calc(${st.ty + 8.5}px * var(--scale))`;
+    }
+
+    // Dev command 'devshowhitbox': a toggle that outlines
+    // every item's hitbox in red, refreshed while on so
+    // dragging shows the box moving with the item.
+    let hitboxEls = [];
+    let hitboxTimer = null;
+    function drawHitboxes() {
+      hitboxEls.forEach(el => el.remove());
+      hitboxEls = [];
+      const box = (left, top, w, h) => {
+        const el = document.createElement('div');
+        el.className = 'dev-hitbox';
+        el.style.left = `calc(${left}px * var(--scale))`;
+        el.style.top = `calc(${top}px * var(--scale))`;
+        el.style.width = `calc(${w}px * var(--scale))`;
+        el.style.height = `calc(${h}px * var(--scale))`;
+        stageEl.appendChild(el);
+        hitboxEls.push(el);
+      };
+      const shelf = (list, getPos, ink) => {
+        for (const el of list) {
+          const p = getPos(el);
+          const dy = Number(el.dataset.stackDy) || 0;
+          box(p.left + ink.x, SLOT_ROW_TOP[p.row] + dy + ink.y, ink.w, ink.h);
+        }
+      };
+      for (const pot of pots) {
+        const p = getPotPos(pot);
+        const ink = potInkBox(pot);
+        const dy = Number(pot.dataset.stackDy) || 0;
+        box(p.left + ink.left, SLOT_ROW_TOP[p.row] + dy + ink.top, ink.w, ink.h);
+      }
+      for (const bin of bins) {
+        const p = getBinPos(bin);
+        const ink = binInkBox(bin);
+        const dy = Number(bin.dataset.stackDy) || 0;
+        box(p.left + ink.left, SLOT_ROW_TOP[p.row] - 16 + dy + ink.top, ink.w, ink.h);
+      }
+      shelf(cans, getCanPos, CAN_INK);
+      shelf(clocks, getClockPos, CLOCK_INK);
+      shelf(candles, getCandlePos, CANDLE_INK);
+      shelf(shortCandles, getShortCandlePos, SHORT_CANDLE_INK);
+      for (const lamp of lamps) {
+        const p = getLampPos(lamp);
+        const dy = Number(lamp.dataset.stackDy) || 0;
+        const inkX = lamp.dataset.facing === 'right' ? 10 : LAMP_INK.x;
+        box(p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
+      }
+      for (const banner of banners) {
+        const p = getBannerPos(banner);
+        box(p.left + BANNER_INK.x, p.top + BANNER_INK.y, BANNER_INK.w, BANNER_INK.h);
+      }
+      for (const hanging of hangings) {
+        const p = getHangingPos(hanging);
+        box(p.left + HANGING_INK.x, p.top + HANGING_INK.y, HANGING_INK.w, HANGING_INK.h);
+      }
+    }
+    function toggleHitboxes() {
+      if (hitboxTimer) {
+        clearInterval(hitboxTimer);
+        hitboxTimer = null;
+        hitboxEls.forEach(el => el.remove());
+        hitboxEls = [];
+        return;
+      }
+      drawHitboxes();
+      hitboxTimer = setInterval(drawHitboxes, 100);
     }
 
     // Dev command 'devbtter': a butterfly visit on demand,
@@ -17103,6 +17178,9 @@ document.body.innerHTML = HG_MARKUP;
         } else if (secretBuffer.endsWith('devbtter')) {
           secretBuffer = '';
           forceButterflyVisit();
+        } else if (secretBuffer.endsWith('devshowhitbox')) {
+          secretBuffer = '';
+          toggleHitboxes();
         } else if (secretBuffer.endsWith('devshowpoint')) {
           secretBuffer = '';
           toggleBfPoint();
