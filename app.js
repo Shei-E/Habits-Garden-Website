@@ -5563,7 +5563,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (w + 3) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (w + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (w + 5) / 2) return false;
       }
       return true;
     }
@@ -9983,7 +9983,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (4 + 3) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (4 + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (4 + 5) / 2) return false;
       }
       return true;
     }
@@ -10383,7 +10383,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CAN_DETECT + 3) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CAN_DETECT + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CAN_DETECT + 5) / 2) return false;
       }
       return true;
     }
@@ -11088,7 +11088,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CLOCK_DETECT + 3) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CLOCK_DETECT + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CLOCK_DETECT + 5) / 2) return false;
       }
       return true;
     }
@@ -11497,7 +11497,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CANDLE_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CANDLE_DETECT + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CANDLE_DETECT + 5) / 2) return false;
       }
       return true;
     }
@@ -11881,7 +11881,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SHORT_CANDLE_DETECT + CANDLE_DETECT) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (SHORT_CANDLE_DETECT + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (SHORT_CANDLE_DETECT + 5) / 2) return false;
       }
       return true;
     }
@@ -12832,7 +12832,7 @@ document.body.innerHTML = HG_MARKUP;
     // A cone of light falls downward from the bulb
     // (shelf only, in the background).
     const LAMP_INK = { x: 19, y: 7, w: 5, h: 25 }; // his red box: x14-24, base going up
-    const LAMP_DETECT = 10;
+    const LAMP_DETECT = 5;
 
     function getLampPos(lamp) {
       return { left: Number(lamp.dataset.lampLeft) || 0, row: lamp.dataset.lampRow || 'top' };
@@ -12872,7 +12872,7 @@ document.body.innerHTML = HG_MARKUP;
         if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (LAMP_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (LAMP_DETECT + 10) / 2) return false;
+        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (LAMP_DETECT + 5) / 2) return false;
       }
       return true;
     }
