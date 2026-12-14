@@ -12452,6 +12452,16 @@ document.body.innerHTML = HG_MARKUP;
       'grey', 'grey-smaller', 'grey-smallest',
       'clay',
     ];
+    // The "stackable" tag (his word): items tagged
+    // stackable can have other items put on top of them,
+    // and the top item rides along when the bottom one
+    // moves. Nothing is stackable yet — tag a kind here
+    // to turn it on for that item.
+    const STACKABLE_KINDS = new Set([]);
+    function isStackable(kind) {
+      return STACKABLE_KINDS.has(kind);
+    }
+
     const SHOP_INFO_TEXT = {
       pot: 'A pot for growing your good habits.',
       bin: 'A bin for fixing your bad habits.',
