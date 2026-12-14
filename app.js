@@ -1914,6 +1914,9 @@ body {
   line-height: 1;
   color: #000;
   white-space: nowrap;
+  max-width: calc(200px * var(--scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
   z-index: 2;
 }
 .cn-clear {
