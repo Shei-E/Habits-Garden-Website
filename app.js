@@ -13240,6 +13240,7 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-year-day-num').value = cnDraft.repeatDayNum || '';
       cnEl('cn-year-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
       cnEl('cn-link-btn').hidden = !linked;
+      cnEl('cn-link-btn').textContent = cnDraft.plantName ? 'relink' : 'click to link';
       cnEl('cn-clear').hidden = !clockAlarms(cnClock)[cnAlarmIndex];
     }
 
