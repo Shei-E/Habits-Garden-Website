@@ -11268,6 +11268,8 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getClockPos(clock).row, clockDragState.startDesignY + dy);
       setClockPos(clock, left, row);
       clock.style.zIndex = 50; // setClockPos restores the row z; keep the drag lift
+      const rider = riderOf(clock);
+      if (rider) rider.style.zIndex = 51; // glued on top while dragging
       clock.classList.toggle('is-blocked', !clockSpotFree(left, row, clock));
       if (clockDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CLOCK_INK.y);
