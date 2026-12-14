@@ -1921,12 +1921,7 @@ body {
   z-index: 2;
 }
 .cn-clear[hidden] { display: none !important; }
-.cn-link-btn {
-  position: absolute;
-  left: calc(23px * var(--scale));
-  top: calc(84px * var(--scale));
-  z-index: 2;
-}
+.cn-link-btn { color: #000; }
 .cn-link-btn[hidden] { display: none !important; }
 .cn-time-input {
   font-family: "Tiny5", monospace;
@@ -4881,6 +4876,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
             <span class="cn-repeat-value" id="cn-mode-val">Set time</span>
             <button type="button" class="ap-step cn-step" id="cn-mode-next" aria-label="Next option"></button>
           </span>
+          <button type="button" class="ap-day-btn cn-link-btn" id="cn-link-btn" hidden>click to link</button>
         </div>
 
         <div class="cn-row cn-row--time">
@@ -4930,7 +4926,6 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         </div>
 
         <p class="cn-linked-text" id="cn-linked-text" hidden></p>
-        <button type="button" class="ap-day-btn cn-link-btn" id="cn-link-btn" hidden>click to link</button>
         <button type="button" class="ap-remove cn-clear" id="cn-clear" hidden>clear alarm</button>
       </div>
     </div>
