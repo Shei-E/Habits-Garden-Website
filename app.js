@@ -3901,16 +3901,20 @@ body {
    gently. Shelf only — not in the shop. It shines over
    the items around it (his word), on the front layer
    above every item tier, below dragged items, popups
-   and marquee handles. Plain translucent gradient —
-   a screen blend at these alphas was too subtle to
-   see on the sprites. */
+   and marquee handles. The gradient keeps its
+   original colours and alphas exactly, so over the
+   background it looks as it always did; a screen
+   blend would pale it (screen can only lighten, and
+   the original warm tint darkens the blue channel
+   of the cream wall). The candle itself paints in
+   front of its glow (z 46, see setCandlePos). */
 .candle-glow {
   position: absolute;
   width: calc(28px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.28) 40%, rgba(255, 180, 50, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
   z-index: 45;
   animation: candle-glow-pulse 2.4s ease-in-out infinite;
@@ -4052,7 +4056,8 @@ body {
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
    only, shining over the items like the candle glow
-   (same front layer, plain translucent gradient). */
+   (same front layer, original colours and alphas
+   kept exactly, lamp itself in front at z 46). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
@@ -4062,7 +4067,7 @@ body {
   height: calc(23px * var(--scale));
   transform: translateX(-50%);
   clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
-  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.6) 0%, rgba(255, 195, 70, 0.34) 55%, rgba(255, 180, 50, 0) 100%);
+  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.68) 0%, rgba(255, 195, 70, 0.32) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
   z-index: 45;
   animation: lamp-glow-pulse 2.4s ease-in-out infinite;
@@ -11450,10 +11455,10 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(clock)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = rider.classList.contains('shelf-item')
+        rider.style.zIndex = glowSourceZ(rider) || (rider.classList.contains('shelf-item')
           ? (row === 'top' ? '3' : '13')
           : (clock.dataset.stackedOn || clock.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14'));
       }
     }
 
@@ -11850,7 +11855,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle)}px * var(--scale))`;
-      candle.style.zIndex = candle.dataset.underShelf ? underZ(candle, row) : (row === 'top' ? '3' : '13');
+      candle.style.zIndex = '46'; // in front of its own glow (z 45), flame included
       placeCandleGlow(candle, left, row, 18);
     }
 
@@ -12215,7 +12220,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shortCandle)}px * var(--scale))`;
-      shortCandle.style.zIndex = shortCandle.dataset.underShelf ? underZ(shortCandle, row) : (row === 'top' ? '3' : '13');
+      shortCandle.style.zIndex = '46'; // in front of its own glow (z 45), flame included
       placeCandleGlow(shortCandle, left, row, 21);
     }
 
@@ -13191,7 +13196,7 @@ document.body.innerHTML = HG_MARKUP;
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(lamp)}px * var(--scale))`;
-      lamp.style.zIndex = lamp.dataset.underShelf ? underZ(lamp, row) : (row === 'top' ? '3' : '13');
+      lamp.style.zIndex = '46'; // in front of its own glow (z 45), like the candles
       placeLampGlow(lamp, left, row);
     }
 
@@ -13690,10 +13695,10 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(shelf)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = rider.classList.contains('shelf-item')
+        rider.style.zIndex = glowSourceZ(rider) || (rider.classList.contains('shelf-item')
           ? (row === 'top' ? '3' : '13')
           : (shelf.dataset.stackedOn || shelf.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14'));
       }
     }
 
@@ -14324,13 +14329,23 @@ document.body.innerHTML = HG_MARKUP;
     // it paints in front of every shelf beneath it.
     // A shelf itself stays at the row tier: recency
     // (DOM order) decides shelf against shelf.
+    // Glow sources paint in front of their glow
+    // (z 45) in every state — row, stacked, or in
+    // front of a shelf — while other items stay
+    // behind the glow and get lit by it.
+    function glowSourceZ(el) {
+      return el.classList.contains('candle') || el.classList.contains('candle-short')
+        || el.classList.contains('lamp') ? '46' : null;
+    }
     function stackedZ(el, row) {
+      if (glowSourceZ(el)) return glowSourceZ(el);
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
       const carrier = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
       const base = carrier && (carrier.dataset.stackedOn || carrier.dataset.underShelf) ? 5 : 4;
       return String(row === 'top' ? base : base + 10);
     }
     function underZ(el, row) {
+      if (glowSourceZ(el)) return glowSourceZ(el);
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
       const shelf = el.dataset.underShelf
         ? shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf) : null;
@@ -14359,9 +14374,9 @@ document.body.innerHTML = HG_MARKUP;
       el.style.zIndex = stackedZ(el, cp.row);
       const baseZ = carrier.dataset.underShelf || carrier.dataset.stackedOn ? 5 : 4;
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
-        grand.style.zIndex = grand.classList.contains('shelf-item')
+        grand.style.zIndex = glowSourceZ(grand) || (grand.classList.contains('shelf-item')
           ? (cp.row === 'top' ? '3' : '13')
-          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11);
+          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11));
       }
     }
     function unstackItem(el) {
