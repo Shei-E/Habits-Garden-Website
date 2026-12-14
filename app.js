@@ -12720,7 +12720,7 @@ document.body.innerHTML = HG_MARKUP;
     // ink shrunk by 1 unit per side, like the pots.
     // A cone of light falls downward from the bulb
     // (shelf only, in the background).
-    const LAMP_INK = { x: 9, y: 13, w: 14, h: 19 };
+    const LAMP_INK = { x: 9, y: 7, w: 15, h: 25 };
     const LAMP_DETECT = 12;
 
     function getLampPos(lamp) {
@@ -12834,7 +12834,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
       const dy = Number(lamp.dataset.stackDy) || 0;
-      lamp._glowEl.style.left = `calc(${left + 16}px * var(--scale))`;
+      lamp._glowEl.style.left = `calc(${left + 14}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 15}px * var(--scale))`;
     }
 
@@ -13650,7 +13650,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'candleshort', id: 'candle-short', src: 'assets/candle-short.png', h: 32, inkLeft: 13, inkTop: 21, inkW: 5, inkH: 11, price: 2, priceFont: 8 },
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
-        { kind: 'lamp', id: 'lamp', src: 'assets/lamp1.png', h: 32, inkLeft: 9, inkTop: 13, inkW: 14, inkH: 19, price: 3, priceFont: 8 },
+        { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
       ];
     }
 
