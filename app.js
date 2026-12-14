@@ -3849,6 +3849,9 @@ body {
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
    only, in the background like the candle glow. */
+.lamp.is-right {
+  background-image: url("assets/lamp1-right.png");
+}
 .lamp-glow {
   position: absolute;
   width: calc(34px * var(--scale));
@@ -9542,6 +9545,7 @@ document.body.innerHTML = HG_MARKUP;
           left: Number(lamp.dataset.lampLeft),
           row: lamp.dataset.lampRow,
           ...(stackedClockIndex(lamp) >= 0 ? { stackedOn: stackedClockIndex(lamp) } : {}),
+          ...(lamp.dataset.facing === 'right' ? { facing: 'right' } : {}),
         });
       }
       // And banners, after the lamps.
@@ -9789,6 +9793,11 @@ document.body.innerHTML = HG_MARKUP;
       while (lamps.length) removeLamp(lamps[lamps.length - 1]);
       for (const le of lampEntries) {
         const el = createLamp(le.left, le.row);
+        if (el && le.facing === 'right') {
+          el.dataset.facing = 'right';
+          el.classList.add('is-right');
+          placeLampGlow(el, le.left, le.row);
+        }
         if (el && le.stackedOn !== undefined) pendingStacks.push([el, le.stackedOn]);
       }
       // And banners.
@@ -12810,7 +12819,8 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
       const y = designY - SLOT_ROW_TOP[pos.row];
-      return x >= LAMP_INK.x && x <= LAMP_INK.x + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
+      const inkX = lamp.dataset.facing === 'right' ? 32 - LAMP_INK.x - LAMP_INK.w : LAMP_INK.x;
+      return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
 
     // The topmost lamp whose artwork contains the
@@ -12838,7 +12848,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
       const dy = Number(lamp.dataset.stackDy) || 0;
-      lamp._glowEl.style.left = `calc(${left + 14}px * var(--scale))`;
+      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 18 : 14)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 15}px * var(--scale))`;
     }
 
@@ -12857,7 +12867,16 @@ document.body.innerHTML = HG_MARKUP;
         // actually clicked, like the clocks do: the lamp
         // itself does nothing, a can, bin or plant under
         // the lamp's clear canvas takes the click instead.
-        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY) === lamp) {
+          // Clicking the lamp flips it (his word); the
+          // glow mirrors with it.
+          lamp.dataset.facing = lamp.dataset.facing === 'right' ? 'left' : 'right';
+          lamp.classList.toggle('is-right', lamp.dataset.facing === 'right');
+          const p = getLampPos(lamp);
+          placeLampGlow(lamp, p.left, p.row);
+          saveGarden();
+          return;
+        }
         if (candleAtPoint(e.clientX, e.clientY)) return;
         if (clockAtPoint(e.clientX, e.clientY)) return;
         if (lampAtPoint(e.clientX, e.clientY)) return;
