@@ -4007,7 +4007,7 @@ body {
   left: calc(var(--shelf-ink-x, 10px) * var(--scale));
   bottom: calc(0px * var(--scale));
   width: calc(var(--shelf-ink-w, 28px) * var(--scale));
-  height: calc(var(--shelf-ink-h, 5px) * var(--scale));
+  height: calc(var(--shelf-ink-h, 6px) * var(--scale));
   outline: 2px dashed #e05656;
 }
 /* The taller second shelf (his shelfshelf2.png, ink
@@ -9398,8 +9398,8 @@ document.body.innerHTML = HG_MARKUP;
           box(p.left + 14, top + 18, 20 + dw, 3); // board
           box(p.left + 17, top + 21, 14 + dw, legH); // legs + hollow
         } else {
-          box(p.left + 10, top + 27, 28 + dw, 3); // board
-          box(p.left + 13, top + 30, 22 + dw, legH); // legs + hollow
+          box(p.left + 10, top + 26, 28 + dw, 3); // board
+          box(p.left + 13, top + 29, 22 + dw, legH); // legs + hollow
         }
       }
       for (const lamp of lamps) {
@@ -13543,10 +13543,10 @@ document.body.innerHTML = HG_MARKUP;
     // clock, minus the function — a plain click does
     // nothing — and stackable like the clock: items
     // dropped on it sit on top and slide along it. His
-    // shelfshelf.png is a 48x32 sprite (ink 28x5 at
-    // (10,27)) shown at x1; shelfshelf2.png likewise
+    // shelfshelf.png is a 48x32 sprite (ink 28x6 at
+    // (10,26)) shown at x1; shelfshelf2.png likewise
     // 48x32 (ink 20x14 at (14,18)).
-    const SHELF_INK = { x: 10, y: 27, w: 28, h: 5 };
+    const SHELF_INK = { x: 10, y: 26, w: 28, h: 6 };
     const SHELF2_INK = { x: 14, y: 18, w: 20, h: 14 };
     // A shelf's size is adjustable (his word): marquee-
     // select one shelf alone and drag its edges.
@@ -13585,7 +13585,7 @@ document.body.innerHTML = HG_MARKUP;
       return 48;
     }
     // Shortest a shelf can be: legs shrunk to nothing,
-    // board resting on the row (30 / 21 by variant).
+    // board resting on the row (29 / 21 by variant).
     function shelfMinH(shelf) {
       return (shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK).y + 3;
     }
@@ -13759,8 +13759,8 @@ document.body.innerHTML = HG_MARKUP;
         if (y >= 18 && y <= 21) return x >= 14 && x <= 34;
         return y > 21 && y <= shelfH(shelf) && x >= 17 && x <= 31;
       }
-      if (y >= 27 && y <= 30) return x >= 10 && x <= 38;
-      return y > 30 && y <= shelfH(shelf) && x >= 13 && x <= 35;
+      if (y >= 26 && y <= 29) return x >= 10 && x <= 38;
+      return y > 29 && y <= shelfH(shelf) && x >= 13 && x <= 35;
     }
 
     // The topmost shelf whose artwork contains the
@@ -16197,7 +16197,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
-        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 27, inkW: 28, inkH: 5, price: 7, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 26, inkW: 28, inkH: 6, price: 7, priceFont: 8 },
         { kind: 'shelf2', id: 'shelf2', src: 'assets/shelfshelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
       ];
     }
