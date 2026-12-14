@@ -13344,10 +13344,10 @@ document.body.innerHTML = HG_MARKUP;
     // row, else null (row full — the shelf snaps back).
     function resolveShelfDrop(left, row, shelf) {
       const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
-      if (shelfUnitSpotFree(lo, row, shelf)) return { left: lo, row };
+      if (shelfDropFree(lo, row, shelf)) return { left: lo, row };
       for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-        if (lo - d >= POT_MIN_LEFT && shelfUnitSpotFree(lo - d, row, shelf)) return { left: lo - d, row };
-        if (lo + d <= POT_MAX_LEFT && shelfUnitSpotFree(lo + d, row, shelf)) return { left: lo + d, row };
+        if (lo - d >= POT_MIN_LEFT && shelfDropFree(lo - d, row, shelf)) return { left: lo - d, row };
+        if (lo + d <= POT_MAX_LEFT && shelfDropFree(lo + d, row, shelf)) return { left: lo + d, row };
       }
       return null;
     }
@@ -13537,7 +13537,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getShelfPos(shelf).row, shelfDragState.startDesignY + dy);
       // Slides along / snaps onto a carrier like any
       // rider; its own rider stays glued on top.
-      applyDragStackSnap(shelf, left, row, setShelfPos, shelfUnitSpotFree, shelfDragState.startDesignY + dy);
+      applyDragStackSnap(shelf, left, row, setShelfPos, shelfDropFree, shelfDragState.startDesignY + dy);
       liftRiderChain(shelf);
       if (shelfDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shelfDragState.wasStackDy || 0) + SHELF_INK.y);
@@ -13589,6 +13589,7 @@ document.body.innerHTML = HG_MARKUP;
       if (target.left !== state.origPos.left || target.row !== state.origPos.row) {
         for (const el of underItemsOf(shelf)) clearUnder(el); // shelf left them behind
       }
+      adoptUnderItems(shelf);
       if (shelf.dataset.stackedOn) shelf.style.zIndex = target.row === 'top' ? '4' : '14';
       recordMove('shelf', shelf, state.origPos, target);
       saveGarden();
@@ -13659,9 +13660,10 @@ document.body.innerHTML = HG_MARKUP;
           if (!target) return;
           setShelfPos(shelf, target.left, target.row);
         } else {
-          if (!shelfUnitSpotFree(left, row, shelf)) return;
+          if (!shelfDropFree(left, row, shelf)) return;
           setShelfPos(shelf, left, row);
         }
+        adoptUnderItems(shelf);
         saveGarden();
       });
     }
@@ -13910,6 +13912,50 @@ document.body.innerHTML = HG_MARKUP;
     }
     function applyUnderZ(el, row) {
       if (el.dataset.underShelf) el.style.zIndex = row === 'top' ? '2' : '12';
+    }
+    // A shelf landing over items puts them below it
+    // (his description), so its drop is free when every
+    // item it overlaps can stand in the under-space —
+    // otherwise the 28-wide shelf could never land on
+    // a row that already has plants on it.
+    function shelfDropFree(left, row, shelf) {
+      if (shelfUnitSpotFree(left, row, shelf)) return true;
+      if (!shelf || shelf.dataset.stackedOn) return false;
+      const a0 = left + SHELF_INK.x + 1;
+      const a1 = left + SHELF_INK.x + SHELF_INK.w - 1;
+      for (const list of shelfLists()) {
+        for (const el of list) {
+          if (el === shelf || el.dataset.stackedOn) continue;
+          const pos = shelfItemPos(el);
+          if (pos.row !== row) continue;
+          const ri = riderInk(el);
+          const overlap = a0 < pos.left + ri.x + ri.w - 1
+            && pos.left + ri.x + 1 < a1;
+          if (!overlap) continue;
+          const underOverlap = Math.min(pos.left + ri.x + ri.w, left + UNDER_SPACE.x + UNDER_SPACE.w)
+            - Math.max(pos.left + ri.x, left + UNDER_SPACE.x);
+          const canGoUnder = !el.classList.contains('shelf-item')
+            && underOverlap * 2 >= ri.w
+            && (!el.dataset.underShelf || el.dataset.underShelf === shelf.dataset.shelfId);
+          if (!canGoUnder) return false;
+        }
+      }
+      return true;
+    }
+    // After a shelf lands, the items under its board
+    // become its under-items.
+    function adoptUnderItems(shelf) {
+      const sp = getShelfPos(shelf);
+      for (const list of shelfLists()) {
+        for (const el of list) {
+          if (el === shelf || el.dataset.stackedOn || el.dataset.underShelf) continue;
+          const pos = shelfItemPos(el);
+          if (pos.row === sp.row && underQualifies(el, pos.left, pos.row, shelf)) {
+            el.dataset.underShelf = carrierId(shelf);
+            applyUnderZ(el, pos.row);
+          }
+        }
+      }
     }
     // The shelf this item could stand below at this
     // spot, given the pointer is in the under-space
