@@ -17019,7 +17019,7 @@ document.body.innerHTML = HG_MARKUP;
     // - type 'devdew' for +10 dew
     // - type 'devreset' to reset the garden to the start of today
     let secretBuffer = '';
-    const MAX_BUFFER_LEN = 12;
+    const MAX_BUFFER_LEN = 16;
 
     function devGrowAllPlants() {
       const pots = document.querySelectorAll('.pot.has-plant');
