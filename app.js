@@ -15047,8 +15047,16 @@ document.body.innerHTML = HG_MARKUP;
       let changed = false;
       clocks.forEach(clock => {
         clockAlarms(clock).forEach((alarm, i) => {
-          if (!alarm || alarm.time !== hhmm) return;
-          const key = (clock.dataset.clockId || '') + ':' + i;
+          if (!alarm || !alarm.time) return;
+          // Catch-up window: background tabs throttle timers,
+          // so fire up to 5 minutes late rather than never.
+          const [ah, am] = alarm.time.split(':').map(Number);
+          const lateMin = (now.getHours() * 60 + now.getMinutes()) - (ah * 60 + am);
+          if (lateMin < 0 || lateMin > 5) return;
+          // Key includes the alarm's settings: editing an
+          // alarm re-arms it the same day.
+          const key = (clock.dataset.clockId || clocks.indexOf(clock)) + ':' + i
+            + ':' + alarm.time + ':' + alarm.mode + ':' + (alarm.plantName || '');
           if (fired[key] === dateStr) return;
           if (!alarmDueToday(alarm, now)) return;
           fired[key] = dateStr;
