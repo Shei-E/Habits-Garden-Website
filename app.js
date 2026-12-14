@@ -4005,6 +4005,10 @@ body {
   padding: 0;
   border: 0;
   background-color: transparent;
+  /* Slices never paint outside the box: a resized
+     shelf cannot leave a second copy of itself
+     spilling past its own edges (his report). */
+  overflow: hidden;
   cursor: pointer;
   transition: left 0.18s ease, top 0.18s ease;
   touch-action: none;
@@ -4018,6 +4022,7 @@ body {
    the bottom of the feet don't move). */
 .shelf-item.is-resizing {
   transition: none;
+  will-change: left, top, width, height;
 }
 .shelf-item.is-dragging {
   z-index: 50;
@@ -4047,6 +4052,8 @@ body {
 .shelf-board, .shelf-legs {
   position: absolute;
   left: 0;
+  overflow: hidden;
+  transition: none;
   pointer-events: none;
 }
 .shelf-slice {
@@ -4059,6 +4066,7 @@ body {
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  transition: none;
   pointer-events: none;
 }
 .shelf-item.is-variant2 .shelf-slice {
@@ -14943,20 +14951,22 @@ document.body.innerHTML = HG_MARKUP;
     function refreshMarqueeSelectionVisual(lift) {
       if (!marqueeSelection.size && !marqueeOverlayEls.length) return;
       pruneMarqueeSelection();
-      marqueeOverlayEls.forEach(el => el.remove());
-      marqueeOverlayEls = [];
+      // Overlay elements are reused by role and only
+      // repositioned: tearing the box/handles down and
+      // recreating them on every resize move churns
+      // the paint layer under the shelf and can leave
+      // a ghost copy of it behind (his report).
+      const wanted = [];
       for (const el of marqueeSelection) {
         const kind = marqueeKindOf(el);
         if (!kind) continue;
         const r = marqueeHitboxRect(kind, el);
-        const box = document.createElement('div');
-        box.classList.add('marquee-selected-box');
-        box.style.left = `calc(${r.left}px * var(--scale))`;
-        box.style.top = `calc(${r.top - (lift && !marqueeIsWall(kind) ? 2 : 0)}px * var(--scale))`;
-        box.style.width = `calc(${r.w}px * var(--scale))`;
-        box.style.height = `calc(${r.h}px * var(--scale))`;
-        stageEl.appendChild(box);
-        marqueeOverlayEls.push(box);
+        wanted.push({
+          role: 'box:' + wanted.length,
+          cls: 'marquee-selected-box',
+          left: r.left, top: r.top - (lift && !marqueeIsWall(kind) ? 2 : 0),
+          w: r.w, h: r.h,
+        });
       }
       // A lone selected shelf wears resize handles on
       // its hitbox edges (his word): dragging one
@@ -14973,16 +14983,35 @@ document.body.innerHTML = HG_MARKUP;
             s: [cx, r.top + r.h], sw: [r.left, r.top + r.h], w: [r.left, cy],
           };
           for (const name of Object.keys(spots)) {
-            const handle = document.createElement('div');
-            handle.classList.add('marquee-resize-handle');
-            handle.dataset.handle = name;
-            handle.style.left = `calc(${spots[name][0] - 1.25}px * var(--scale))`;
-            handle.style.top = `calc(${spots[name][1] - 1.25}px * var(--scale))`;
-            stageEl.appendChild(handle);
-            marqueeOverlayEls.push(handle);
+            wanted.push({
+              role: 'handle:' + name, cls: 'marquee-resize-handle', handle: name,
+              left: spots[name][0] - 1.25, top: spots[name][1] - 1.25,
+            });
           }
         }
       }
+      const pool = new Map(marqueeOverlayEls.map(el => [el.dataset.overlayRole, el]));
+      const next = [];
+      for (const spec of wanted) {
+        let el = pool.get(spec.role);
+        if (el) pool.delete(spec.role);
+        else {
+          el = document.createElement('div');
+          el.classList.add(spec.cls);
+          el.dataset.overlayRole = spec.role;
+          if (spec.handle) el.dataset.handle = spec.handle;
+          stageEl.appendChild(el);
+        }
+        el.style.left = `calc(${spec.left}px * var(--scale))`;
+        el.style.top = `calc(${spec.top}px * var(--scale))`;
+        if (spec.w !== undefined) {
+          el.style.width = `calc(${spec.w}px * var(--scale))`;
+          el.style.height = `calc(${spec.h}px * var(--scale))`;
+        }
+        next.push(el);
+      }
+      pool.forEach(el => el.remove());
+      marqueeOverlayEls = next;
     }
     function setMarqueeSelection(els) {
       for (const el of marqueeSelection) el.classList.remove('is-marquee-selected');
@@ -15164,6 +15193,10 @@ document.body.innerHTML = HG_MARKUP;
       return clamped;
     }
     function applyShelfSize(shelf, left, w, h) {
+      const guarded = [shelf,
+        ...ridersOf(shelf).filter(r => r.classList.contains('shelf-item'))]
+        .filter(el => !el.classList.contains('is-resizing'));
+      guarded.forEach(el => el.classList.add('is-resizing'));
       const pos = getShelfPos(shelf);
       shelf.dataset.shelfW = String(clampShelfW(w, shelf));
       shelf.dataset.shelfH = String(clampShelfH(h, shelf));
@@ -15204,6 +15237,10 @@ document.body.innerHTML = HG_MARKUP;
             applyUnderZ(el, ep.row);
           }
         }
+      }
+      if (guarded.length) {
+        void shelf.offsetWidth; // settle before transitions return
+        guarded.forEach(el => el.classList.remove('is-resizing'));
       }
     }
     function beginShelfResize(handle, e) {
@@ -15275,7 +15312,6 @@ document.body.innerHTML = HG_MARKUP;
       const state = shelfResizeState;
       shelfResizeState = null;
       const shelf = state.shelf;
-      shelf.classList.remove('is-resizing');
       if (cancelled) {
         applyShelfSize(shelf, state.origPos.left, state.origW, state.origH);
       } else if (state.moved) {
@@ -15286,6 +15322,8 @@ document.body.innerHTML = HG_MARKUP;
           { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
         saveGarden();
       }
+      void shelf.offsetWidth; // settle before transitions return
+      shelf.classList.remove('is-resizing');
       refreshMarqueeSelectionVisual();
     }
     // Double-clicking a shelf resets its size to
