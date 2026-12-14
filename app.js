@@ -13388,11 +13388,11 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getShelfPos(shelf);
       const x = designX - pos.left;
       const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shelf.dataset.stackDy) || 0));
-      // Board (y12-14) and legs (x6-7, x24-25) only:
+      // Board (y12-14) and legs (x5-7, x24-26) only:
       // the hollow under-space lets presses through to
       // whatever stands below the shelf.
       if (y >= 12 && y <= 15) return x >= 2 && x <= 30;
-      return y > 15 && y <= 32 && ((x >= 6 && x <= 8) || (x >= 24 && x <= 26));
+      return y > 15 && y <= 32 && ((x >= 5 && x <= 8) || (x >= 24 && x <= 27));
     }
 
     // The topmost shelf whose artwork contains the
