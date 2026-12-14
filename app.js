@@ -1857,6 +1857,7 @@ body {
   z-index: 2;
 }
 .cn-row--alarms { top: calc(31px * var(--scale)); }
+.cn-row[hidden] { display: none !important; }
 .cn-alarm-tab.is-active { color: #000; }
 .cn-row--modes { top: calc(43px * var(--scale)); }
 .cn-label--mode { min-width: calc(45px * var(--scale)); }
