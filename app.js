@@ -3854,7 +3854,7 @@ body {
 }
 .lamp-glow {
   position: absolute;
-  width: calc(34px * var(--scale));
+  width: calc(12px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translateX(-50%);
   clip-path: polygon(35% 0, 65% 0, 73% 100%, 27% 100%);
@@ -12848,7 +12848,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
       const dy = Number(lamp.dataset.stackDy) || 0;
-      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 18 : 14)}px * var(--scale))`;
+      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 18 : 7)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 15}px * var(--scale))`;
     }
 
