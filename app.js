@@ -5566,7 +5566,7 @@ document.body.innerHTML = HG_MARKUP;
         if (hit(c, Number(c.dataset.shortCandleLeft), c.dataset.shortCandleRow, SHORT_CANDLE_INK)) return false;
       }
       for (const l of lamps) {
-        const inkX = l.dataset.facing === 'right' ? 8 : LAMP_INK.x;
+        const inkX = l.dataset.facing === 'right' ? 9 : LAMP_INK.x;
         if (hit(l, Number(l.dataset.lampLeft), l.dataset.lampRow, { x: inkX, w: LAMP_INK.w })) return false;
       }
       return true;
@@ -5577,7 +5577,7 @@ document.body.innerHTML = HG_MARKUP;
       return { x: b.left, w: b.w };
     }
     function lampBlockInk(lamp) {
-      const inkX = lamp && lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x;
+      const inkX = lamp && lamp.dataset.facing === 'right' ? 9 : LAMP_INK.x;
       return { x: inkX, w: LAMP_INK.w };
     }
 
@@ -9074,7 +9074,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
         const dy = Number(lamp.dataset.stackDy) || 0;
-        const inkX = lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x;
+        const inkX = lamp.dataset.facing === 'right' ? 9 : LAMP_INK.x;
         box(p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
       }
       for (const banner of banners) {
@@ -12777,7 +12777,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
       const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(lamp.dataset.stackDy) || 0));
-      const inkX = lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x; // red box mirrored: x10-20
+      const inkX = lamp.dataset.facing === 'right' ? 9 : LAMP_INK.x; // red box mirrored: x10-20
       return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
 
