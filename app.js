@@ -5273,6 +5273,7 @@ document.body.innerHTML = HG_MARKUP;
     const shortCandles = [];
     const lamps = [];
     const shelfs = [];
+    let shelfZSeq = 0; // shelf recency stamps (see bringShelfToFront)
     const banners = [];
     const hangings = [];
     const repeatVal = document.getElementById('ap-repeat-val');
@@ -6125,6 +6126,12 @@ document.body.innerHTML = HG_MARKUP;
                 || c.el.dataset.shelfId === it.el.dataset.stackedOn))) continue;
             marqueeSetPos(it.kind, it.el, it.from);
           }
+          // Undone shelves were just moved: they come
+          // to the front, relative order kept.
+          for (const it of items.filter(it => it.kind === 'shelf')
+            .sort((a, b) => shelfZ(a.el) - shelfZ(b.el))) {
+            bringShelfToFront(it.el);
+          }
           refreshMarqueeSelectionVisual();
           saveGarden();
           return;
@@ -6143,6 +6150,7 @@ document.body.innerHTML = HG_MARKUP;
         }
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
+        if (m.kind === 'shelf') bringShelfToFront(m.el); // just moved back
         refreshMarqueeSelectionVisual();
         saveGarden();
         return;
@@ -9892,12 +9900,18 @@ document.body.innerHTML = HG_MARKUP;
           ...(lamp.dataset.facing === 'right' ? { facing: 'right' } : {}),
         });
       }
-      // And shelves, after the lamps.
+      // And shelves, after the lamps. shelfZ is the
+      // recency rank (last moved/resized/placed shelf
+      // highest, so it paints in front of the others).
+      const shelfZRank = new Map([...shelfs]
+        .sort((a, b) => shelfZ(a) - shelfZ(b))
+        .map((shelf, i) => [shelf, i + 1]));
       for (const shelf of shelfs) {
         entries.push({
           shelf: true,
           left: Number(shelf.dataset.shelfLeft),
           row: shelf.dataset.shelfRow,
+          shelfZ: shelfZRank.get(shelf),
           ...stackEntryFields(shelf),
           ...(shelf.dataset.shelfVariant === '2' ? { variant: 2 } : {}),
           ...(shelfW(shelf) !== shelfBaseW(shelf) ? { shelfW: shelfW(shelf) } : {}),
@@ -10179,6 +10193,10 @@ document.body.innerHTML = HG_MARKUP;
       while (shelfs.length) removeShelf(shelfs[shelfs.length - 1]);
       for (const se of shelfEntries) {
         const el = createShelf(se.left, se.row, se.variant === 2 ? '2' : undefined);
+        if (el && se.shelfZ !== undefined) {
+          el.dataset.shelfZ = String(Number(se.shelfZ) || 0);
+          shelfZSeq = Math.max(shelfZSeq, Number(se.shelfZ) || 0);
+        }
         if (el && (se.shelfW || se.shelfH)) {
           el.dataset.shelfW = String(clampShelfW(se.shelfW, el));
           el.dataset.shelfH = String(clampShelfH(se.shelfH, el));
@@ -10217,6 +10235,12 @@ document.body.innerHTML = HG_MARKUP;
           applyUnderZ(el, pos.row);
           if (el.classList.contains('pot')) updatePotZOrder(el);
         }
+      }
+      // Paint shelves back in recency order, so the
+      // last moved one is in front again (its riders
+      // and front items above it, as they were).
+      for (const shelf of [...shelfs].sort((a, b) => shelfZ(a) - shelfZ(b))) {
+        paintShelfFront(shelf);
       }
       restoringGarden = false;
       if (anyPlant) {
@@ -13634,19 +13658,61 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // The topmost shelf whose artwork contains the
-    // client point, or null. Later shelves paint above
-    // earlier ones.
+    // client point, or null: the one that paints in
+    // front — z tier first (a shelf in front of / on
+    // top of another shelf sits a tier above its
+    // host), then recency (the last moved shelf wins
+    // a tie, his word).
     function shelfAtPoint(clientX, clientY) {
       const stageRect = stageEl.getBoundingClientRect();
       const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
       const designY = (clientY - stageRect.top) * (144 / (stageRect.height || 1));
       const hits = shelfs.filter(sh => pointInShelfInk(sh, designX, designY));
       if (!hits.length) return null;
-      // A shelf standing in front of another shelf
-      // grabs before its host, whatever the paint order.
-      const front = hits.find(sh => sh.dataset.underShelf
-        && hits.some(h => h.dataset.shelfId === sh.dataset.underShelf));
-      return front || hits[hits.length - 1];
+      return hits.reduce((best, sh) => {
+        const z = parseInt(sh.style.zIndex, 10) || 0;
+        const bz = parseInt(best.style.zIndex, 10) || 0;
+        return z > bz || (z === bz && shelfZ(sh) >= shelfZ(best)) ? sh : best;
+      });
+    }
+    // The last moved shelf comes to the front (his
+    // word): among shelves, the most recently moved,
+    // resized or placed one paints in front of the
+    // others. Recency is a stamp (dataset.shelfZ,
+    // saved in the bundle as a rank); painting is
+    // DOM order within a z tier, so bringing a shelf
+    // to the front re-appends it to the stage. Its
+    // riders and front items are re-appended after
+    // it (recursively), so they stay in front of /
+    // on top of it — a front shelf still covers its
+    // host, and a rider still sits on its board,
+    // whichever of them moved last. The shelfs array
+    // itself never reorders: bundle indices into it
+    // (stackedOnShelf / underShelf) stay put.
+    function shelfZ(shelf) { return Number(shelf.dataset.shelfZ) || 0; }
+    function paintShelfFront(shelf) {
+      const seen = new Set();
+      const active = document.activeElement;
+      const paint = (el) => {
+        if (!el || seen.has(el)) return;
+        seen.add(el);
+        stageEl.appendChild(el);
+        if (el.classList.contains('clock') || el.classList.contains('shelf-item')) {
+          for (const rider of ridersOf(el)) paint(rider);
+        }
+        if (el.classList.contains('shelf-item')) {
+          for (const item of underItemsOf(el)) paint(item);
+        }
+      };
+      paint(shelf);
+      // Re-appending a focused shelf (arrow-key moves)
+      // can drop focus in the browser; put it back.
+      if (active && seen.has(active) && document.activeElement !== active
+        && active.focus) active.focus();
+    }
+    function bringShelfToFront(shelf) {
+      shelf.dataset.shelfZ = String(++shelfZSeq);
+      paintShelfFront(shelf);
     }
 
     function createShelf(left, row, variant) {
@@ -13657,6 +13723,7 @@ document.body.innerHTML = HG_MARKUP;
         shelf.classList.add('is-variant2');
       }
       shelf.dataset.shelfId = 's' + (++shelfIdSeq);
+      shelf.dataset.shelfZ = String(++shelfZSeq); // placed last, paints in front
       shelf.setAttribute('type', 'button');
       shelf._boardEl = document.createElement('span');
       shelf._boardEl.className = 'shelf-board';
@@ -13858,6 +13925,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       adoptUnderItems(shelf);
       if (shelf.dataset.stackedOn) shelf.style.zIndex = target.row === 'top' ? '4' : '14';
+      bringShelfToFront(shelf); // last moved, in front
       recordMove('shelf', shelf, state.origPos, target);
       saveGarden();
     }
@@ -13931,6 +13999,7 @@ document.body.innerHTML = HG_MARKUP;
           setShelfPos(shelf, left, row);
         }
         adoptUnderItems(shelf);
+        bringShelfToFront(shelf); // last moved, in front
         saveGarden();
       });
     }
@@ -14876,6 +14945,7 @@ document.body.innerHTML = HG_MARKUP;
         applyShelfSize(shelf, state.origPos.left, state.origW, state.origH);
       } else if (state.moved) {
         if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+        bringShelfToFront(shelf); // last resized, in front
         recordMove('shelf', shelf,
           { ...state.origPos, w: state.origW, h: state.origH },
           { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
@@ -14926,6 +14996,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       applyShelfSize(shelf, left, natW, 32);
       if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+      bringShelfToFront(shelf); // last resized, in front
       recordMove('shelf', shelf, orig,
         { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
       saveGarden();
@@ -15294,6 +15365,12 @@ document.body.innerHTML = HG_MARKUP;
         } else {
           applyGroupPositions(state, chosen, state.dy, state.rowDelta);
           groupAdoptUnder(state);
+          // Group shelves were just moved: in front,
+          // their relative order kept.
+          for (const item of state.items.filter(it => it.kind === 'shelf')
+            .sort((a, b) => shelfZ(a.el) - shelfZ(b.el))) {
+            bringShelfToFront(item.el);
+          }
           recordGroupMove(state);
           if (state.items.some(it => it.kind === 'pot')) {
             noteFirstPotMoved();
