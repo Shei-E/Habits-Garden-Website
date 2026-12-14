@@ -3854,10 +3854,10 @@ body {
 }
 .lamp-glow {
   position: absolute;
-  width: calc(19px * var(--scale));
+  width: calc(34px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translateX(-50%);
-  clip-path: polygon(35% 0, 65% 0, 100% 100%, 0% 100%);
+  clip-path: polygon(35% 0, 65% 0, 73% 100%, 27% 100%);
   background: linear-gradient(to bottom, rgba(255, 220, 110, 0.50) 0%, rgba(255, 195, 70, 0.22) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
   z-index: 0;
@@ -12848,7 +12848,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
       const dy = Number(lamp.dataset.stackDy) || 0;
-      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 18 : 7)}px * var(--scale))`;
+      lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 18 : 14)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 15}px * var(--scale))`;
     }
 
@@ -12867,7 +12867,13 @@ document.body.innerHTML = HG_MARKUP;
         // actually clicked, like the clocks do: the lamp
         // itself does nothing, a can, bin or plant under
         // the lamp's clear canvas takes the click instead.
-        if (lampAtPoint(e.clientX, e.clientY) === lamp) {
+        const stageRect = stageEl.getBoundingClientRect();
+        const designX = (e.clientX - stageRect.left) * (256 / (stageRect.width || 1));
+        const designY = (e.clientY - stageRect.top) * (144 / (stageRect.height || 1));
+        const lp = getLampPos(lamp);
+        const inkLeft = lp.left + (lamp.dataset.facing === 'right' ? 8 : 6);
+        if (designX >= inkLeft && designX <= inkLeft + 18 &&
+            designY >= SLOT_ROW_TOP[lp.row] + 7 && designY <= SLOT_ROW_TOP[lp.row] + 32) {
           // Clicking the lamp flips it (his word); the
           // glow mirrors with it.
           lamp.dataset.facing = lamp.dataset.facing === 'right' ? 'left' : 'right';
