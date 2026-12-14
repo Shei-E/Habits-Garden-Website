@@ -3898,17 +3898,20 @@ body {
 }
 /* A transparent yellow glow orb around the flame (his
    word), fading out from the flame's centre, pulsing
-   gently. Shelf only — not in the shop. It shines over
-   the items around it (his word), on the front layer
-   above every item tier, below dragged items, popups
-   and marquee handles. The gradient keeps its
+   gently. Shelf only — not in the shop. The glow and
+   the candle/lamp sit on the same layer, following
+   the same layer logic as any other item (his word):
+   syncGlowLayer gives the clip the source's normal
+   tier (row / stacked / front-of-shelf) and re-appends
+   clip then source, so within that tier the glow
+   paints over neighbouring items and the source over
+   its own glow. The gradient keeps its
    original colours and alphas exactly, so over the
    background it looks as it always did; a screen
    blend would pale it (screen can only lighten, and
    the original warm tint darkens the blue channel
-   of the cream wall). The candle itself paints in
-   front of its glow (z 46, see setCandlePos). The
-   glow sits in a .glow-clip layer whose height ends
+   of the cream wall). The glow sits in a .glow-clip
+   layer whose height ends
    1 unit below the background shelf board's top
    for its row (board top y 53/113 in the backdrop,
    clip y 54/114), so the glow shows 1 unit onto
@@ -3922,7 +3925,6 @@ body {
   width: var(--stage-w);
   overflow: hidden;
   pointer-events: none;
-  z-index: 45;
 }
 .candle-glow {
   position: absolute;
@@ -3932,7 +3934,6 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.25) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
-  z-index: 45;
   animation: candle-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes candle-glow-pulse {
@@ -4079,11 +4080,9 @@ body {
 }
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
-   only, shining over the items like the candle glow
-   (same front layer and .glow-clip shelf cut,
-   original colours and alphas kept exactly; the
-   lamp itself layers like any other item, only
-   the glow stays in front, his word). */
+   only, on the same layer as the lamp itself, like
+   the candle glow (same .glow-clip shelf cut,
+   original colours and alphas kept exactly). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
@@ -4095,7 +4094,6 @@ body {
   clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
   background: linear-gradient(to bottom, rgba(255, 220, 110, 0.68) 0%, rgba(255, 195, 70, 0.32) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
-  z-index: 45;
   animation: lamp-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes lamp-glow-pulse {
@@ -10367,6 +10365,10 @@ document.body.innerHTML = HG_MARKUP;
       for (const shelf of [...shelfs].sort((a, b) => shelfZ(a) - shelfZ(b))) {
         paintShelfFront(shelf);
       }
+      // Glow shares its source's layer: re-append clip
+      // then source so it shines over same-tier items
+      // restored after it, source over its own glow.
+      for (const el of [...candles, ...shortCandles, ...lamps]) syncGlowLayer(el);
       restoringGarden = false;
       if (anyPlant) {
         // A saved garden means the intro is long finished: skip
@@ -11481,10 +11483,11 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(clock)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = glowSourceZ(rider) || (rider.classList.contains('shelf-item')
+        rider.style.zIndex = rider.classList.contains('shelf-item')
           ? (row === 'top' ? '3' : '13')
           : (clock.dataset.stackedOn || clock.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14'));
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        syncGlowLayer(rider);
       }
     }
 
@@ -11881,7 +11884,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle)}px * var(--scale))`;
-      candle.style.zIndex = '46'; // in front of its own glow (z 45), flame included
+      candle.style.zIndex = itemLayerZ(candle, row); // normal item tier, glow on the same layer
       placeCandleGlow(candle, left, row, 18);
     }
 
@@ -11963,6 +11966,38 @@ document.body.innerHTML = HG_MARKUP;
     // stack or a front-of-shelf spot raises the
     // source. The clip follows the row, not the
     // source height.
+    // The layer any shelf item paints on: row tier,
+    // one up stacked on a carrier or standing in
+    // front of a shelf, one more when that carrier /
+    // shelf itself rides or stands in front.
+    function itemLayerZ(el, row) {
+      return el.dataset.stackedOn ? stackedZ(el, row)
+        : el.dataset.underShelf ? underZ(el, row)
+        : (row === 'top' ? '3' : '13');
+    }
+
+    // Glow and source share a layer (his word): the
+    // clip takes the source's current tier, and DOM
+    // order within the tier puts the glow over the
+    // neighbouring items it shines on and the source
+    // over its own glow — re-appended whenever the
+    // source is placed or moved, so last moved wins
+    // within the tier, like the shelves.
+    function syncGlowLayer(el) {
+      if (!el._glowClipEl) return;
+      const z = String(el.style.zIndex || '');
+      if (z) {
+        el._glowClipEl.style.zIndex = z;
+        if (el._glowEl) el._glowEl.style.zIndex = z;
+      }
+      const clip = el._glowClipEl;
+      if (clip.nextSibling === el && !el.nextSibling) return;
+      const active = document.activeElement;
+      stageEl.appendChild(clip);
+      stageEl.appendChild(el);
+      if (active === el && document.activeElement !== el && el.focus) el.focus();
+    }
+
     function makeGlowClip(glow) {
       const clip = document.createElement('div');
       clip.className = 'glow-clip';
@@ -11988,6 +12023,7 @@ document.body.innerHTML = HG_MARKUP;
       placeGlowClip(candle._glowClipEl, row);
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
       candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle) + flameTop + 2.5}px * var(--scale))`;
+      syncGlowLayer(candle);
     }
 
     function createCandle(left, row) {
@@ -12270,7 +12306,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shortCandle)}px * var(--scale))`;
-      shortCandle.style.zIndex = '46'; // in front of its own glow (z 45), flame included
+      shortCandle.style.zIndex = itemLayerZ(shortCandle, row); // normal item tier, glow on the same layer
       placeCandleGlow(shortCandle, left, row, 21);
     }
 
@@ -13247,10 +13283,7 @@ document.body.innerHTML = HG_MARKUP;
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(lamp)}px * var(--scale))`;
-      lamp.style.zIndex = lamp.dataset.stackedOn
-        ? stackedZ(lamp, row)
-        : lamp.dataset.underShelf ? underZ(lamp, row)
-        : (row === 'top' ? '3' : '13'); // normal item tier; only the glow is in front (his word)
+      lamp.style.zIndex = itemLayerZ(lamp, row); // normal item tier, glow on the same layer
       placeLampGlow(lamp, left, row);
     }
 
@@ -13330,6 +13363,7 @@ document.body.innerHTML = HG_MARKUP;
       const dy = effectiveStackDy(lamp);
       lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 26.5 : 8.5)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 17}px * var(--scale))`;
+      syncGlowLayer(lamp);
     }
 
     function createLamp(left, row) {
@@ -13768,10 +13802,11 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(shelf)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = glowSourceZ(rider) || (rider.classList.contains('shelf-item')
+        rider.style.zIndex = rider.classList.contains('shelf-item')
           ? (row === 'top' ? '3' : '13')
           : (shelf.dataset.stackedOn || shelf.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14'));
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        syncGlowLayer(rider);
       }
     }
 
@@ -13892,6 +13927,7 @@ document.body.innerHTML = HG_MARKUP;
       const paint = (el) => {
         if (!el || seen.has(el)) return;
         seen.add(el);
+        if (el._glowClipEl) stageEl.appendChild(el._glowClipEl);
         stageEl.appendChild(el);
         if (el.classList.contains('clock') || el.classList.contains('shelf-item')) {
           for (const rider of ridersOf(el)) {
@@ -14407,24 +14443,15 @@ document.body.innerHTML = HG_MARKUP;
     // it paints in front of every shelf beneath it.
     // A shelf itself stays at the row tier: recency
     // (DOM order) decides shelf against shelf.
-    // Candles paint in front of their glow (z 45)
-    // in every state — row, stacked, or in front
-    // of a shelf. The lamp layers like everything
-    // else; only its glow stays in front (his
-    // word), so it gets lit like other items.
-    function glowSourceZ(el) {
-      return el.classList.contains('candle') || el.classList.contains('candle-short')
-        ? '46' : null;
-    }
+    // Candle / short candle / lamp take these tiers
+    // like everything else, glow included (his word).
     function stackedZ(el, row) {
-      if (glowSourceZ(el)) return glowSourceZ(el);
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
       const carrier = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
       const base = carrier && (carrier.dataset.stackedOn || carrier.dataset.underShelf) ? 5 : 4;
       return String(row === 'top' ? base : base + 10);
     }
     function underZ(el, row) {
-      if (glowSourceZ(el)) return glowSourceZ(el);
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
       const shelf = el.dataset.underShelf
         ? shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf) : null;
@@ -14453,9 +14480,10 @@ document.body.innerHTML = HG_MARKUP;
       el.style.zIndex = stackedZ(el, cp.row);
       const baseZ = carrier.dataset.underShelf || carrier.dataset.stackedOn ? 5 : 4;
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
-        grand.style.zIndex = glowSourceZ(grand) || (grand.classList.contains('shelf-item')
+        grand.style.zIndex = grand.classList.contains('shelf-item')
           ? (cp.row === 'top' ? '3' : '13')
-          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11));
+          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11);
+        syncGlowLayer(grand);
       }
     }
     function unstackItem(el) {
@@ -14636,6 +14664,7 @@ document.body.innerHTML = HG_MARKUP;
     function applyUnderZ(el, row) {
       if (!el.dataset.underShelf) return;
       el.style.zIndex = underZ(el, row);
+      syncGlowLayer(el);
     }
     // A shelf landing over items puts them in front
     // of it (his description), so its drop is free
@@ -14837,6 +14866,7 @@ document.body.innerHTML = HG_MARKUP;
       const lift = (el) => {
         for (const rider of ridersOf(el)) {
           rider.style.zIndex = z++;
+          syncGlowLayer(rider);
           rider.classList.add('is-rider-lifted');
           lift(rider);
         }
@@ -15782,6 +15812,7 @@ document.body.innerHTML = HG_MARKUP;
         if (groupCarriedRider(state, item)) {
           const pos = marqueePosOf(item.kind, item.el);
           item.el.style.zIndex = stackedZ(item.el, pos.row);
+          syncGlowLayer(item.el);
         } else if (item.kind === 'pot') updatePotZOrder(item.el);
         else if (!marqueeIsWall(item.kind)) {
           marqueeSetPos(item.kind, item.el, marqueePosOf(item.kind, item.el));
