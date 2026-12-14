@@ -3917,6 +3917,16 @@ body {
   height: calc(7px * var(--scale));
   outline: 2px dashed #e05656;
 }
+/* The taller second shelf (his shelfshelf2.png, ink
+   20x14 at (6,18)). */
+.shelf-item.is-variant2 {
+  background-image: url("assets/shelfshelf2.png");
+}
+.shelf-item.is-variant2.is-dragging.is-blocked::after {
+  left: calc(6px * var(--scale));
+  width: calc(20px * var(--scale));
+  height: calc(14px * var(--scale));
+}
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
    only, in the background like the candle glow. */
@@ -5636,7 +5646,7 @@ document.body.innerHTML = HG_MARKUP;
           && sh.dataset.shelfId === exceptEl.dataset.stackedOn) continue;
         if (exceptEl && exceptEl.dataset.underShelf
           && sh.dataset.shelfId === exceptEl.dataset.underShelf) continue;
-        if (hit(sh, Number(sh.dataset.shelfLeft), sh.dataset.shelfRow, SHELF_INK)) return false;
+        if (hit(sh, Number(sh.dataset.shelfLeft), sh.dataset.shelfRow, shelfInk(sh))) return false;
       }
       for (const c of candles) {
         if (hit(c, Number(c.dataset.candleLeft), c.dataset.candleRow, CANDLE_INK)) return false;
@@ -6148,7 +6158,10 @@ document.body.innerHTML = HG_MARKUP;
     // rider's stack dy. An item in front of a shelf
     // gets the X at shelf-top height (his word).
     function deleteXDy(state) {
-      if (state.wasUnderShelf) return SHELF_INK.y - 32;
+      if (state.wasUnderShelf) {
+        const sh = shelfs.find(s => s.dataset.shelfId === state.wasUnderShelf);
+        return shelfInk(sh).y - 32;
+      }
       return state.wasStackDy || 0;
     }
 
@@ -9196,9 +9209,15 @@ document.body.innerHTML = HG_MARKUP;
         const p = getShelfPos(sh);
         const dy = Number(sh.dataset.stackDy) || 0;
         const top = SLOT_ROW_TOP[p.row] + dy;
-        box(p.left + 2, top + 25, 28, 3); // board
-        box(p.left + 5, top + 28, 3, 4); // legs
-        box(p.left + 24, top + 28, 3, 4);
+        if (sh.dataset.shelfVariant === '2') {
+          box(p.left + 6, top + 18, 20, 3); // board
+          box(p.left + 9, top + 21, 3, 11); // legs
+          box(p.left + 20, top + 21, 3, 11);
+        } else {
+          box(p.left + 2, top + 25, 28, 3); // board
+          box(p.left + 5, top + 28, 3, 4); // legs
+          box(p.left + 24, top + 28, 3, 4);
+        }
       }
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
@@ -9794,6 +9813,7 @@ document.body.innerHTML = HG_MARKUP;
           left: Number(shelf.dataset.shelfLeft),
           row: shelf.dataset.shelfRow,
           ...stackEntryFields(shelf),
+          ...(shelf.dataset.shelfVariant === '2' ? { variant: 2 } : {}),
         });
       }
       // And banners, after the shelves.
@@ -10070,7 +10090,7 @@ document.body.innerHTML = HG_MARKUP;
       // And shelves.
       while (shelfs.length) removeShelf(shelfs[shelfs.length - 1]);
       for (const se of shelfEntries) {
-        const el = createShelf(se.left, se.row);
+        const el = createShelf(se.left, se.row, se.variant === 2 ? '2' : undefined);
         if (el && se.stackedOn !== undefined) pendingStacks.push([el, 'clock', se.stackedOn, se.stackDx]);
         if (el && se.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', se.stackedOnShelf, se.stackDx]);
       }
@@ -13319,6 +13339,10 @@ document.body.innerHTML = HG_MARKUP;
     // shelfshelf.png is a 32x32 sprite (ink 28x7 at
     // (2,25)) shown at x1.
     const SHELF_INK = { x: 2, y: 25, w: 28, h: 7 };
+    const SHELF2_INK = { x: 6, y: 18, w: 20, h: 14 };
+    function shelfInk(shelf) {
+      return shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK;
+    }
 
     function getShelfPos(shelf) {
       return { left: Number(shelf.dataset.shelfLeft) || 0, row: shelf.dataset.shelfRow || 'top' };
@@ -13343,8 +13367,8 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
 
-    function shelfUnitSpotFree(left, row, exceptShelf) {
-      return shelfSpotFree(SHELF_INK, left, row, exceptShelf);
+    function shelfUnitSpotFree(left, row, exceptShelf, ink) {
+      return shelfSpotFree(ink || shelfInk(exceptShelf), left, row, exceptShelf);
     }
 
     // Resolve a shelf drop like a clock drop: the point
@@ -13363,17 +13387,18 @@ document.body.innerHTML = HG_MARKUP;
     // The first free designed slot, then the nearest
     // free spot to the first slot — the clocks' search,
     // with the shelf's own blocking.
-    function findShelfSpot() {
+    function findShelfSpot(variant) {
+      const ink = variant === '2' ? SHELF2_INK : SHELF_INK;
       for (const row of ['top', 'bottom']) {
         for (const left of SLOT_COL_LEFT) {
-          if (shelfUnitSpotFree(left, row)) return { left, row };
+          if (shelfUnitSpotFree(left, row, null, ink)) return { left, row };
         }
       }
       for (const row of ['top', 'bottom']) {
         const lo = SLOT_COL_LEFT[0];
         for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-          if (lo - d >= POT_MIN_LEFT && shelfUnitSpotFree(lo - d, row)) return { left: lo - d, row };
-          if (lo + d <= POT_MAX_LEFT && shelfUnitSpotFree(lo + d, row)) return { left: lo + d, row };
+          if (lo - d >= POT_MIN_LEFT && shelfUnitSpotFree(lo - d, row, null, ink)) return { left: lo - d, row };
+          if (lo + d <= POT_MAX_LEFT && shelfUnitSpotFree(lo + d, row, null, ink)) return { left: lo + d, row };
         }
       }
       return null; // both shelves are full
@@ -13387,9 +13412,12 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getShelfPos(shelf);
       const x = designX - pos.left;
       const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shelf.dataset.stackDy) || 0));
-      // Board (y25-27) and legs (x5-7, x24-26) only:
-      // presses elsewhere fall through to whatever
-      // stands in front of the shelf.
+      // Board and legs only: presses elsewhere fall
+      // through to whatever stands in front of the shelf.
+      if (shelf.dataset.shelfVariant === '2') {
+        if (y >= 18 && y <= 21) return x >= 6 && x <= 26;
+        return y > 21 && y <= 32 && ((x >= 9 && x <= 12) || (x >= 20 && x <= 23));
+      }
       if (y >= 25 && y <= 28) return x >= 2 && x <= 30;
       return y > 28 && y <= 32 && ((x >= 5 && x <= 8) || (x >= 24 && x <= 27));
     }
@@ -13407,9 +13435,13 @@ document.body.innerHTML = HG_MARKUP;
       return null;
     }
 
-    function createShelf(left, row) {
+    function createShelf(left, row, variant) {
       const shelf = document.createElement('button');
       shelf.classList.add('shelf-item');
+      if (variant === '2') {
+        shelf.dataset.shelfVariant = '2';
+        shelf.classList.add('is-variant2');
+      }
       shelf.dataset.shelfId = 's' + (++shelfIdSeq);
       shelf.setAttribute('type', 'button');
       setShelfPos(shelf, left, row);
@@ -13444,10 +13476,10 @@ document.body.innerHTML = HG_MARKUP;
       return shelf;
     }
 
-    function addShelf() {
-      const spot = findShelfSpot();
+    function addShelf(variant) {
+      const spot = findShelfSpot(variant);
       if (!spot) return null;
-      return createShelf(spot.left, spot.row);
+      return createShelf(spot.left, spot.row, variant);
     }
 
     function removeShelf(shelf) {
@@ -13464,7 +13496,7 @@ document.body.innerHTML = HG_MARKUP;
     // price is refunded into today's tally (at his
     // word).
     function deleteShelf(shelf) {
-      refundShopPrice('shelf', shelf);
+      refundShopPrice(shelf.dataset.shelfVariant === '2' ? 'shelf2' : 'shelf', shelf);
       removeShelf(shelf);
       updateDewDrops(); // the pill count rises at once
       saveGarden();
@@ -13533,7 +13565,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + SHELF_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + shelfInk(shelf).y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13548,7 +13580,7 @@ document.body.innerHTML = HG_MARKUP;
       applyDragStackSnap(shelf, left, row, setShelfPos, shelfDropFree, shelfDragState.startDesignY + dy);
       liftRiderChain(shelf);
       if (shelfDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + SHELF_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + shelfInk(shelf).y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = shelfDragState.startDesignX + dx;
         const py = shelfDragState.startDesignY + dy;
@@ -13740,7 +13772,7 @@ document.body.innerHTML = HG_MARKUP;
         || shelfs.find(sh => sh.dataset.shelfId === id) || null;
     }
     function carrierInk(carrier) {
-      return carrier.classList.contains('clock') ? CLOCK_INK : SHELF_INK;
+      return carrier.classList.contains('clock') ? CLOCK_INK : shelfInk(carrier);
     }
     function carrierPos(carrier) {
       return carrier.classList.contains('clock') ? getClockPos(carrier) : getShelfPos(carrier);
@@ -13765,7 +13797,7 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('lamp')) {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, w: LAMP_INK.w };
       }
-      return SHELF_INK;
+      return shelfInk(el);
     }
     // At least half the rider's hitbox over the
     // carrier's hitbox, on the carrier's row (his word).
@@ -13884,14 +13916,15 @@ document.body.innerHTML = HG_MARKUP;
     // blocks nor is blocked by its shelf (other
     // items block it as usual, so several fit side
     // by side). Internal field stays underShelf.
-    const FRONT_SPACE = { x: 2, w: 28 };
+    function frontSpace(shelf) { const i = shelfInk(shelf); return { x: i.x, w: i.w }; }
     function underQualifies(el, left, row, shelf) {
       if (el.classList.contains('shelf-item')) return false;
       const sp = getShelfPos(shelf);
       if (sp.row !== row || shelf.dataset.stackedOn) return false;
       const ri = riderInk(el);
-      const overlap = Math.min(left + ri.x + ri.w, sp.left + FRONT_SPACE.x + FRONT_SPACE.w)
-        - Math.max(left + ri.x, sp.left + FRONT_SPACE.x);
+      const fs = frontSpace(shelf);
+      const overlap = Math.min(left + ri.x + ri.w, sp.left + fs.x + fs.w)
+        - Math.max(left + ri.x, sp.left + fs.x);
       return overlap * 2 >= ri.w;
     }
     function underItemsOf(shelf) {
@@ -13930,8 +13963,9 @@ document.body.innerHTML = HG_MARKUP;
     function shelfDropFree(left, row, shelf) {
       if (shelfUnitSpotFree(left, row, shelf)) return true;
       if (!shelf || shelf.dataset.stackedOn) return false;
-      const a0 = left + SHELF_INK.x + 1;
-      const a1 = left + SHELF_INK.x + SHELF_INK.w - 1;
+      const si = shelfInk(shelf);
+      const a0 = left + si.x + 1;
+      const a1 = left + si.x + si.w - 1;
       for (const list of shelfLists()) {
         for (const el of list) {
           if (el === shelf || el.dataset.stackedOn) continue;
@@ -13941,8 +13975,9 @@ document.body.innerHTML = HG_MARKUP;
           const overlap = a0 < pos.left + ri.x + ri.w - 1
             && pos.left + ri.x + 1 < a1;
           if (!overlap) continue;
-          const underOverlap = Math.min(pos.left + ri.x + ri.w, left + FRONT_SPACE.x + FRONT_SPACE.w)
-            - Math.max(pos.left + ri.x, left + FRONT_SPACE.x);
+          const fs = frontSpace(shelf);
+          const underOverlap = Math.min(pos.left + ri.x + ri.w, left + fs.x + fs.w)
+            - Math.max(pos.left + ri.x, left + fs.x);
           const canGoUnder = !el.classList.contains('shelf-item')
             && underOverlap * 2 >= ri.w
             && (!el.dataset.underShelf || el.dataset.underShelf === shelf.dataset.shelfId);
@@ -13972,8 +14007,8 @@ document.body.innerHTML = HG_MARKUP;
     // chosen while dragging.
     function underSnapShelf(el, left, row, pointerY) {
       if (pointerY === undefined || el.classList.contains('shelf-item')) return null;
-      if (pointerY < SLOT_ROW_TOP[row] + SHELF_INK.y) return null;
       for (const shelf of shelfs) {
+        if (pointerY < SLOT_ROW_TOP[row] + shelfInk(shelf).y) continue;
         if (underQualifies(el, left, row, shelf)) return shelf;
       }
       return null;
@@ -14145,7 +14180,7 @@ document.body.innerHTML = HG_MARKUP;
       if (kind === 'lamp') {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, y: LAMP_INK.y, w: LAMP_INK.w, h: LAMP_INK.h };
       }
-      if (kind === 'shelf') return SHELF_INK;
+      if (kind === 'shelf') return shelfInk(el);
       if (kind === 'banner') return BANNER_INK;
       return HANGING_INK;
     }
@@ -14441,8 +14476,9 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('shelf-item')) return false;
       if (el.dataset.underShelf && el.dataset.underShelf !== shelf.dataset.shelfId) return false;
       const ri = riderInk(el);
-      const overlap = Math.min(left + ri.x + ri.w, shelfLeft + FRONT_SPACE.x + FRONT_SPACE.w)
-        - Math.max(left + ri.x, shelfLeft + FRONT_SPACE.x);
+      const fs = frontSpace(shelf);
+      const overlap = Math.min(left + ri.x + ri.w, shelfLeft + fs.x + fs.w)
+        - Math.max(left + ri.x, shelfLeft + fs.x);
       return overlap * 2 >= ri.w;
     }
     // Blocking at a hypothetical group delta: each shelf
@@ -15171,6 +15207,7 @@ document.body.innerHTML = HG_MARKUP;
       hanging: 'A hanging plant.',
       lamp: 'A lamp.',
       shelf: 'A shelf. Items can be placed on top or in front of the shelf.',
+      shelf2: 'A shelf. Items can be placed on top or in front of the shelf.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
@@ -15223,7 +15260,8 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
-        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 12, inkW: 28, inkH: 20, price: 7, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 25, inkW: 28, inkH: 7, price: 7, priceFont: 8 },
+        { kind: 'shelf2', id: 'shelf2', src: 'assets/shelfshelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
       ];
     }
 
@@ -15478,9 +15516,9 @@ document.body.innerHTML = HG_MARKUP;
         updateDewDrops(); // the pill count drops at once
         saveGarden();
         return true;
-      } else if (item.kind === 'shelf') {
+      } else if (item.kind === 'shelf' || item.kind === 'shelf2') {
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
-        const shelf = addShelf();
+        const shelf = addShelf(item.kind === 'shelf2' ? '2' : undefined);
         if (!shelf) return false; // both shelves are full
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
