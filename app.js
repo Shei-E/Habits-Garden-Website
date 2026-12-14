@@ -6144,6 +6144,15 @@ document.body.innerHTML = HG_MARKUP;
     // visible pixel — his rule for every draggable item (pots
     // measure pot + flower, bins their jar/flower ink, cans
     // their sprite ink). tallestTop is that pixel's stage top.
+    // The delete X's height offset for a drag: a rider's
+    // stack dy — except an item below a shelf, whose X
+    // appears as if it were on top of the shelf (his
+    // word), raised by the shelf's stack dy (-20).
+    function deleteXDy(state) {
+      if (state.wasUnderShelf) return SHELF_INK.y - 32;
+      return state.wasStackDy || 0;
+    }
+
     function deleteXBox(pos, tallestTop) {
       const inkBottom = (DELETE_X_SIZE - DELETE_X_INK) / 2 + DELETE_X_INK;
       return {
@@ -6215,7 +6224,7 @@ document.body.innerHTML = HG_MARKUP;
         // intro tutorial: while it runs, the X never appears
         // (and never arms — arming keys off deleteShown).
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(dragState.origPos, SLOT_ROW_TOP[dragState.origPos.row] + (dragState.wasStackDy || 0) + potTallestTop(dragState.pot));
+          const box = deleteXBox(dragState.origPos, SLOT_ROW_TOP[dragState.origPos.row] + deleteXDy(dragState) + potTallestTop(dragState.pot));
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -6236,7 +6245,7 @@ document.body.innerHTML = HG_MARKUP;
       // (grown by 4 units so it is easy to hit) arms the delete;
       // releasing the drag then deletes the pot instead of dropping.
       if (dragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (dragState.wasStackDy || 0) + potTallestTop(dragState.pot));
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(dragState) + potTallestTop(dragState.pot));
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = dragState.startDesignX + dx;
         const py = dragState.startDesignY + dy;
@@ -10329,7 +10338,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during the
         // intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (binDragState.wasStackDy || 0) - 16 + binInkBox(bin).y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(binDragState) - 16 + binInkBox(bin).y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -10345,7 +10354,7 @@ document.body.innerHTML = HG_MARKUP;
       // Delete arming, same as the pots: the pointer inside the
       // marker's visible X (grown by 4 units) arms the delete.
       if (binDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (binDragState.wasStackDy || 0) - 16 + binInkBox(bin).y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(binDragState) - 16 + binInkBox(bin).y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = binDragState.startDesignX + dx;
         const py = binDragState.startDesignY + dy;
@@ -11048,7 +11057,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (canDragState.wasStackDy || 0) + CAN_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(canDragState) + CAN_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11060,7 +11069,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getCanPos(can).row, canDragState.startDesignY + dy);
       applyDragStackSnap(can, left, row, setCanPos, canSpotFree, canDragState.startDesignY + dy);
       if (canDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (canDragState.wasStackDy || 0) + CAN_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(canDragState) + CAN_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = canDragState.startDesignX + dx;
         const py = canDragState.startDesignY + dy;
@@ -11452,7 +11461,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (clockDragState.wasStackDy || 0) + CLOCK_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(clockDragState) + CLOCK_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11467,7 +11476,7 @@ document.body.innerHTML = HG_MARKUP;
       applyDragStackSnap(clock, left, row, setClockPos, clockSpotFree, clockDragState.startDesignY + dy);
       liftRiderChain(clock);
       if (clockDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (clockDragState.wasStackDy || 0) + CLOCK_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(clockDragState) + CLOCK_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = clockDragState.startDesignX + dx;
         const py = clockDragState.startDesignY + dy;
@@ -11819,7 +11828,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (candleDragState.wasStackDy || 0) + CANDLE_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(candleDragState) + CANDLE_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -11831,7 +11840,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getCandlePos(candle).row, candleDragState.startDesignY + dy);
       applyDragStackSnap(candle, left, row, setCandlePos, candleSpotFree, candleDragState.startDesignY + dy);
       if (candleDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (candleDragState.wasStackDy || 0) + CANDLE_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(candleDragState) + CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = candleDragState.startDesignX + dx;
         const py = candleDragState.startDesignY + dy;
@@ -12162,7 +12171,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shortCandleDragState.wasStackDy || 0) + SHORT_CANDLE_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shortCandleDragState) + SHORT_CANDLE_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -12174,7 +12183,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getShortCandlePos(shortCandle).row, shortCandleDragState.startDesignY + dy);
       applyDragStackSnap(shortCandle, left, row, setShortCandlePos, shortCandleSpotFree, shortCandleDragState.startDesignY + dy);
       if (shortCandleDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shortCandleDragState.wasStackDy || 0) + SHORT_CANDLE_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shortCandleDragState) + SHORT_CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = shortCandleDragState.startDesignX + dx;
         const py = shortCandleDragState.startDesignY + dy;
@@ -13171,7 +13180,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (lampDragState.wasStackDy || 0) + LAMP_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(lampDragState) + LAMP_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13183,7 +13192,7 @@ document.body.innerHTML = HG_MARKUP;
       const row = dragRow(getLampPos(lamp).row, lampDragState.startDesignY + dy);
       applyDragStackSnap(lamp, left, row, setLampPos, lampSpotFree, lampDragState.startDesignY + dy);
       if (lampDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (lampDragState.wasStackDy || 0) + LAMP_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(lampDragState) + LAMP_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = lampDragState.startDesignX + dx;
         const py = lampDragState.startDesignY + dy;
@@ -13525,7 +13534,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shelfDragState.wasStackDy || 0) + SHELF_INK.y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + SHELF_INK.y);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13540,7 +13549,7 @@ document.body.innerHTML = HG_MARKUP;
       applyDragStackSnap(shelf, left, row, setShelfPos, shelfDropFree, shelfDragState.startDesignY + dy);
       liftRiderChain(shelf);
       if (shelfDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + (shelfDragState.wasStackDy || 0) + SHELF_INK.y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + SHELF_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = shelfDragState.startDesignX + dx;
         const py = shelfDragState.startDesignY + dy;
