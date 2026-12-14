@@ -5930,6 +5930,7 @@ document.body.innerHTML = HG_MARKUP;
       undoMove();
     });
     let suppressNextPotClick = false;
+    let suppressPotClickFor = null; // the pot whose drag tail must not open the menu
     // Arms the post-drag click suppression. Called the moment
     // a drag starts moving — not only when the drag ends —
     // so the click the release produces is swallowed whenever
@@ -6014,6 +6015,7 @@ document.body.innerHTML = HG_MARKUP;
       // (a drag whose click never arrived must not eat the
       // click this press is about to produce).
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       // Start the drag on the pot whose sprite contains the pointer,
       // not necessarily the pot whose (larger, overlapping) button box
@@ -6124,6 +6126,7 @@ document.body.innerHTML = HG_MARKUP;
         return; // plain click — let the click handler open the modal
       }
       armPotClickSuppression();
+      suppressPotClickFor = pot;
       // A click is suppressed for 300 ms after a real drag so dragging
       // does not also open a popup.
       if (state.deleteArmed) {
@@ -10042,6 +10045,7 @@ document.body.innerHTML = HG_MARKUP;
       unstackItem(bin); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       const stageRect = stageEl.getBoundingClientRect();
       binDragState = {
@@ -10778,6 +10782,7 @@ document.body.innerHTML = HG_MARKUP;
       unstackItem(can); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       const stageRect = stageEl.getBoundingClientRect();
@@ -11190,6 +11195,7 @@ document.body.innerHTML = HG_MARKUP;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -11569,6 +11575,7 @@ document.body.innerHTML = HG_MARKUP;
       unstackItem(candle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -11930,6 +11937,7 @@ document.body.innerHTML = HG_MARKUP;
       unstackItem(shortCandle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -12160,6 +12168,7 @@ document.body.innerHTML = HG_MARKUP;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -12508,6 +12517,7 @@ document.body.innerHTML = HG_MARKUP;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -12949,6 +12959,7 @@ document.body.innerHTML = HG_MARKUP;
       unstackItem(lamp); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
+      suppressPotClickFor = null;
       suppressBinClick = false;
       suppressCanClick = false;
       suppressClockClick = false;
@@ -16216,7 +16227,12 @@ document.body.innerHTML = HG_MARKUP;
         hideNamePopup(); // clicking a plant closes the name tag (at his word)
         if (suppressNextPotClick) {
           suppressNextPotClick = false;
+      suppressPotClickFor = null;
           return; // was a drag, not a click
+        }
+        if (suppressPotClickFor === pot) {
+          suppressPotClickFor = null;
+          return; // the tail of dragging this plant, even back to the same spot
         }
         const isKeyboard = (e.clientX === 0 && e.clientY === 0);
         // The tail of a drag gesture the suppression flag
