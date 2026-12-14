@@ -13215,6 +13215,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!cnModal || !cnDraft) return;
       cnModal.querySelectorAll('.cn-alarm-tab').forEach((tab, i) => {
         tab.classList.toggle('is-active', i === cnAlarmIndex);
+        tab.style.color = i === cnAlarmIndex ? '#000' : '';
       });
       const linked = cnDraft.mode === 'plant';
       cnEl('cn-mode-val').textContent = linked ? 'Link plant' : 'Set time';
