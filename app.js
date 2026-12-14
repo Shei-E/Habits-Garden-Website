@@ -13728,6 +13728,14 @@ document.body.innerHTML = HG_MARKUP;
           img.style.height = 'calc(16px * var(--scale))';
           img.style.margin = 'calc(16px * var(--scale)) auto 0';
         }
+        if (item.kind === 'lamp') {
+          // His icon at x1 (28x29), centred, ink flush
+          // with the plank — stretching it to the 32-wide
+          // box clipped its right edge.
+          img.style.width = 'calc(28px * var(--scale))';
+          img.style.height = 'calc(29px * var(--scale))';
+          img.style.margin = '0 0 0 calc(2px * var(--scale))';
+        }
         if (item.kind === 'hanging') {
           // His icon at x1, centred, its ink flush with
           // the plank.
