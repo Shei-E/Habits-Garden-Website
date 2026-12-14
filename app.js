@@ -6146,8 +6146,9 @@ document.body.innerHTML = HG_MARKUP;
     // their sprite ink). tallestTop is that pixel's stage top.
     // The delete X's height offset for a drag: a
     // rider's stack dy. An item in front of a shelf
-    // stands at normal height, so no exception.
+    // gets the X at shelf-top height (his word).
     function deleteXDy(state) {
+      if (state.wasUnderShelf) return SHELF_INK.y - 32;
       return state.wasStackDy || 0;
     }
 
