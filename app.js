@@ -3288,6 +3288,27 @@ body {
   z-index: 67;
   pointer-events: none;
 }
+
+/* The marquee multi-move tool (his word): the drag
+   rectangle on empty space, and the outline each
+   selected item's grab hitbox wears. */
+.marquee-rect {
+  position: absolute;
+  border: calc(1px * var(--scale)) dashed #fff;
+  outline: calc(1px * var(--scale)) dashed rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.18);
+  box-sizing: border-box;
+  z-index: 66;
+  pointer-events: none;
+}
+.marquee-selected-box {
+  position: absolute;
+  border: calc(1px * var(--scale)) dashed #fff;
+  outline: calc(1px * var(--scale)) solid rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  z-index: 65;
+  pointer-events: none;
+}
 .bf-point {
   position: absolute;
   width: calc(3px * var(--scale));
@@ -5922,6 +5943,13 @@ document.body.innerHTML = HG_MARKUP;
     // snaps back to the drag origin if the row is full.
     const DRAG_THRESHOLD = 3; // design units of pointer travel to start a drag
     let dragState = null; // { pot, startClientX, startClientY, moved, origPos, stageRect }
+    // Marquee multi-move state (the tool itself lives
+    // after the stacking code; the state is declared
+    // here so save/undo/restore can touch it safely).
+    const marqueeSelection = new Set();
+    let marqueeOverlayEls = [];
+    let marqueeState = null;
+    let groupDragState = null;
 
     // Ctrl+Z undoes a move (his word): every finished drag
     // that changed an item's spot is remembered, and each
@@ -5936,6 +5964,25 @@ document.body.innerHTML = HG_MARKUP;
       while (moveUndoStack.length) {
         const m = moveUndoStack.pop();
         const lists = { pot: pots, bin: bins, can: cans, clock: clocks, candle: candles, shortCandle: shortCandles, lamp: lamps, banner: banners, hanging: hangings };
+        if (m.kind === 'group') {
+          // A whole marquee group goes back at once;
+          // clocks first so a carried rider rides back.
+          const items = m.items.filter(it => lists[it.kind] && lists[it.kind].includes(it.el));
+          if (!items.length) continue;
+          const ordered = [...items].sort((a, b) =>
+            (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+          for (const it of ordered) {
+            // A rider still stacked on a group clock
+            // rides it back; setting it directly would
+            // drop its raised paint order.
+            if (it.el.dataset.stackedOn && items.some(c => c.kind === 'clock'
+              && c.el.dataset.clockId === it.el.dataset.stackedOn)) continue;
+            marqueeSetPos(it.kind, it.el, it.from);
+          }
+          refreshMarqueeSelectionVisual();
+          saveGarden();
+          return;
+        }
         if (!lists[m.kind] || !lists[m.kind].includes(m.el)) continue; // deleted since
         if (m.kind === 'pot') setPotPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'bin') setBinPos(m.el, m.from.left, m.from.row);
@@ -5946,6 +5993,7 @@ document.body.innerHTML = HG_MARKUP;
         else if (m.kind === 'lamp') setLampPos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
+        refreshMarqueeSelectionVisual();
         saveGarden();
         return;
       }
@@ -6064,6 +6112,7 @@ document.body.innerHTML = HG_MARKUP;
       // sprite only: a press on the plant above it does not drag.
       const target = potAtPoint(e.clientX, e.clientY, isInDragZone);
       if (!target) return;
+      if (marqueeBeginGuard(target, e)) return; // group drag, or selection cleared
       const stageRect = stageEl.getBoundingClientRect();
       dragState = {
         pot: target,
@@ -9706,6 +9755,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function saveGarden() {
       if (restoringGarden) return;
+      refreshMarqueeSelectionVisual();
       const bundle = serializeGarden();
       // The last garden on this shelf is kept in the browser
       // whoever it belongs to (even a signed-out one), so the
@@ -9755,6 +9805,7 @@ document.body.innerHTML = HG_MARKUP;
       // nothing on it — and restores to an empty shelf. Only a
       // non-bundle (no saved garden at all) is turned away.
       if (!Array.isArray(entries)) return;
+      clearMarqueeSelection(); // the shelf is rebuilt below
       // The bundle is the pot entries followed by any bin entries.
       const binEntries = entries.filter(e => e && e.bin);
       const canEntries = entries.filter(e => e && e.can);
@@ -10122,6 +10173,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginBinDrag(bin, e) {
       if (dragState || binDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(bin, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -10834,6 +10886,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginCanDrag(can, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(can, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -11223,6 +11276,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginClockDrag(clock, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(clock, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -11583,6 +11637,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginCandleDrag(candle, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(candle, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -11919,6 +11974,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginShortCandleDrag(shortCandle, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(shortCandle, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -12151,6 +12207,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginBannerDrag(banner, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(banner, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -12500,6 +12557,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginHangingDrag(hanging, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(hanging, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -12913,6 +12971,7 @@ document.body.innerHTML = HG_MARKUP;
     function beginLampDrag(lamp, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
+      if (marqueeBeginGuard(lamp, e)) return; // group drag, or selection cleared
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -13096,7 +13155,9 @@ document.body.innerHTML = HG_MARKUP;
     // ends whichever drag is active; the element's own
     // handler running first makes this a no-op.
     function endAnyDrag(e, cancelled) {
-      if (dragState) endPotDrag(e, cancelled);
+      if (groupDragState) endGroupDrag(e, cancelled);
+      else if (marqueeState) endMarquee(e, cancelled);
+      else if (dragState) endPotDrag(e, cancelled);
       else if (binDragState) endBinDrag(cancelled, e);
       else if (canDragState) endCanDrag(cancelled, e);
       else if (clockDragState) endClockDrag(cancelled, e);
@@ -13227,6 +13288,582 @@ document.body.innerHTML = HG_MARKUP;
       if (!el.dataset.stackedOn) return -1;
       return clocks.findIndex(c => c.dataset.clockId === el.dataset.stackedOn);
     }
+
+
+    // ---------- Marquee multi-move (his word) ----------
+    // Dragging on empty space draws a marquee; releasing
+    // selects every item whose grab hitbox intersects it.
+    // Dragging any selected item then moves the whole
+    // group together, relative positions preserved:
+    // shelf items keep their row offsets and clamp to
+    // the shelf, wall items move freely. A plain click
+    // on empty space (or Escape) clears the selection.
+    // The marquee only starts where a press grabs
+    // nothing — item presses, dew collecting, the can /
+    // link picks, open panels and the intro tutorial
+    // all keep their existing behaviour. There is no
+    // group delete X: deleting stays one item at a time.
+    function marqueeItemLists() {
+      return {
+        pot: pots, bin: bins, can: cans, clock: clocks,
+        candle: candles, shortCandle: shortCandles,
+        lamp: lamps, banner: banners, hanging: hangings,
+      };
+    }
+    function marqueeKindOf(el) {
+      if (!el || !el.classList) return null;
+      if (el.classList.contains('candle-short')) return 'shortCandle';
+      if (el.classList.contains('pot')) return 'pot';
+      if (el.classList.contains('bin')) return 'bin';
+      if (el.classList.contains('can')) return 'can';
+      if (el.classList.contains('clock')) return 'clock';
+      if (el.classList.contains('candle')) return 'candle';
+      if (el.classList.contains('lamp')) return 'lamp';
+      if (el.classList.contains('banner')) return 'banner';
+      if (el.classList.contains('hanging')) return 'hanging';
+      return null;
+    }
+    function marqueeIsWall(kind) { return kind === 'banner' || kind === 'hanging'; }
+    function marqueePosOf(kind, el) {
+      if (kind === 'pot') return getPotPos(el);
+      if (kind === 'bin') return getBinPos(el);
+      if (kind === 'can') return getCanPos(el);
+      if (kind === 'clock') return getClockPos(el);
+      if (kind === 'candle') return getCandlePos(el);
+      if (kind === 'shortCandle') return getShortCandlePos(el);
+      if (kind === 'lamp') return getLampPos(el);
+      if (kind === 'banner') return getBannerPos(el);
+      return getHangingPos(el);
+    }
+    function marqueeSetPos(kind, el, pos) {
+      if (kind === 'pot') setPotPos(el, pos.left, pos.row);
+      else if (kind === 'bin') setBinPos(el, pos.left, pos.row);
+      else if (kind === 'can') setCanPos(el, pos.left, pos.row);
+      else if (kind === 'clock') setClockPos(el, pos.left, pos.row);
+      else if (kind === 'candle') setCandlePos(el, pos.left, pos.row);
+      else if (kind === 'shortCandle') setShortCandlePos(el, pos.left, pos.row);
+      else if (kind === 'lamp') setLampPos(el, pos.left, pos.row);
+      else if (kind === 'banner') setBannerPos(el, pos.left, pos.top);
+      else setHangingPos(el, pos.left, pos.top);
+    }
+    // The grab hitbox as an offset inside the item's box
+    // (for a bin, y is measured from the shelf row top,
+    // its box starting 16 above the row).
+    function marqueeInkOffset(kind, el) {
+      if (kind === 'pot') { const b = potInkBox(el); return { x: b.left, y: b.top, w: b.w, h: b.h }; }
+      if (kind === 'bin') { const b = binInkBox(el); return { x: b.x, y: b.y - 16, w: b.w, h: b.h }; }
+      if (kind === 'can') return CAN_INK;
+      if (kind === 'clock') return CLOCK_INK;
+      if (kind === 'candle') return CANDLE_INK;
+      if (kind === 'shortCandle') return SHORT_CANDLE_INK;
+      if (kind === 'lamp') {
+        return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, y: LAMP_INK.y, w: LAMP_INK.w, h: LAMP_INK.h };
+      }
+      if (kind === 'banner') return BANNER_INK;
+      return HANGING_INK;
+    }
+    function marqueeHitboxRect(kind, el, pos) {
+      const ink = marqueeInkOffset(kind, el);
+      const p = pos || marqueePosOf(kind, el);
+      const top = marqueeIsWall(kind)
+        ? p.top + ink.y
+        : SLOT_ROW_TOP[p.row] + (Number(el.dataset.stackDy) || 0) + ink.y;
+      return { left: p.left + ink.x, top, w: ink.w, h: ink.h };
+    }
+    function marqueeAllItems() {
+      const lists = marqueeItemLists();
+      const out = [];
+      for (const kind of Object.keys(lists)) {
+        for (const el of lists[kind]) out.push({ kind, el });
+      }
+      return out;
+    }
+    function pruneMarqueeSelection() {
+      if (!marqueeSelection.size) return 0;
+      const valid = new Set(marqueeAllItems().map(it => it.el));
+      for (const el of [...marqueeSelection]) {
+        if (!valid.has(el)) {
+          el.classList.remove('is-marquee-selected');
+          marqueeSelection.delete(el);
+        }
+      }
+      return marqueeSelection.size;
+    }
+    function refreshMarqueeSelectionVisual(lift) {
+      if (!marqueeSelection.size && !marqueeOverlayEls.length) return;
+      pruneMarqueeSelection();
+      marqueeOverlayEls.forEach(el => el.remove());
+      marqueeOverlayEls = [];
+      for (const el of marqueeSelection) {
+        const kind = marqueeKindOf(el);
+        if (!kind) continue;
+        const r = marqueeHitboxRect(kind, el);
+        const box = document.createElement('div');
+        box.classList.add('marquee-selected-box');
+        box.style.left = `calc(${r.left}px * var(--scale))`;
+        box.style.top = `calc(${r.top - (lift && !marqueeIsWall(kind) ? 2 : 0)}px * var(--scale))`;
+        box.style.width = `calc(${r.w}px * var(--scale))`;
+        box.style.height = `calc(${r.h}px * var(--scale))`;
+        stageEl.appendChild(box);
+        marqueeOverlayEls.push(box);
+      }
+    }
+    function setMarqueeSelection(els) {
+      for (const el of marqueeSelection) el.classList.remove('is-marquee-selected');
+      marqueeSelection.clear();
+      for (const el of els) {
+        marqueeSelection.add(el);
+        el.classList.add('is-marquee-selected');
+      }
+      refreshMarqueeSelectionVisual();
+    }
+    function clearMarqueeSelection() {
+      if (!marqueeSelection.size && !marqueeOverlayEls.length) return;
+      setMarqueeSelection([]);
+    }
+    function marqueeSelectRect(rect) {
+      const hits = marqueeAllItems()
+        .filter(({ kind, el }) => {
+          const r = marqueeHitboxRect(kind, el);
+          return r.left < rect.left + rect.w && rect.left < r.left + r.w
+            && r.top < rect.top + rect.h && rect.top < r.top + r.h;
+        })
+        .map(it => it.el);
+      setMarqueeSelection(hits);
+      return hits;
+    }
+    function marqueeDesignPoint(e, stageRect) {
+      const rect = stageRect || stageEl.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (256 / (rect.width || 1)),
+        y: (e.clientY - rect.top) * (144 / (rect.height || 1)),
+        rect,
+      };
+    }
+    function marqueeRectFrom(a, b) {
+      return {
+        left: Math.min(a.x, b.x), top: Math.min(a.y, b.y),
+        w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y),
+      };
+    }
+    // A panel owns the screen (the details popup is the
+    // exception: it is click-through, and a marquee drag
+    // closes it like an item drag does, while a plain
+    // empty click still closes it as before).
+    function marqueePanelOpen() {
+      return modal.classList.contains('is-open')
+        || shopModal.classList.contains('is-open')
+        || flowerModal.classList.contains('is-open')
+        || binPage.classList.contains('is-open')
+        || (dewModal && dewModal.classList.contains('is-open'))
+        || (cnModal && cnModal.classList.contains('is-open'))
+        || (signInModal && signInModal.classList.contains('is-open'));
+    }
+    function marqueeAnyDragActive() {
+      return !!(dragState || binDragState || canDragState || clockDragState
+        || candleDragState || shortCandleDragState || lampDragState
+        || bannerDragState || hangingDragState);
+    }
+    // Does this press grab an item (or collect dew)?
+    // The plant artwork counts: a press there is the
+    // plant's click, not empty space.
+    function marqueePressHitsItem(e) {
+      return !!(dewPotAtPoint(e.clientX, e.clientY)
+        || potAtPoint(e.clientX, e.clientY, isInPlantZone)
+        || binAtPoint(e.clientX, e.clientY)
+        || canAtPoint(e.clientX, e.clientY)
+        || clockAtPoint(e.clientX, e.clientY)
+        || candleAtPoint(e.clientX, e.clientY)
+        || shortCandleAtPoint(e.clientX, e.clientY)
+        || lampAtPoint(e.clientX, e.clientY)
+        || bannerAtPoint(e.clientX, e.clientY)
+        || hangingAtPoint(e.clientX, e.clientY));
+    }
+    function beginMarquee(e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (marqueeState || groupDragState || marqueeAnyDragActive()) return;
+      if (!hasMovedFirstPot) return; // the intro tutorial owns the shelf
+      if (canTargetState || linkPickState) return; // a pick owns the mouse
+      if (marqueePanelOpen()) return;
+      // Presses on UI buttons, encounter visitors and
+      // panel controls are not empty space; presses on
+      // an item's clear canvas fall through to the hit
+      // test below, like every other press routing.
+      const btn = e.target && e.target.closest
+        ? e.target.closest('button, a, input, select, textarea, [role="dialog"]')
+        : null;
+      if (btn && !marqueeKindOf(btn)) return;
+      if (marqueePressHitsItem(e)) return;
+      pruneMarqueeSelection();
+      const pt = marqueeDesignPoint(e);
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      marqueeState = {
+        startClientX: e.clientX, startClientY: e.clientY,
+        start: { x: pt.x, y: pt.y }, current: { x: pt.x, y: pt.y },
+        moved: false, el: null, stageRect: pt.rect,
+      };
+      try { stageEl.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      e.preventDefault(); // no image drag / text selection
+    }
+    function moveMarquee(e) {
+      if (!marqueeState) return;
+      const pt = marqueeDesignPoint(e, marqueeState.stageRect);
+      marqueeState.current = {
+        x: Math.max(0, Math.min(256, pt.x)),
+        y: Math.max(0, Math.min(144, pt.y)),
+      };
+      if (!marqueeState.moved
+        && Math.hypot(pt.x - marqueeState.start.x, pt.y - marqueeState.start.y) < DRAG_THRESHOLD) return;
+      if (!marqueeState.moved) {
+        marqueeState.moved = true;
+        closePlantDetailsModal();
+        hideNamePopup();
+        const el = document.createElement('div');
+        el.classList.add('marquee-rect');
+        stageEl.appendChild(el);
+        marqueeState.el = el;
+      }
+      e.preventDefault();
+      const r = marqueeRectFrom(marqueeState.start, marqueeState.current);
+      marqueeState.el.style.left = `calc(${r.left}px * var(--scale))`;
+      marqueeState.el.style.top = `calc(${r.top}px * var(--scale))`;
+      marqueeState.el.style.width = `calc(${r.w}px * var(--scale))`;
+      marqueeState.el.style.height = `calc(${r.h}px * var(--scale))`;
+    }
+    function endMarquee(e, cancelled) {
+      if (!marqueeState) return;
+      const state = marqueeState;
+      marqueeState = null;
+      if (state.el) state.el.remove();
+      if (cancelled) return; // selection unchanged
+      if (!state.moved) {
+        clearMarqueeSelection(); // a plain empty click
+        return;
+      }
+      marqueeSelectRect(marqueeRectFrom(state.start, state.current));
+    }
+    function cancelMarquee() { endMarquee(null, true); }
+
+    // ---- Group drag ----
+    function armAllClickSuppression() {
+      armPotClickSuppression();
+      armBinClickSuppression();
+      armCanClickSuppression();
+      armClockClickSuppression();
+      armCandleClickSuppression();
+      armShortCandleClickSuppression();
+      armLampClickSuppression();
+      armBannerClickSuppression();
+      armHangingClickSuppression();
+    }
+    function clearAllClickSuppression() {
+      suppressNextPotClick = false;
+      suppressPotClickFor = null;
+      suppressBinClick = false;
+      suppressCanClick = false;
+      suppressClockClick = false;
+      suppressCandleClick = false;
+      suppressShortCandleClick = false;
+      suppressLampClick = false;
+      suppressBannerClick = false;
+      suppressHangingClick = false;
+    }
+    // Called at the top of every begin*Drag: a press on
+    // a selected item (with company) starts a group
+    // drag instead of the single drag; a press on an
+    // unselected item clears the selection and drags
+    // alone. Returns true when the single drag must
+    // not start.
+    function marqueeBeginGuard(el, e) {
+      if (groupDragState || marqueeState) return true;
+      if (pruneMarqueeSelection() > 1 && marqueeSelection.has(el)) {
+        beginGroupDrag(el, e);
+        return true;
+      }
+      if (marqueeSelection.size && !marqueeSelection.has(el)) clearMarqueeSelection();
+      return false;
+    }
+    function beginGroupDrag(anchor, e) {
+      if (groupDragState || marqueeAnyDragActive()) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      clearAllClickSuppression();
+      const items = marqueeAllItems()
+        .filter(it => marqueeSelection.has(it.el))
+        .map(it => ({
+          kind: it.kind, el: it.el,
+          orig: marqueePosOf(it.kind, it.el),
+          wasStackedOn: it.el.dataset.stackedOn || null,
+        }));
+      const pt = marqueeDesignPoint(e);
+      groupDragState = {
+        anchor, items,
+        startClientX: e.clientX, startClientY: e.clientY,
+        startDesignY: pt.y, stageRect: pt.rect,
+        moved: false, dx: 0, dy: 0, rowDelta: 0,
+      };
+      try { anchor.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+    // A rider whose clock is in the group rides the
+    // clock (setClockPos carries it) and is not moved
+    // directly — moving both would move it twice.
+    function groupCarriedRider(state, item) {
+      if (!item.wasStackedOn) return false;
+      return state.items.some(it => it.kind === 'clock'
+        && it.el.dataset.clockId === item.wasStackedOn);
+    }
+    function groupTargetPos(state, item, dx, dy, rowDelta) {
+      if (marqueeIsWall(item.kind)) {
+        return { left: item.orig.left + dx, top: item.orig.top + dy };
+      }
+      const rowIdx = (item.orig.row === 'bottom' ? 1 : 0) + rowDelta;
+      return { left: item.orig.left + dx, row: rowIdx === 1 ? 'bottom' : 'top' };
+    }
+    function applyGroupPositions(state, dx, dy, rowDelta) {
+      // Clocks first, so a carried rider lands with its
+      // clock before anything else reads positions.
+      const ordered = [...state.items].sort((a, b) =>
+        (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+      for (const item of ordered) {
+        if (groupCarriedRider(state, item)) continue;
+        marqueeSetPos(item.kind, item.el, groupTargetPos(state, item, dx, dy, rowDelta));
+      }
+      for (const item of state.items) {
+        if (groupCarriedRider(state, item)) item.el.style.zIndex = 51;
+        else if (!marqueeIsWall(item.kind)) item.el.style.zIndex = 50;
+        if (item.kind === 'clock') {
+          const rider = riderOf(item.el);
+          if (rider) { rider.style.zIndex = 51; rider.classList.add('is-rider-lifted'); }
+        }
+      }
+    }
+    // Blocking at a hypothetical group delta: each shelf
+    // member's hitbox interval (shrunk 1 per side, the
+    // shelfSpotFree convention) against every shelf item
+    // outside the group. Group members keep their
+    // relative spots, so they never block each other;
+    // riders block nothing, as on the shelf.
+    function groupBlockedAt(state, dx, dy, rowDelta) {
+      const inGroup = new Set(state.items.map(it => it.el));
+      const others = marqueeAllItems().filter(it =>
+        !marqueeIsWall(it.kind) && !inGroup.has(it.el) && !it.el.dataset.stackedOn);
+      for (const item of state.items) {
+        if (marqueeIsWall(item.kind) || groupCarriedRider(state, item)) continue;
+        const pos = groupTargetPos(state, item, dx, dy, rowDelta);
+        const ink = marqueeInkOffset(item.kind, item.el);
+        const a0 = pos.left + ink.x + 1;
+        const a1 = pos.left + ink.x + ink.w - 1;
+        for (const other of others) {
+          const op = marqueePosOf(other.kind, other.el);
+          if (op.row !== pos.row) continue;
+          const oi = marqueeInkOffset(other.kind, other.el);
+          if (a0 < op.left + oi.x + oi.w - 1 && op.left + oi.x + 1 < a1) return true;
+        }
+      }
+      return false;
+    }
+    function groupClampDelta(state, rawDx, rawDy, pointerY) {
+      let minDx = -Infinity, maxDx = Infinity;
+      let minDy = -Infinity, maxDy = Infinity;
+      let minRow = 1, maxRow = 0, hasShelf = false;
+      for (const item of state.items) {
+        if (item.kind === 'banner') {
+          minDx = Math.max(minDx, BANNER_MIN_LEFT - item.orig.left);
+          maxDx = Math.min(maxDx, BANNER_MAX_LEFT - item.orig.left);
+          minDy = Math.max(minDy, BANNER_MIN_TOP - item.orig.top);
+          maxDy = Math.min(maxDy, BANNER_MAX_TOP - item.orig.top);
+        } else if (item.kind === 'hanging') {
+          minDx = Math.max(minDx, HANGING_MIN_LEFT - item.orig.left);
+          maxDx = Math.min(maxDx, HANGING_MAX_LEFT - item.orig.left);
+          minDy = Math.max(minDy, HANGING_MIN_TOP - item.orig.top);
+          maxDy = Math.min(maxDy, HANGING_MAX_TOP - item.orig.top);
+        } else {
+          hasShelf = true;
+          minDx = Math.max(minDx, POT_MIN_LEFT - item.orig.left);
+          maxDx = Math.min(maxDx, POT_MAX_LEFT - item.orig.left);
+          const idx = item.orig.row === 'bottom' ? 1 : 0;
+          minRow = Math.min(minRow, idx);
+          maxRow = Math.max(maxRow, idx);
+        }
+      }
+      const dx = Math.max(minDx, Math.min(maxDx, Math.round(rawDx)));
+      const dy = Math.max(minDy, Math.min(maxDy, Math.round(rawDy)));
+      let rowDelta = 0;
+      if (hasShelf) {
+        const anchorItem = state.items.find(it => it.el === state.anchor);
+        let desired;
+        if (anchorItem && !marqueeIsWall(anchorItem.kind)) {
+          const anchorIdx = anchorItem.orig.row === 'bottom' ? 1 : 0;
+          const currentRow = (anchorIdx + state.rowDelta) === 1 ? 'bottom' : 'top';
+          desired = (dragRow(currentRow, pointerY) === 'bottom' ? 1 : 0) - anchorIdx;
+        } else if (pointerY >= BOTTOM_SNAP_POINTER_Y) desired = 1 - minRow;
+        else if (pointerY <= TOP_SNAP_POINTER_Y) desired = -maxRow;
+        else desired = state.rowDelta;
+        rowDelta = Math.max(-minRow, Math.min(1 - maxRow, desired));
+      }
+      return { dx, dy, rowDelta, minDx, maxDx };
+    }
+    function moveGroupDrag(e) {
+      if (!groupDragState) return;
+      const state = groupDragState;
+      const w = state.stageRect.width || 1;
+      const h = state.stageRect.height || 1;
+      const rawDx = (e.clientX - state.startClientX) * (256 / w);
+      const rawDy = (e.clientY - state.startClientY) * (144 / h);
+      if (!state.moved && Math.hypot(rawDx, rawDy) < DRAG_THRESHOLD) return;
+      if (!state.moved) {
+        state.moved = true;
+        armAllClickSuppression();
+        closePlantDetailsModal();
+        hideNamePopup();
+        for (const item of state.items) {
+          // A rider dragged without its clock unstacks,
+          // exactly like a single rider drag.
+          if (item.wasStackedOn && !groupCarriedRider(state, item)) unstackItem(item.el);
+          item.el.classList.add('is-dragging');
+          if (item.kind === 'pot') notePotDragged(item.el);
+          if (item.kind === 'lamp' && item.el._glowEl) item.el._glowEl.style.display = 'none';
+          if (groupCarriedRider(state, item)) item.el.classList.add('is-rider-lifted');
+        }
+      }
+      e.preventDefault();
+      const pointerY = state.startDesignY + rawDy;
+      const clamped = groupClampDelta(state, rawDx, rawDy, pointerY);
+      state.dx = clamped.dx;
+      state.dy = clamped.dy;
+      state.rowDelta = clamped.rowDelta;
+      applyGroupPositions(state, state.dx, state.dy, state.rowDelta);
+      const blocked = groupBlockedAt(state, state.dx, state.dy, state.rowDelta);
+      for (const item of state.items) {
+        if (!marqueeIsWall(item.kind)) item.el.classList.toggle('is-blocked', blocked);
+      }
+      refreshMarqueeSelectionVisual(true);
+    }
+    function restoreGroupOrigin(state) {
+      const ordered = [...state.items].sort((a, b) =>
+        (a.kind === 'clock' ? 0 : 1) - (b.kind === 'clock' ? 0 : 1));
+      for (const item of ordered) {
+        if (groupCarriedRider(state, item)) continue; // the clock carries it back
+        if (item.wasStackedOn && !marqueeIsWall(item.kind)) {
+          const clock = clocks.find(c => c.dataset.clockId === item.wasStackedOn);
+          if (clock && !riderOf(clock)) { stackOnClock(item.el, clock); continue; }
+        }
+        unstackItem(item.el);
+        delete item.el.dataset.stackDy;
+        marqueeSetPos(item.kind, item.el, item.orig);
+      }
+    }
+    function endGroupDrag(e, cancelled) {
+      if (!groupDragState) return;
+      const state = groupDragState;
+      groupDragState = null;
+      if (!state.moved && !cancelled && e && typeof e.clientX === 'number') {
+        // Fast flick with no move events: a drag, not a
+        // click — swallow the click, move nothing (the
+        // single-item drags behave the same way).
+        const w = state.stageRect.width || 1;
+        const h = state.stageRect.height || 1;
+        const dx = (e.clientX - state.startClientX) * (256 / w);
+        const dy = (e.clientY - state.startClientY) * (144 / h);
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
+          state.moved = true;
+          armAllClickSuppression();
+          closePlantDetailsModal();
+          return;
+        }
+      }
+      if (!state.moved) return; // plain click on a selected item
+      armAllClickSuppression();
+      for (const item of state.items) {
+        item.el.classList.remove('is-dragging', 'is-blocked', 'is-rider-lifted');
+        if (item.kind === 'lamp' && item.el._glowEl) item.el._glowEl.style.display = '';
+        if (item.kind === 'clock') {
+          const rider = riderOf(item.el);
+          if (rider) rider.classList.remove('is-rider-lifted');
+        }
+      }
+      if (cancelled) {
+        restoreGroupOrigin(state);
+      } else {
+        // Resolve like a single drop: the spot itself if
+        // free, else slide the whole group sideways to
+        // the nearest free delta (left first), else the
+        // whole group snaps back.
+        const { minDx, maxDx } = groupClampDelta(state, state.dx, state.dy, state.startDesignY);
+        let chosen = null;
+        if (!groupBlockedAt(state, state.dx, state.dy, state.rowDelta)) {
+          chosen = state.dx;
+        } else {
+          for (let d = 1; d <= maxDx - minDx && chosen === null; d++) {
+            if (state.dx - d >= minDx
+              && !groupBlockedAt(state, state.dx - d, state.dy, state.rowDelta)) chosen = state.dx - d;
+            else if (state.dx + d <= maxDx
+              && !groupBlockedAt(state, state.dx + d, state.dy, state.rowDelta)) chosen = state.dx + d;
+          }
+        }
+        if (chosen === null) {
+          restoreGroupOrigin(state);
+        } else {
+          applyGroupPositions(state, chosen, state.dy, state.rowDelta);
+          recordGroupMove(state);
+          if (state.items.some(it => it.kind === 'pot')) {
+            noteFirstPotMoved();
+            playSfx('potplace');
+          }
+        }
+      }
+      // Restore paint order the drag lift overrode.
+      for (const item of state.items) {
+        if (groupCarriedRider(state, item)) {
+          const pos = marqueePosOf(item.kind, item.el);
+          item.el.style.zIndex = pos.row === 'top' ? '4' : '14';
+        } else if (item.kind === 'pot') updatePotZOrder(item.el);
+        else if (!marqueeIsWall(item.kind)) {
+          marqueeSetPos(item.kind, item.el, marqueePosOf(item.kind, item.el));
+        }
+      }
+      refreshMarqueeSelectionVisual();
+      saveGarden();
+    }
+    // One undo entry for the whole group (Ctrl+Z puts
+    // every item back where the group drag started).
+    function recordGroupMove(state) {
+      const changed = state.items.some(item => {
+        const now = marqueePosOf(item.kind, item.el);
+        return now.left !== item.orig.left || now.row !== item.orig.row || now.top !== item.orig.top;
+      });
+      if (!changed) return;
+      moveUndoStack.push({
+        kind: 'group',
+        items: state.items.map(it => ({ kind: it.kind, el: it.el, from: { ...it.orig } })),
+      });
+      if (moveUndoStack.length > 10) moveUndoStack.shift();
+    }
+
+    stageEl.addEventListener('pointerdown', beginMarquee);
+    stageEl.addEventListener('pointermove', (e) => {
+      if (groupDragState) moveGroupDrag(e);
+      else if (marqueeState) moveMarquee(e);
+      else if (marqueeSelection.size && marqueeAnyDragActive()) refreshMarqueeSelectionVisual(true);
+    });
+    stageEl.addEventListener('pointerup', (e) => {
+      if (groupDragState) endGroupDrag(e, false);
+      else if (marqueeState) endMarquee(e, false);
+    });
+    stageEl.addEventListener('pointercancel', (e) => {
+      if (groupDragState) endGroupDrag(e, true);
+      else if (marqueeState) endMarquee(e, true);
+    });
+    // Releases outside the stage still end the gesture
+    // (the element handlers above run first when the
+    // release lands on the stage, making these no-ops).
+    document.addEventListener('pointermove', (e) => {
+      // Inside the stage the stage handler above has
+      // already run for this event.
+      if (e.target && e.target.closest && e.target.closest('.home-screen')) return;
+      if (groupDragState) moveGroupDrag(e);
+      else if (marqueeState) moveMarquee(e);
+    });
 
     // ---------- Clock notifications (his word) ----------
     // Clicking a clock opens "Set Alarm", styled
@@ -15908,7 +16545,7 @@ document.body.innerHTML = HG_MARKUP;
     // or another page or modal open over the shelf. The
     // bin hover tick below stays quiet then.
     function pdHoverBlocked() {
-      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState || canTargetState
+      return !!(dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState || marqueeState || groupDragState || canTargetState
         || modal.classList.contains('is-open')
         || flowerModal.classList.contains('is-open')
         || binPage.classList.contains('is-open')
@@ -16718,6 +17355,8 @@ document.body.innerHTML = HG_MARKUP;
     // Close on Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        cancelMarquee();
+        clearMarqueeSelection();
         endCanTarget();
         endLinkPick();
         closeClockMenu();
