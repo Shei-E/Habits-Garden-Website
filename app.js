@@ -3869,7 +3869,7 @@ body {
   height: calc(14px * var(--scale));
   transform: translateX(-50%);
   clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
-  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.50) 0%, rgba(255, 195, 70, 0.22) 55%, rgba(255, 180, 50, 0) 100%);
+  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.68) 0%, rgba(255, 195, 70, 0.32) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
   z-index: 0;
   animation: lamp-glow-pulse 2.4s ease-in-out infinite;
