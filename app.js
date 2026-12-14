@@ -13222,7 +13222,7 @@ document.body.innerHTML = HG_MARKUP;
       // No time until a plant is actually linked (his word).
       cnEl('cn-time-row').hidden = linked && !cnDraft.plantName;
       const linkedText = cnEl('cn-linked-text');
-      linkedText.hidden = !linked;
+      linkedText.hidden = !linked || !cnDraft.plantName;
       if (linked) {
         linkedText.textContent = 'On ' + cnDraft.time + ' during ' + (cnDraft.plantName || 'plant') + "'s due day";
       }
