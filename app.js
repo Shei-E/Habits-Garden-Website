@@ -4836,7 +4836,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
       <div class="ap-container">
         <img class="ap-panel" src="assets/ui-plant-1.png" alt="">
         <div class="ap-header">
-          <h2 class="ap-title" id="cn-title">Set Notification</h2>
+          <h2 class="ap-title" id="cn-title">Set Alarm</h2>
         </div>
         <button class="ap-close" id="cn-close" type="button" aria-label="Close"></button>
 
@@ -13152,7 +13152,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // ---------- Clock notifications (his word) ----------
-    // Clicking a clock opens "Set Notification", styled
+    // Clicking a clock opens "Set Alarm", styled
     // like the add-plant page. Each clock holds 3 alarms;
     // an alarm is a time plus either a Repeat rule (the
     // add-plant page's) or a linked plant — it fires at
