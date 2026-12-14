@@ -5605,7 +5605,7 @@ document.body.innerHTML = HG_MARKUP;
       // class with an inline top; unstacked, the class
       // rules again.
       pot.style.top = pot.dataset.stackDy
-        ? `calc(${SLOT_ROW_TOP[row] + Number(pot.dataset.stackDy)}px * var(--scale))`
+        ? `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(pot)}px * var(--scale))`
         : '';
       // Every move (drag, arrow keys, reset, add-a-pot) goes through
       // here, so this is the one place that keeps a signed-in
@@ -6239,7 +6239,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getPotPos(target),
         wasStackedOn: target.dataset.stackedOn || null,
         wasUnderShelf: target.dataset.underShelf || null,
-        wasStackDy: Number(target.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(target),
         stageRect,
       };
       try { target.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -9218,20 +9218,20 @@ document.body.innerHTML = HG_MARKUP;
       const shelf = (list, getPos, ink) => {
         for (const el of list) {
           const p = getPos(el);
-          const dy = Number(el.dataset.stackDy) || 0;
+          const dy = effectiveStackDy(el);
           box(p.left + ink.x, SLOT_ROW_TOP[p.row] + dy + ink.y, ink.w, ink.h);
         }
       };
       for (const pot of pots) {
         const p = getPotPos(pot);
         const ink = potInkBox(pot);
-        const dy = Number(pot.dataset.stackDy) || 0;
+        const dy = effectiveStackDy(pot);
         box(p.left + ink.left, SLOT_ROW_TOP[p.row] + dy + ink.top, ink.w, ink.h);
       }
       for (const bin of bins) {
         const p = getBinPos(bin);
         const ink = binInkBox(bin);
-        const dy = Number(bin.dataset.stackDy) || 0;
+        const dy = effectiveStackDy(bin);
         box(p.left + ink.left, SLOT_ROW_TOP[p.row] - 16 + dy + ink.top, ink.w, ink.h);
       }
       shelf(cans, getCanPos, CAN_INK);
@@ -9240,7 +9240,7 @@ document.body.innerHTML = HG_MARKUP;
       shelf(shortCandles, getShortCandlePos, SHORT_CANDLE_INK);
       for (const sh of shelfs) {
         const p = getShelfPos(sh);
-        const dy = Number(sh.dataset.stackDy) || 0;
+        const dy = effectiveStackDy(sh);
         const top = SLOT_ROW_TOP[p.row] + dy;
         if (sh.dataset.shelfVariant === '2') {
           box(p.left + 6, top + 18, 20, 3); // board
@@ -9254,7 +9254,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
-        const dy = Number(lamp.dataset.stackDy) || 0;
+        const dy = effectiveStackDy(lamp);
         const inkX = lamp.dataset.facing === 'right' ? 11 : LAMP_INK.x;
         box(p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
       }
@@ -10232,7 +10232,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(bin, left, row);
       bin.dataset.binRow = row;
       bin.style.left = `calc(${left}px * var(--scale))`;
-      bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + (Number(bin.dataset.stackDy) || 0)}px * var(--scale))`;
+      bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + effectiveStackDy(bin)}px * var(--scale))`;
       bin.style.zIndex = bin.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
     }
 
@@ -10274,7 +10274,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getBinPos(bin);
       const ink = binInkBox(bin);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] - 16 + (Number(bin.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] - 16 + effectiveStackDy(bin));
       return x >= ink.x && x <= ink.x + ink.w && y >= ink.y && y <= ink.y + ink.h;
     }
 
@@ -10369,7 +10369,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getBinPos(bin),
         wasStackedOn: bin.dataset.stackedOn || null,
         wasUnderShelf: bin.dataset.underShelf || null,
-        wasStackDy: Number(bin.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(bin),
         stageRect,
       };
       try { bin.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -10582,7 +10582,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(can, left, row);
       can.dataset.canRow = row;
       can.style.left = `calc(${left}px * var(--scale))`;
-      can.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(can.dataset.stackDy) || 0)}px * var(--scale))`;
+      can.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(can)}px * var(--scale))`;
       can.style.zIndex = can.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
     }
 
@@ -10628,7 +10628,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInCanInk(can, designX, designY) {
       const pos = getCanPos(can);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(can.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(can));
       return x >= CAN_INK.x && x <= CAN_INK.x + CAN_INK.w && y >= CAN_INK.y && y <= CAN_INK.y + CAN_INK.h;
     }
 
@@ -10832,7 +10832,7 @@ document.body.innerHTML = HG_MARKUP;
       el.classList.add('can-prompt');
       el.textContent = text;
       let cx = pos.left + 16;
-      let bottom = SLOT_ROW_TOP[pos.row] + (Number(can.dataset.stackDy) || 0) + CAN_INK.y - 5;
+      let bottom = SLOT_ROW_TOP[pos.row] + effectiveStackDy(can) + CAN_INK.y - 5;
       if (obstacles && obstacles.length) {
         const placed = canPromptPlace(cx, bottom, Math.ceil(text.length * 2.2), obstacles);
         cx = placed.cx;
@@ -11089,7 +11089,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getCanPos(can),
         wasStackedOn: can.dataset.stackedOn || null,
         wasUnderShelf: can.dataset.underShelf || null,
-        wasStackDy: Number(can.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(can),
         stageRect,
       };
       try { can.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11263,7 +11263,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(clock, left, row);
       clock.dataset.clockRow = row;
       clock.style.left = `calc(${left}px * var(--scale))`;
-      clock.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(clock.dataset.stackDy) || 0)}px * var(--scale))`;
+      clock.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(clock)}px * var(--scale))`;
       clock.style.zIndex = clock.dataset.stackedOn
         ? (row === 'top' ? '4' : '14')
         : clock.dataset.underShelf ? (row === 'top' ? '4' : '14')
@@ -11320,7 +11320,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInClockInk(clock, designX, designY) {
       const pos = getClockPos(clock);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(clock.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(clock));
       return x >= CLOCK_INK.x && x <= CLOCK_INK.x + CLOCK_INK.w && y >= CLOCK_INK.y && y <= CLOCK_INK.y + CLOCK_INK.h;
     }
 
@@ -11491,7 +11491,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getClockPos(clock),
         wasStackedOn: clock.dataset.stackedOn || null,
         wasUnderShelf: clock.dataset.underShelf || null,
-        wasStackDy: Number(clock.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(clock),
         stageRect,
       };
       try { clock.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11669,7 +11669,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(candle, left, row);
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
-      candle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0)}px * var(--scale))`;
+      candle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle)}px * var(--scale))`;
       candle.style.zIndex = candle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeCandleGlow(candle, left, row, 18);
     }
@@ -11717,7 +11717,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInCandleInk(candle, designX, designY) {
       const pos = getCandlePos(candle);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(candle.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(candle));
       return x >= CANDLE_INK.x && x <= CANDLE_INK.x + CANDLE_INK.w && y >= CANDLE_INK.y && y <= CANDLE_INK.y + CANDLE_INK.h;
     }
 
@@ -11753,7 +11753,7 @@ document.body.innerHTML = HG_MARKUP;
     function placeCandleGlow(candle, left, row, flameTop) {
       if (!candle._glowEl) return;
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
-      candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0) + flameTop + 2.5}px * var(--scale))`;
+      candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle) + flameTop + 2.5}px * var(--scale))`;
     }
 
     function createCandle(left, row) {
@@ -11858,7 +11858,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getCandlePos(candle),
         wasStackedOn: candle.dataset.stackedOn || null,
         wasUnderShelf: candle.dataset.underShelf || null,
-        wasStackDy: Number(candle.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(candle),
         stageRect,
       };
       try { candle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -12034,7 +12034,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(shortCandle, left, row);
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
-      shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shortCandle.dataset.stackDy) || 0)}px * var(--scale))`;
+      shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shortCandle)}px * var(--scale))`;
       shortCandle.style.zIndex = shortCandle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeCandleGlow(shortCandle, left, row, 21);
     }
@@ -12082,7 +12082,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInShortCandleInk(shortCandle, designX, designY) {
       const pos = getShortCandlePos(shortCandle);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shortCandle.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(shortCandle));
       return x >= SHORT_CANDLE_INK.x && x <= SHORT_CANDLE_INK.x + SHORT_CANDLE_INK.w && y >= SHORT_CANDLE_INK.y && y <= SHORT_CANDLE_INK.y + SHORT_CANDLE_INK.h;
     }
 
@@ -12201,7 +12201,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getShortCandlePos(shortCandle),
         wasStackedOn: shortCandle.dataset.stackedOn || null,
         wasUnderShelf: shortCandle.dataset.underShelf || null,
-        wasStackDy: Number(shortCandle.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(shortCandle),
         stageRect,
       };
       try { shortCandle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -13010,7 +13010,7 @@ document.body.innerHTML = HG_MARKUP;
       validateUnder(lamp, left, row);
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
-      lamp.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(lamp.dataset.stackDy) || 0)}px * var(--scale))`;
+      lamp.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(lamp)}px * var(--scale))`;
       lamp.style.zIndex = lamp.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeLampGlow(lamp, left, row);
     }
@@ -13058,7 +13058,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInLampInk(lamp, designX, designY) {
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(lamp.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(lamp));
       const inkX = lamp.dataset.facing === 'right' ? 11 : LAMP_INK.x; // red box mirrored: x10-20
       return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
@@ -13087,7 +13087,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
-      const dy = Number(lamp.dataset.stackDy) || 0;
+      const dy = effectiveStackDy(lamp);
       lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 26.5 : 8.5)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 17}px * var(--scale))`;
     }
@@ -13209,7 +13209,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getLampPos(lamp),
         wasStackedOn: lamp.dataset.stackedOn || null,
         wasUnderShelf: lamp.dataset.underShelf || null,
-        wasStackDy: Number(lamp.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(lamp),
         stageRect,
       };
       try { lamp.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -13386,7 +13386,7 @@ document.body.innerHTML = HG_MARKUP;
       syncStackDx(shelf, left);
       validateUnder(shelf, left, row);
       shelf.style.left = `calc(${left}px * var(--scale))`;
-      shelf.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shelf.dataset.stackDy) || 0)}px * var(--scale))`;
+      shelf.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shelf)}px * var(--scale))`;
       shelf.style.zIndex = (shelf.dataset.stackedOn || shelf.dataset.underShelf)
         ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       // Riders stacked on top ride along at their
@@ -13442,7 +13442,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInShelfInk(shelf, designX, designY) {
       const pos = getShelfPos(shelf);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shelf.dataset.stackDy) || 0));
+      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(shelf));
       // Board and legs only: presses elsewhere fall
       // through to whatever stands in front of the shelf.
       if (shelf.dataset.shelfVariant === '2') {
@@ -13577,7 +13577,7 @@ document.body.innerHTML = HG_MARKUP;
         origPos: getShelfPos(shelf),
         wasStackedOn: shelf.dataset.stackedOn || null,
         wasUnderShelf: shelf.dataset.underShelf || null,
-        wasStackDy: Number(shelf.dataset.stackDy) || 0,
+        wasStackDy: effectiveStackDy(shelf),
         stageRect,
       };
       try { shelf.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -13805,6 +13805,22 @@ document.body.innerHTML = HG_MARKUP;
     function carrierById(id) {
       return clocks.find(c => c.dataset.clockId === id)
         || shelfs.find(sh => sh.dataset.shelfId === id) || null;
+    }
+    // A rider's vertical offset is relative to its
+    // carrier, so a carrier riding a carrier raises
+    // its riders by both offsets: sum stackDy up the
+    // whole chain (pot on shelf on clock sits at
+    // -7 + -13, not just -7).
+    function effectiveStackDy(el) {
+      let dy = 0;
+      let cur = el;
+      const seen = new Set();
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        dy += Number(cur.dataset.stackDy) || 0;
+        cur = cur.dataset.stackedOn ? carrierById(cur.dataset.stackedOn) : null;
+      }
+      return dy;
     }
     function carrierInk(carrier) {
       return carrier.classList.contains('clock') ? CLOCK_INK : shelfInk(carrier);
@@ -14156,7 +14172,7 @@ document.body.innerHTML = HG_MARKUP;
           // Snap beside any riders already up there; a
           // carrier with no room shows blocked instead.
           const clamped = clampRiderLeft(el, left, row, carrier);
-          el.dataset.stackDy = String(carrierInk(carrier).y - 32);
+          el.dataset.stackDy = String(carrierInk(carrier).y - 32 + effectiveStackDy(carrier));
           setPos(el, clamped === null ? left : clamped, row);
           el.classList.toggle('is-blocked', clamped === null);
         } else {
@@ -14220,8 +14236,9 @@ document.body.innerHTML = HG_MARKUP;
       lift(carrier);
     }
     function unliftRiders() {
-      stageEl.querySelectorAll('.is-rider-lifted')
-        .forEach(el => el.classList.remove('is-rider-lifted'));
+      for (const list of shelfLists()) {
+        for (const el of list) el.classList.remove('is-rider-lifted');
+      }
     }
 
 
@@ -14306,7 +14323,7 @@ document.body.innerHTML = HG_MARKUP;
       const p = pos || marqueePosOf(kind, el);
       const top = marqueeIsWall(kind)
         ? p.top + ink.y
-        : SLOT_ROW_TOP[p.row] + (Number(el.dataset.stackDy) || 0) + ink.y;
+        : SLOT_ROW_TOP[p.row] + effectiveStackDy(el) + ink.y;
       return { left: p.left + ink.x, top, w: ink.w, h: ink.h };
     }
     function marqueeAllItems() {
@@ -15029,7 +15046,7 @@ document.body.innerHTML = HG_MARKUP;
         arrow.src = 'assets/ui-arrow-down.png';
         arrow.alt = '';
         arrow.style.left = `calc(${p.left + potInk.left + potInk.w / 2 - 4.5}px * var(--scale))`;
-        arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + (ink ? ink.top : 0) - 3 - 11 + (Number(pot.dataset.stackDy) || 0)}px * var(--scale))`;
+        arrow.style.top = `calc(${SLOT_ROW_TOP[p.row] + (ink ? ink.top : 0) - 3 - 11 + effectiveStackDy(pot)}px * var(--scale))`;
         stageEl.appendChild(arrow);
         els.push(arrow);
       });
