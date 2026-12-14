@@ -5577,8 +5577,12 @@ document.body.innerHTML = HG_MARKUP;
       return w <= 8 ? 'small' : w <= 10 ? 'narrow' : w <= 12 ? 'mid' : 'clay';
     }
     function updatePotZOrder(pot) {
+      if (pot.dataset.stackedOn) {
+        pot.style.zIndex = stackedZ(pot, getPotPos(pot).row);
+        return;
+      }
       if (pot.dataset.underShelf) {
-        pot.style.zIndex = getPotPos(pot).row === 'top' ? '4' : '14';
+        pot.style.zIndex = underZ(pot, getPotPos(pot).row);
         return;
       }
       const tier = getPotTier(pot);
@@ -5698,8 +5702,29 @@ document.body.innerHTML = HG_MARKUP;
           }
         }
       }
+      // Items block only at their own surface level:
+      // a rider on a shelf (raised stackDy) blocks
+      // nothing on the row, but blocks an item
+      // standing in front of a shelf stacked on that
+      // shelf — they share the host board. The host
+      // chain of a front item (its shelf, and the
+      // carrier that shelf rides) never blocks it.
+      const levelDy = exceptEl ? effectiveStackDy(exceptEl) : 0;
+      const exemptCarriers = new Set();
+      if (exceptEl && exceptEl.dataset.stackedOn) {
+        exemptCarriers.add(exceptEl.dataset.stackedOn);
+      }
+      if (exceptEl && exceptEl.dataset.underShelf) {
+        let cur = shelfs.find(sh => sh.dataset.shelfId === exceptEl.dataset.underShelf);
+        const seen = new Set();
+        while (cur && !seen.has(cur)) {
+          seen.add(cur);
+          exemptCarriers.add(carrierId(cur));
+          cur = cur.dataset.stackedOn ? carrierById(cur.dataset.stackedOn) : null;
+        }
+      }
       const hit = (el, elLeft, elRow, elInk) =>
-        el !== exceptEl && !el.dataset.stackedOn && elRow === row
+        el !== exceptEl && effectiveStackDy(el) === levelDy && elRow === row
         && !(el.dataset.underShelf && exceptEl
           && exceptEl.dataset.shelfId === el.dataset.underShelf)
         && a0 < elLeft + elInk.x + elInk.w - 1
@@ -5716,15 +5741,11 @@ document.body.innerHTML = HG_MARKUP;
         if (hit(c, Number(c.dataset.canLeft), c.dataset.canRow, CAN_INK)) return false;
       }
       for (const c of clocks) {
-        if (exceptEl && exceptEl.dataset.stackedOn
-          && c.dataset.clockId === exceptEl.dataset.stackedOn) continue;
+        if (c.dataset.clockId && exemptCarriers.has(c.dataset.clockId)) continue;
         if (hit(c, Number(c.dataset.clockLeft), c.dataset.clockRow, CLOCK_INK)) return false;
       }
       for (const sh of shelfs) {
-        if (exceptEl && exceptEl.dataset.stackedOn
-          && sh.dataset.shelfId === exceptEl.dataset.stackedOn) continue;
-        if (exceptEl && exceptEl.dataset.underShelf
-          && sh.dataset.shelfId === exceptEl.dataset.underShelf) continue;
+        if (sh.dataset.shelfId && exemptCarriers.has(sh.dataset.shelfId)) continue;
         if (hit(sh, Number(sh.dataset.shelfLeft), sh.dataset.shelfRow, shelfInk(sh))) return false;
       }
       for (const c of candles) {
@@ -6251,7 +6272,7 @@ document.body.innerHTML = HG_MARKUP;
     function deleteXDy(state) {
       if (state.wasUnderShelf) {
         const sh = shelfs.find(s => s.dataset.shelfId === state.wasUnderShelf);
-        return sh ? shelfInk(sh).y - shelfH(sh) : SHELF_INK.y - 32;
+        return sh ? effectiveStackDy(sh) + carrierStackDy(sh) : SHELF_INK.y - 32;
       }
       return state.wasStackDy || 0;
     }
@@ -6406,7 +6427,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setPotPos(pot, target.left, target.row);
-      if (pot.dataset.stackedOn) pot.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (pot.dataset.stackedOn) pot.style.zIndex = stackedZ(pot, target.row);
       recordMove('pot', pot, state.origPos, target);
       if (target.left !== state.origPos.left || target.row !== state.origPos.row) {
         noteFirstPotMoved();
@@ -6572,7 +6593,7 @@ document.body.innerHTML = HG_MARKUP;
         // A pot with no plant anchors on the pot's own
         // top.
         top: pos.row === 'bottom'
-          ? SLOT_ROW_TOP.bottom + ((plantInkBox(pot) || potInkBox(pot)).top) - 98
+          ? SLOT_ROW_TOP.bottom + effectiveStackDy(pot) + ((plantInkBox(pot) || potInkBox(pot)).top) - 98
           : 28,
         flipX: potCentre > 158,
         flipY: pos.row === 'bottom',
@@ -8140,7 +8161,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!box || !pos) return null;
       return {
         x: pos.left + box.left + box.w / 2 - 8,
-        y: SLOT_ROW_TOP[pos.row] + box.top - 6 - 8,
+        y: SLOT_ROW_TOP[pos.row] + effectiveStackDy(pot) + box.top - 6 - 8,
       };
     }
 
@@ -9400,7 +9421,7 @@ document.body.innerHTML = HG_MARKUP;
         const pos = getPotPos(pot);
         if (!box || !pos) continue;
         const cx = pos.left + box.left + box.w / 2;
-        const cy = SLOT_ROW_TOP[pos.row] + box.top + box.h / 2;
+        const cy = SLOT_ROW_TOP[pos.row] + effectiveStackDy(pot) + box.top + box.h / 2;
         const d = Math.hypot(cx - wx, cy - wy);
         if (d < bestDist) { bestDist = d; best = pot; }
       }
@@ -10230,7 +10251,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const [el, idx] of pendingUnders) {
         const shelf = shelfs[idx];
         if (shelf) {
-          el.dataset.underShelf = carrierId(shelf);
+          setUnderShelf(el, shelf);
           const pos = shelfItemPos(el);
           setShelfItemPos(el, pos.left, pos.row);
           applyUnderZ(el, pos.row);
@@ -10318,7 +10339,7 @@ document.body.innerHTML = HG_MARKUP;
       bin.dataset.binRow = row;
       bin.style.left = `calc(${left}px * var(--scale))`;
       bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + effectiveStackDy(bin)}px * var(--scale))`;
-      bin.style.zIndex = bin.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      bin.style.zIndex = bin.dataset.underShelf ? underZ(bin, row) : (row === 'top' ? '3' : '13');
     }
 
     // The first free designed slot (top row left to right, then
@@ -10539,7 +10560,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setBinPos(bin, target.left, target.row);
-      if (bin.dataset.stackedOn) bin.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (bin.dataset.stackedOn) bin.style.zIndex = stackedZ(bin, target.row);
       recordMove('bin', bin, state.origPos, target);
       saveGarden();
     }
@@ -10668,7 +10689,7 @@ document.body.innerHTML = HG_MARKUP;
       can.dataset.canRow = row;
       can.style.left = `calc(${left}px * var(--scale))`;
       can.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(can)}px * var(--scale))`;
-      can.style.zIndex = can.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      can.style.zIndex = can.dataset.underShelf ? underZ(can, row) : (row === 'top' ? '3' : '13');
     }
 
     function canSpotFree(left, row, exceptCan) {
@@ -10852,13 +10873,13 @@ document.body.innerHTML = HG_MARKUP;
         const ink = plantInkBox(pot);
         if (!ink) return;
         const p = getPotPos(pot);
-        obs.push({ left: p.left + ink.left, top: SLOT_ROW_TOP[p.row] + ink.top, w: ink.w, h: ink.h });
+        obs.push({ left: p.left + ink.left, top: SLOT_ROW_TOP[p.row] + effectiveStackDy(pot) + ink.top, w: ink.w, h: ink.h });
       });
       bins.forEach(bin => {
         if (!bin.classList.contains('has-flower')) return;
         const ink = binInkBox(bin);
         const p = getBinPos(bin);
-        obs.push({ left: p.left + ink.x, top: SLOT_ROW_TOP[p.row] - 16 + ink.y, w: ink.w, h: ink.h });
+        obs.push({ left: p.left + ink.x, top: SLOT_ROW_TOP[p.row] - 16 + effectiveStackDy(bin) + ink.y, w: ink.w, h: ink.h });
       });
       return obs;
     }
@@ -10951,7 +10972,7 @@ document.body.innerHTML = HG_MARKUP;
         const potInk = potInkBox(pot);
         arrowBoxes.push({
           left: p.left + potInk.left + potInk.w / 2 - 4.5,
-          top: SLOT_ROW_TOP[p.row] + ink.top - 3 - 11,
+          top: SLOT_ROW_TOP[p.row] + effectiveStackDy(pot) + ink.top - 3 - 11,
         });
       });
       const els = [];
@@ -11251,7 +11272,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setCanPos(can, target.left, target.row);
-      if (can.dataset.stackedOn) can.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (can.dataset.stackedOn) can.style.zIndex = stackedZ(can, target.row);
       recordMove('can', can, state.origPos, target);
       saveGarden();
     }
@@ -11350,8 +11371,8 @@ document.body.innerHTML = HG_MARKUP;
       clock.style.left = `calc(${left}px * var(--scale))`;
       clock.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(clock)}px * var(--scale))`;
       clock.style.zIndex = clock.dataset.stackedOn
-        ? (row === 'top' ? '4' : '14')
-        : clock.dataset.underShelf ? (row === 'top' ? '4' : '14')
+        ? stackedZ(clock, row)
+        : clock.dataset.underShelf ? underZ(clock, row)
         : (row === 'top' ? '3' : '13');
       // Riders stacked on top ride along at their
       // slide offsets (his word).
@@ -11659,7 +11680,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setClockPos(clock, target.left, target.row);
-      if (clock.dataset.stackedOn) clock.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (clock.dataset.stackedOn) clock.style.zIndex = stackedZ(clock, target.row);
       recordMove('clock', clock, state.origPos, target);
       saveGarden();
     }
@@ -11757,7 +11778,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle)}px * var(--scale))`;
-      candle.style.zIndex = candle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      candle.style.zIndex = candle.dataset.underShelf ? underZ(candle, row) : (row === 'top' ? '3' : '13');
       placeCandleGlow(candle, left, row, 18);
     }
 
@@ -12022,7 +12043,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setCandlePos(candle, target.left, target.row);
-      if (candle.dataset.stackedOn) candle.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (candle.dataset.stackedOn) candle.style.zIndex = stackedZ(candle, target.row);
       recordMove('candle', candle, state.origPos, target);
       saveGarden();
     }
@@ -12122,7 +12143,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shortCandle)}px * var(--scale))`;
-      shortCandle.style.zIndex = shortCandle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      shortCandle.style.zIndex = shortCandle.dataset.underShelf ? underZ(shortCandle, row) : (row === 'top' ? '3' : '13');
       placeCandleGlow(shortCandle, left, row, 21);
     }
 
@@ -12365,7 +12386,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setShortCandlePos(shortCandle, target.left, target.row);
-      if (shortCandle.dataset.stackedOn) shortCandle.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (shortCandle.dataset.stackedOn) shortCandle.style.zIndex = stackedZ(shortCandle, target.row);
       recordMove('shortCandle', shortCandle, state.origPos, target);
       saveGarden();
     }
@@ -13098,7 +13119,7 @@ document.body.innerHTML = HG_MARKUP;
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(lamp)}px * var(--scale))`;
-      lamp.style.zIndex = lamp.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      lamp.style.zIndex = lamp.dataset.underShelf ? underZ(lamp, row) : (row === 'top' ? '3' : '13');
       placeLampGlow(lamp, left, row);
     }
 
@@ -13375,7 +13396,7 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       setLampPos(lamp, target.left, target.row);
-      if (lamp.dataset.stackedOn) lamp.style.zIndex = target.row === 'top' ? '4' : '14';
+      if (lamp.dataset.stackedOn) lamp.style.zIndex = stackedZ(lamp, target.row);
       recordMove('lamp', lamp, state.origPos, target);
       saveGarden();
     }
@@ -14215,18 +14236,56 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('lamp')) return getLampPos(el);
       return getShelfPos(el);
     }
+    // A carrier's board top on the stage, cumulative
+    // through any carrier it rides: pointer height
+    // against this line chooses on-top vs in-front,
+    // level by level for stacked shelves.
+    function carrierBoardTop(carrier) {
+      const cp = carrierPos(carrier);
+      const boxH = carrier.classList.contains('clock') ? 32 : shelfH(carrier);
+      return SLOT_ROW_TOP[cp.row] + 32 - boxH + carrierInk(carrier).y
+        + effectiveStackDy(carrier);
+    }
+    // Paint tier for a rider / front item: one above
+    // the row tier, plus one more when its carrier
+    // itself rides or stands in front of a shelf, so
+    // it paints in front of every shelf beneath it.
+    // A shelf itself stays at the row tier: recency
+    // (DOM order) decides shelf against shelf.
+    function stackedZ(el, row) {
+      if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
+      const carrier = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
+      const base = carrier && (carrier.dataset.stackedOn || carrier.dataset.underShelf) ? 5 : 4;
+      return String(row === 'top' ? base : base + 10);
+    }
+    function underZ(el, row) {
+      if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
+      const shelf = el.dataset.underShelf
+        ? shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf) : null;
+      const base = shelf && (shelf.dataset.stackedOn || shelf.dataset.underShelf) ? 5 : 4;
+      return String(row === 'top' ? base : base + 10);
+    }
+    // Stand el in front of shelf: its feet rest on
+    // whatever surface the shelf stands on, so a
+    // shelf stacked on a shelf gets front items at
+    // the host board's height (stackDy carries it;
+    // the bundle only needs the underShelf index,
+    // the height is re-derived on restore).
+    function setUnderShelf(el, shelf) {
+      el.dataset.underShelf = carrierId(shelf);
+      const dy = effectiveStackDy(shelf);
+      if (dy) el.dataset.stackDy = String(dy);
+      else delete el.dataset.stackDy;
+    }
     function stackOnCarrier(el, carrier, dx) {
+      delete el.dataset.underShelf;
       el.dataset.stackedOn = carrierId(carrier);
       el.dataset.stackDx = String(dx || 0);
       el.dataset.stackDy = String(carrierStackDy(carrier));
       const cp = carrierPos(carrier);
       setShelfItemPos(el, cp.left + (dx || 0), cp.row);
-      const baseZ = carrier.dataset.underShelf ? 5 : 4;
-      // A shelf rider stays at the row tier: recency
-      // (DOM order) decides shelf against shelf.
-      el.style.zIndex = el.classList.contains('shelf-item')
-        ? (cp.row === 'top' ? '3' : '13')
-        : cp.row === 'top' ? String(baseZ) : String(baseZ + 10);
+      el.style.zIndex = stackedZ(el, cp.row);
+      const baseZ = carrier.dataset.underShelf || carrier.dataset.stackedOn ? 5 : 4;
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
         grand.style.zIndex = grand.classList.contains('shelf-item')
           ? (cp.row === 'top' ? '3' : '13')
@@ -14254,12 +14313,22 @@ document.body.innerHTML = HG_MARKUP;
     // this spot, or null. Several riders can share a
     // carrier, but they may not overlap each other, so
     // a spot over a sibling rider doesn't count (the
-    // item itself is not its own sibling). Its own
-    // carrier wins over any other. With ignoreOverlap
-    // the geometric carrier is returned anyway, so the
-    // drag can clamp beside the sibling or show blocked.
-    function stackSnapCarrier(el, left, row, ignoreOverlap) {
+    // item itself is not its own sibling). Nested
+    // carriers (a shelf on a shelf) both qualify at
+    // the same spot, so pointer height picks the
+    // level: the highest board the pointer is still
+    // above — above the upper shelf's board stacks
+    // on it, not on its host (the old first-match
+    // always took the host, so nothing could be put
+    // on a stacked shelf). Without a pointer (the
+    // drop) the highest board wins. Ties keep the
+    // item's own carrier, then the last moved shelf.
+    // With ignoreOverlap the geometric carrier is
+    // returned anyway, so the drag can clamp beside
+    // the sibling or show blocked.
+    function stackSnapCarrier(el, left, row, ignoreOverlap, pointerY) {
       let best = null;
+      let bestTop = Infinity;
       const consider = (carrier, kind) => {
         if (carrier === el || !isStackable(kind)) return;
         // A carrier riding (transitively) on the dragged
@@ -14273,8 +14342,19 @@ document.body.innerHTML = HG_MARKUP;
         }
         if (!stackQualifies(el, left, row, carrier)) return;
         if (!ignoreOverlap && riderOverlapsSibling(el, left, carrier)) return;
-        if (el.dataset.stackedOn && carrierId(carrier) === el.dataset.stackedOn) best = carrier;
-        else if (!best) best = carrier;
+        const top = carrierBoardTop(carrier);
+        if (pointerY !== undefined && pointerY >= top) return;
+        if (top < bestTop
+          || (top === bestTop && el.dataset.stackedOn
+            && carrierId(carrier) === el.dataset.stackedOn)
+          || (top === bestTop && carrier.classList.contains('shelf-item')
+            && best && best.classList.contains('shelf-item')
+            && shelfZ(carrier) > shelfZ(best)
+            && !(el.dataset.stackedOn
+              && carrierId(best) === el.dataset.stackedOn))) {
+          best = carrier;
+          bestTop = top;
+        }
       };
       for (const clock of clocks) consider(clock, 'clock');
       for (const shelf of shelfs) consider(shelf, 'shelf');
@@ -14288,15 +14368,18 @@ document.body.innerHTML = HG_MARKUP;
       if (el.dataset.underShelf) {
         const shelf = shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf);
         if (shelf && underQualifies(el, left, row, shelf)) {
+          setUnderShelf(el, shelf);
           setShelfItemPos(el, left, row);
           applyUnderZ(el, row);
-          if (el.classList.contains('pot')) applyUnderZ(el, row);
           return { left, row };
         }
         delete el.dataset.underShelf;
       }
       const carrier = stackSnapCarrier(el, left, row);
-      if (!carrier) return null;
+      if (!carrier) {
+        if (!el.dataset.stackedOn) delete el.dataset.stackDy;
+        return null;
+      }
       const cp = carrierPos(carrier);
       stackOnCarrier(el, carrier, left - cp.left);
       return { left, row: cp.row };
@@ -14315,7 +14398,9 @@ document.body.innerHTML = HG_MARKUP;
     // short now (board y27-29), so an item stands in
     // front of it when at least half its hitbox is
     // over the shelf's footprint, on the
-    // shelf's row — it keeps its normal height,
+    // shelf's row — it stands at the shelf's own
+    // surface height (the host board, for a shelf
+    // stacked on a shelf),
     // renders in front of the shelf, and neither
     // blocks nor is blocked by its shelf (other
     // items block it as usual, so several fit side
@@ -14327,7 +14412,7 @@ document.body.innerHTML = HG_MARKUP;
     // front of it or riding on it.
     function frontWouldCycle(el, shelf) {
       if (el === shelf) return true;
-      const elId = el.dataset.shelfId;
+      const elId = el.dataset.shelfId || el.dataset.clockId;
       if (!elId) return false;
       let cur = shelf;
       const seen = new Set();
@@ -14343,7 +14428,7 @@ document.body.innerHTML = HG_MARKUP;
     function underQualifies(el, left, row, shelf) {
       if (frontWouldCycle(el, shelf)) return false;
       const sp = getShelfPos(shelf);
-      if (sp.row !== row || shelf.dataset.stackedOn) return false;
+      if (sp.row !== row) return false;
       const ri = riderInk(el);
       const fs = frontSpace(shelf);
       const overlap = Math.min(left + ri.x + ri.w, sp.left + fs.x + fs.w)
@@ -14361,6 +14446,7 @@ document.body.innerHTML = HG_MARKUP;
     function clearUnder(el) {
       if (!el.dataset.underShelf) return;
       delete el.dataset.underShelf;
+      if (!el.dataset.stackedOn) delete el.dataset.stackDy;
       const pos = shelfItemPos(el);
       setShelfItemPos(el, pos.left, pos.row); // restore normal z
       if (el.classList.contains('pot')) updatePotZOrder(el);
@@ -14370,17 +14456,20 @@ document.body.innerHTML = HG_MARKUP;
     // in front of its shelf, it is just a normal item.
     function validateUnder(el, left, row) {
       if (!el.dataset.underShelf) return;
+      if (el.dataset.stackedOn) { delete el.dataset.underShelf; return; }
       const shelf = shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf);
       if (!shelf || !underQualifies(el, left, row, shelf)) {
         delete el.dataset.underShelf;
+        delete el.dataset.stackDy;
+      } else {
+        // Keep the front height true to the shelf's
+        // surface however the stack under it changed.
+        setUnderShelf(el, shelf);
       }
     }
     function applyUnderZ(el, row) {
       if (!el.dataset.underShelf) return;
-      // A shelf in front of a shelf stays at the row
-      // tier: recency decides which paints in front.
-      el.style.zIndex = el.classList.contains('shelf-item')
-        ? (row === 'top' ? '3' : '13') : (row === 'top' ? '4' : '14');
+      el.style.zIndex = underZ(el, row);
     }
     // A shelf landing over items puts them in front
     // of it (his description), so its drop is free
@@ -14420,9 +14509,14 @@ document.body.innerHTML = HG_MARKUP;
       for (const list of shelfLists()) {
         for (const el of list) {
           if (el === shelf || el.dataset.stackedOn || el.dataset.underShelf) continue;
+          // Only items already standing at this shelf's
+          // surface level are adopted: a stacked shelf
+          // landing over row items must not lift them
+          // to its host board.
+          if (effectiveStackDy(el) !== effectiveStackDy(shelf)) continue;
           const pos = shelfItemPos(el);
           if (pos.row === sp.row && underQualifies(el, pos.left, pos.row, shelf)) {
-            el.dataset.underShelf = carrierId(shelf);
+            setUnderShelf(el, shelf);
             // A shelf adopted in front renders in front
             // with its own riders above it.
             if (el.classList.contains('shelf-item')) setShelfPos(el, pos.left, pos.row);
@@ -14437,56 +14531,97 @@ document.body.innerHTML = HG_MARKUP;
     // chosen while dragging.
     function underSnapShelf(el, left, row, pointerY) {
       if (pointerY === undefined) return null;
+      // The deepest shelf whose board the pointer has
+      // reached: between a stacked shelf's board and
+      // its host's, that is the stacked shelf (front
+      // of it, on the host board); below the host's
+      // board, the host. Ties: last moved in front.
+      let best = null;
+      let bestTop = -Infinity;
       for (const shelf of shelfs) {
-        if (pointerY < SLOT_ROW_TOP[row] + 32 - shelfH(shelf) + shelfInk(shelf).y) continue;
-        if (underQualifies(el, left, row, shelf)) return shelf;
+        const top = carrierBoardTop(shelf);
+        if (pointerY < top) continue;
+        if (!underQualifies(el, left, row, shelf)) continue;
+        if (top > bestTop || (top === bestTop && shelfZ(shelf) > shelfZ(best))) {
+          best = shelf;
+          bestTop = top;
+        }
       }
-      return null;
+      return best;
+    }
+    // Is a in b's carrier chain (b rides on a, directly
+    // or through other carriers)?
+    function carrierAncestor(a, b) {
+      let cur = b;
+      const seen = new Set();
+      while (cur && cur.dataset.stackedOn && !seen.has(cur)) {
+        seen.add(cur);
+        cur = carrierById(cur.dataset.stackedOn);
+        if (cur === a) return true;
+      }
+      return false;
     }
     function applyDragStackSnap(el, left, row, setPos, spotFree, pointerY) {
       const own = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
       const under = underSnapShelf(el, left, row, pointerY);
-      // A rider dragged down past its own shelf's board
-      // goes in front of that shelf: pointer height
-      // chooses top vs front even for the item already on
-      // top, so unstack it and let the below branch take
-      // over. (A rider on some other carrier keeps
-      // sliding on that carrier instead.)
-      if (under && (!own || under === own)) {
+      // Pointer height chooses the level, even for an
+      // item already placed: dragged down past its
+      // carrier's board it goes in front of that shelf;
+      // between a stacked shelf's board and its host's
+      // it stands in front of the stacked shelf (on the
+      // host board) whether it came from the host's top
+      // or the stacked shelf's; below the host's board
+      // it stands in front of the host. A rider on an
+      // unrelated carrier keeps sliding on it instead.
+      if (under && (!own || under === own
+        || carrierAncestor(own, under) || carrierAncestor(under, own))) {
         if (own) unstackItem(el);
         // Tentative until drop; spotFree exempts this
-        // shelf, so a clear front space shows unblocked.
-        el.dataset.underShelf = carrierId(under);
-        delete el.dataset.stackDy;
+        // shelf and its host chain, so a clear front
+        // space shows unblocked.
+        setUnderShelf(el, under);
         setPos(el, left, row);
         el.classList.toggle('is-blocked', !spotFree(left, row, el));
-        if (el.classList.contains('is-blocked')) delete el.dataset.underShelf;
-      } else if (own && stackQualifies(el, left, row, own)) {
-        // Sliding stops at a sibling rider instead of
-        // overlapping it.
+        if (el.classList.contains('is-blocked')) {
+          delete el.dataset.underShelf;
+          delete el.dataset.stackDy;
+        }
+        el.style.zIndex = 50;
+        return;
+      }
+      const carrier = stackSnapCarrier(el, left, row, true, pointerY);
+      if (carrier === own && own) {
+        // Sliding along its own carrier stops at a
+        // sibling rider instead of overlapping it.
         const clamped = clampRiderLeft(el, left, row, own);
         const slideLeft = clamped === null ? shelfItemPos(el).left : clamped;
         el.dataset.stackDx = String(slideLeft - carrierPos(own).left);
         el.dataset.stackDy = String(carrierStackDy(own));
+        delete el.dataset.underShelf;
         setPos(el, slideLeft, row);
         el.classList.remove('is-blocked');
+      } else if (carrier) {
+        // Onto a (possibly higher, nested) carrier:
+        // snap beside any riders already up there; a
+        // carrier with no room shows blocked instead.
+        // Tentative until drop — stackDy alone carries
+        // the cumulative height, stackedOn is set by
+        // tryStackOnCarrier. Any front state is over:
+        // dragging a front item up past the board puts
+        // it on top, not back in front.
+        if (own) unstackItem(el);
+        delete el.dataset.underShelf;
+        const clamped = clampRiderLeft(el, left, row, carrier);
+        el.dataset.stackDy = String(carrierStackDy(carrier) + effectiveStackDy(carrier));
+        setPos(el, clamped === null ? left : clamped, row);
+        el.classList.toggle('is-blocked', clamped === null);
       } else {
         if (own) unstackItem(el); // slid off its carrier
         delete el.dataset.underShelf;
-        const carrier = stackSnapCarrier(el, left, row, true);
-        if (carrier) {
-          // Snap beside any riders already up there; a
-          // carrier with no room shows blocked instead.
-          const clamped = clampRiderLeft(el, left, row, carrier);
-          el.dataset.stackDy = String(carrierStackDy(carrier) + effectiveStackDy(carrier));
-          setPos(el, clamped === null ? left : clamped, row);
-          el.classList.toggle('is-blocked', clamped === null);
-        } else {
-          delete el.dataset.stackDy;
-          setPos(el, left, row);
-          // Blocked feedback while the drop point is occupied.
-          el.classList.toggle('is-blocked', !spotFree(left, row, el));
-        }
+        delete el.dataset.stackDy;
+        setPos(el, left, row);
+        // Blocked feedback while the drop point is occupied.
+        el.classList.toggle('is-blocked', !spotFree(left, row, el));
       }
       el.style.zIndex = 50; // setPos restores the row z; keep the drag lift
     }
@@ -14496,6 +14631,7 @@ document.body.innerHTML = HG_MARKUP;
     // rider.
     function restoreDragOrigin(el, state, setPos) {
       if (state.wasUnderShelf) {
+        delete el.dataset.stackedOn;
         el.dataset.underShelf = state.wasUnderShelf;
         setPos(el, state.origPos.left, state.origPos.row);
         applyUnderZ(el, state.origPos.row);
@@ -14900,9 +15036,21 @@ document.body.innerHTML = HG_MARKUP;
           else setShelfItemPos(rider, clamped, rp.row);
         }
       }
-      for (const el of underItemsOf(shelf)) {
-        const ep = shelfItemPos(el);
-        if (!underQualifies(el, ep.left, ep.row, shelf)) clearUnder(el);
+      // Front items of this shelf, and of any shelf
+      // riding it (their surface is this board, whose
+      // height just changed), re-qualify and re-seat.
+      const frontHosts = [shelf,
+        ...ridersOf(shelf).filter(r => r.classList.contains('shelf-item'))];
+      for (const host of frontHosts) {
+        for (const el of underItemsOf(host)) {
+          const ep = shelfItemPos(el);
+          if (!underQualifies(el, ep.left, ep.row, host)) clearUnder(el);
+          else {
+            setUnderShelf(el, host);
+            setShelfItemPos(el, ep.left, ep.row);
+            applyUnderZ(el, ep.row);
+          }
+        }
       }
     }
     function beginShelfResize(handle, e) {
@@ -14978,7 +15126,7 @@ document.body.innerHTML = HG_MARKUP;
       if (cancelled) {
         applyShelfSize(shelf, state.origPos.left, state.origW, state.origH);
       } else if (state.moved) {
-        if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+        adoptUnderItems(shelf);
         bringShelfToFront(shelf); // last resized, in front
         recordMove('shelf', shelf,
           { ...state.origPos, w: state.origW, h: state.origH },
@@ -15029,7 +15177,7 @@ document.body.innerHTML = HG_MARKUP;
         left = target.left;
       }
       applyShelfSize(shelf, left, natW, 32);
-      if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+      adoptUnderItems(shelf);
       bringShelfToFront(shelf); // last resized, in front
       recordMove('shelf', shelf, orig,
         { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
@@ -15152,7 +15300,7 @@ document.body.innerHTML = HG_MARKUP;
     // footprint, the shelf itself not stacked, and
     // the item not already in front of another shelf.
     function groupCanGoUnder(el, left, shelf, shelfLeft) {
-      if (!shelf || shelf.dataset.stackedOn) return false;
+      if (!shelf) return false;
       if (frontWouldCycle(el, shelf)) return false;
       if (el.dataset.underShelf && el.dataset.underShelf !== shelf.dataset.shelfId) return false;
       const ri = riderInk(el);
@@ -15307,20 +15455,41 @@ document.body.innerHTML = HG_MARKUP;
         if (marqueeIsWall(item.kind) || groupCarriedRider(state, item)) continue;
         if (item.el.dataset.underShelf || item.el.dataset.stackedOn) continue;
         const pos = marqueePosOf(item.kind, item.el);
-        for (const shelf of shelfs) {
+        // Prefer the shelf whose surface the item is
+        // already standing at (front of a stacked
+        // shelf keeps its host-board height), then
+        // the deepest board.
+        const hosts = [...shelfs].sort((a, b) =>
+          Math.abs(effectiveStackDy(a) - effectiveStackDy(item.el))
+          - Math.abs(effectiveStackDy(b) - effectiveStackDy(item.el))
+          || carrierBoardTop(b) - carrierBoardTop(a));
+        for (const shelf of hosts) {
           if (inGroup.has(shelf)) continue;
           if (item.kind === 'shelf'
             && shelf.dataset.shelfId !== item.wasUnderShelf) continue;
           if (underQualifies(item.el, pos.left, pos.row, shelf)) {
-            item.el.dataset.underShelf = carrierId(shelf);
+            setUnderShelf(item.el, shelf);
             if (item.kind === 'shelf') setShelfPos(item.el, pos.left, pos.row);
-            else applyUnderZ(item.el, pos.row);
+            else {
+              setShelfItemPos(item.el, pos.left, pos.row);
+              applyUnderZ(item.el, pos.row);
+            }
             break;
           }
         }
       }
       for (const item of state.items) {
         if (item.kind === 'shelf') adoptUnderItems(item.el);
+      }
+      // Anything left with a front height but no shelf
+      // in front of it drops back to the row.
+      for (const item of state.items) {
+        if (marqueeIsWall(item.kind) || groupCarriedRider(state, item)) continue;
+        if (!item.el.dataset.stackedOn && !item.el.dataset.underShelf
+          && item.el.dataset.stackDy) {
+          delete item.el.dataset.stackDy;
+          marqueeSetPos(item.kind, item.el, marqueePosOf(item.kind, item.el));
+        }
       }
     }
     function restoreGroupOrigin(state) {
@@ -15416,8 +15585,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const item of state.items) {
         if (groupCarriedRider(state, item)) {
           const pos = marqueePosOf(item.kind, item.el);
-          item.el.style.zIndex = item.kind === 'shelf'
-            ? (pos.row === 'top' ? '3' : '13') : (pos.row === 'top' ? '4' : '14');
+          item.el.style.zIndex = stackedZ(item.el, pos.row);
         } else if (item.kind === 'pot') updatePotZOrder(item.el);
         else if (!marqueeIsWall(item.kind)) {
           marqueeSetPos(item.kind, item.el, marqueePosOf(item.kind, item.el));
@@ -15613,7 +15781,7 @@ document.body.innerHTML = HG_MARKUP;
       prompt.textContent = 'choose a plant to link';
       const cp = getClockPos(clock);
       prompt.style.left = `calc(${cp.left + 16}px * var(--scale))`;
-      prompt.style.top = `calc(${SLOT_ROW_TOP[cp.row] + CLOCK_INK.y - 5}px * var(--scale))`;
+      prompt.style.top = `calc(${SLOT_ROW_TOP[cp.row] + effectiveStackDy(clock) + CLOCK_INK.y - 5}px * var(--scale))`;
       stageEl.appendChild(prompt);
       els.push(prompt);
       linkPickState = { clock, index, draft, els };
@@ -18285,10 +18453,10 @@ document.body.innerHTML = HG_MARKUP;
       if (!flipY) {
         top = 59 - 33;
       } else if (isBin) {
-        top = SLOT_ROW_TOP.bottom - 16 + binInkBox(item).y - 5 - (124 - 33);
+        top = SLOT_ROW_TOP.bottom - 16 + effectiveStackDy(item) + binInkBox(item).y - 5 - (124 - 33);
       } else {
         const ink = plantInkBox(item) || potInkBox(item);
-        top = SLOT_ROW_TOP.bottom + ink.top - 5 - (124 - 33);
+        top = SLOT_ROW_TOP.bottom + effectiveStackDy(item) + ink.top - 5 - (124 - 33);
       }
       return { bg, left: Math.round(centre - spike), top, flipX: centre > 158, flipY };
     }
