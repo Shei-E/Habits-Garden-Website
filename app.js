@@ -1937,7 +1937,6 @@ body {
   outline: none;
 }
 .cn-time-value[contenteditable="true"] {
-  box-shadow: inset 0 calc(-1px * var(--scale)) 0 #000;
   outline: none;
 }
 
