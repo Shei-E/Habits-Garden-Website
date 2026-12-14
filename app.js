@@ -11483,10 +11483,7 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(clock)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = rider.classList.contains('shelf-item')
-          ? (row === 'top' ? '3' : '13')
-          : (clock.dataset.stackedOn || clock.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        rider.style.zIndex = stackedZ(rider, row); // carrier's layer
         syncGlowLayer(rider);
       }
     }
@@ -11967,9 +11964,8 @@ document.body.innerHTML = HG_MARKUP;
     // source. The clip follows the row, not the
     // source height.
     // The layer any shelf item paints on: row tier,
-    // one up stacked on a carrier or standing in
-    // front of a shelf, one more when that carrier /
-    // shelf itself rides or stands in front.
+    // its carrier's layer when stacked on one (his
+    // word), one up standing in front of a shelf.
     function itemLayerZ(el, row) {
       return el.dataset.stackedOn ? stackedZ(el, row)
         : el.dataset.underShelf ? underZ(el, row)
@@ -13795,17 +13791,14 @@ document.body.innerHTML = HG_MARKUP;
       // structural tier for front/rider shelves would
       // cover a moved host/carrier however recent it
       // is, since overlapping shelves always differ
-      // structurally. Non-shelf front/rider items
-      // keep their tier above the shelf.
+      // structurally. Riders share their carrier's
+      // layer; front items keep a tier above.
       shelf.style.zIndex = row === 'top' ? '3' : '13';
       // Riders stacked on top ride along at their
       // slide offsets (his word).
       for (const rider of ridersOf(shelf)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = rider.classList.contains('shelf-item')
-          ? (row === 'top' ? '3' : '13')
-          : (shelf.dataset.stackedOn || shelf.dataset.underShelf)
-            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        rider.style.zIndex = stackedZ(rider, row); // carrier's layer
         syncGlowLayer(rider);
       }
     }
@@ -14437,19 +14430,33 @@ document.body.innerHTML = HG_MARKUP;
       return SLOT_ROW_TOP[cp.row] + 32 - boxH + carrierInk(carrier).y
         + effectiveStackDy(carrier);
     }
-    // Paint tier for a rider / front item: one above
-    // the row tier, plus one more when its carrier
-    // itself rides or stands in front of a shelf, so
-    // it paints in front of every shelf beneath it.
-    // A shelf itself stays at the row tier: recency
-    // (DOM order) decides shelf against shelf.
+    // Paint tier for a rider: its carrier's layer
+    // (his word) — recursively, so a whole stack
+    // chain shares the base carrier's tier and DOM
+    // order within the tier puts each rider above
+    // its carrier. A shelf itself stays at the row
+    // tier: recency (DOM order) decides shelf
+    // against shelf, last moved in front. Front
+    // items keep one tier above their shelf (he
+    // said on a carrier, not in front of one).
     // Candle / short candle / lamp take these tiers
-    // like everything else, glow included (his word).
+    // like everything else, glow included.
+    function carrierLayerZ(carrier, row) {
+      const seen = new Set();
+      let cur = carrier;
+      while (cur && cur.dataset.stackedOn && !seen.has(cur)) {
+        seen.add(cur);
+        cur = carrierById(cur.dataset.stackedOn);
+      }
+      if (!cur) return row === 'top' ? '3' : '13';
+      if (cur.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
+      if (cur.dataset.underShelf) return underZ(cur, row);
+      return row === 'top' ? '3' : '13';
+    }
     function stackedZ(el, row) {
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
       const carrier = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
-      const base = carrier && (carrier.dataset.stackedOn || carrier.dataset.underShelf) ? 5 : 4;
-      return String(row === 'top' ? base : base + 10);
+      return carrier ? carrierLayerZ(carrier, row) : (row === 'top' ? '3' : '13');
     }
     function underZ(el, row) {
       if (el.classList.contains('shelf-item')) return row === 'top' ? '3' : '13';
@@ -14478,11 +14485,22 @@ document.body.innerHTML = HG_MARKUP;
       const cp = carrierPos(carrier);
       setShelfItemPos(el, cp.left + (dx || 0), cp.row);
       el.style.zIndex = stackedZ(el, cp.row);
-      const baseZ = carrier.dataset.underShelf || carrier.dataset.stackedOn ? 5 : 4;
+      // Same layer as the carrier, so DOM order is
+      // what puts the rider above it: re-append on
+      // stacking (glow clip just before its source),
+      // then its own riders above it. Carrier moves
+      // don't re-append non-glow riders, so a moved
+      // host still covers a rider shelf by recency.
+      const active = document.activeElement;
+      const paintRider = (item) => {
+        if (item._glowClipEl) stageEl.appendChild(item._glowClipEl);
+        stageEl.appendChild(item);
+        for (const grand of ridersOf(item)) paintRider(grand);
+      };
+      paintRider(el);
+      if (active === el && document.activeElement !== el && el.focus) el.focus();
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
-        grand.style.zIndex = grand.classList.contains('shelf-item')
-          ? (cp.row === 'top' ? '3' : '13')
-          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11);
+        grand.style.zIndex = stackedZ(grand, cp.row);
         syncGlowLayer(grand);
       }
     }
