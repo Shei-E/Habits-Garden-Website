@@ -3954,11 +3954,21 @@ body {
 }
 /* Board and legs are separate layers (his word):
    vertical resize grows/shrinks only the legs, the
-   board keeps its natural 3-unit thickness. Sizes
-   and slice offsets are set from JS in setShelfPos. */
+   board keeps its natural 3-unit thickness.
+   Horizontally each layer is three slices (his
+   word): only the centre 4 units of the sprite
+   grow/shrink, the ends keep natural width.
+   Sizes and slice offsets are set from JS in
+   setShelfPos. */
 .shelf-board, .shelf-legs {
   position: absolute;
   left: 0;
+  pointer-events: none;
+}
+.shelf-slice {
+  position: absolute;
+  top: 0;
+  height: 100%;
   background-image: url("assets/shelfshelf.png");
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
@@ -3967,8 +3977,7 @@ body {
   image-rendering: crisp-edges;
   pointer-events: none;
 }
-.shelf-item.is-variant2 .shelf-board,
-.shelf-item.is-variant2 .shelf-legs {
+.shelf-item.is-variant2 .shelf-slice {
   background-image: url("assets/shelfshelf2.png");
 }
 .shelf-item.is-variant2.is-dragging.is-blocked::after {
@@ -9280,16 +9289,16 @@ document.body.innerHTML = HG_MARKUP;
         const p = getShelfPos(sh);
         const dy = effectiveStackDy(sh);
         const top = SLOT_ROW_TOP[p.row] + dy + 32 - shelfH(sh);
-        const sx = shelfW(sh) / shelfBaseW(sh);
+        const dw = shelfW(sh) - shelfBaseW(sh); // centre-slice growth
         const legH = shelfLegH(sh);
         if (sh.dataset.shelfVariant === '2') {
-          box(p.left + 6 * sx, top + 18, 20 * sx, 3); // board
-          box(p.left + 9 * sx, top + 21, 3 * sx, legH); // legs
-          box(p.left + 20 * sx, top + 21, 3 * sx, legH);
+          box(p.left + 6, top + 18, 20 + dw, 3); // board
+          box(p.left + 9, top + 21, 3, legH); // legs
+          box(p.left + 20 + dw, top + 21, 3, legH);
         } else {
-          box(p.left + 4 * sx, top + 25, 39 * sx, 3); // board
-          box(p.left + 7 * sx, top + 28, 3 * sx, legH); // legs
-          box(p.left + 37 * sx, top + 28, 3 * sx, legH);
+          box(p.left + 4, top + 25, 39 + dw, 3); // board
+          box(p.left + 7, top + 28, 3, legH); // legs
+          box(p.left + 37 + dw, top + 28, 3, legH);
         }
       }
       for (const lamp of lamps) {
@@ -10167,7 +10176,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const se of shelfEntries) {
         const el = createShelf(se.left, se.row, se.variant === 2 ? '2' : undefined);
         if (el && (se.shelfW || se.shelfH)) {
-          el.dataset.shelfW = String(clampShelfW(se.shelfW));
+          el.dataset.shelfW = String(clampShelfW(se.shelfW, el));
           el.dataset.shelfH = String(clampShelfH(se.shelfH, el));
           setShelfPos(el, se.left, se.row);
         }
@@ -13420,18 +13429,35 @@ document.body.innerHTML = HG_MARKUP;
     const SHELF_INK = { x: 4, y: 25, w: 39, h: 7 };
     const SHELF2_INK = { x: 6, y: 18, w: 20, h: 14 };
     // A shelf's size is adjustable (his word): marquee-
-    // select one shelf alone and drag its edges. Width
-    // stretches the sprite; height grows/shrinks only
-    // the legs (his word) — the board keeps its
-    // natural 3-unit thickness and rises as the legs
-    // lengthen, riders with it. Anchored at the row's
-    // bottom. Size persists in the bundle
-    // (shelfW/shelfH, absent = natural).
-    const SHELF_MIN_W = 16;
+    // select one shelf alone and drag its edges.
+    // Horizontally only the centre 4 units of the
+    // sprite grow/shrink (his word) — the ends keep
+    // natural width, so the narrowest a shelf gets is
+    // its natural width minus those 4. Height
+    // grows/shrinks only the legs (his word) — the
+    // board keeps its natural 3-unit thickness and
+    // rises as the legs lengthen, riders with it.
+    // Anchored at the row's bottom. Size persists in
+    // the bundle (shelfW/shelfH, absent = natural).
     const SHELF_MAX_W = 96;
     const SHELF_MAX_H = 96;
-    function clampShelfW(w, fallback) {
-      return Math.max(SHELF_MIN_W, Math.min(SHELF_MAX_W, Math.round(Number(w) || fallback || 32)));
+    function clampShelfW(w, shelf) {
+      return Math.max(shelfBaseW(shelf) - 4,
+        Math.min(SHELF_MAX_W, Math.round(Number(w) || shelfBaseW(shelf))));
+    }
+    // The three horizontal slices of a shelf sprite:
+    // left end, centre 4 units stretched to absorb
+    // the whole width change, right end.
+    function shelfSlices(shelf) {
+      const baseW = shelfBaseW(shelf);
+      const centreX = baseW / 2 - 2;
+      const centreW = shelfW(shelf) - (baseW - 4);
+      return [
+        { srcX: 0, srcW: centreX, dstX: 0, dstW: centreX },
+        { srcX: centreX, srcW: 4, dstX: centreX, dstW: centreW },
+        { srcX: centreX + 4, srcW: baseW - centreX - 4,
+          dstX: centreX + centreW, dstW: baseW - centreX - 4 },
+      ];
     }
     // The sprite's natural width: shelf1 is 48 wide,
     // shelf2 32. An unresized shelf is that wide.
@@ -13446,7 +13472,7 @@ document.body.innerHTML = HG_MARKUP;
     function clampShelfH(h, shelf) {
       return Math.max(shelfMinH(shelf), Math.min(SHELF_MAX_H, Math.round(Number(h) || 32)));
     }
-    function shelfW(shelf) { return clampShelfW(shelf && shelf.dataset.shelfW, shelfBaseW(shelf)); }
+    function shelfW(shelf) { return clampShelfW(shelf && shelf.dataset.shelfW, shelf); }
     function shelfH(shelf) { return clampShelfH(shelf && shelf.dataset.shelfH, shelf); }
     // The widest left a shelf may take: its box's right
     // edge stays on the shelf (215 = 183 + 32).
@@ -13460,10 +13486,12 @@ document.body.innerHTML = HG_MARKUP;
     function shelfInk(shelf) {
       const base = shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK;
       if (!shelf) return base;
-      const sx = shelfW(shelf) / shelfBaseW(shelf);
-      // Board top stays at its sprite y in box coords;
-      // only the legs below it lengthen.
-      return { x: base.x * sx, y: base.y, w: base.w * sx, h: 3 + shelfLegH(shelf) };
+      // Left end keeps its natural place; the centre
+      // slice absorbs the whole width change. Board
+      // top stays at its sprite y in box coords; only
+      // the legs below it lengthen.
+      return { x: base.x, y: base.y,
+        w: base.w + shelfW(shelf) - shelfBaseW(shelf), h: 3 + shelfLegH(shelf) };
     }
     // A rider's stack dy on this carrier: its box
     // bottom rests on the board top.
@@ -13484,30 +13512,39 @@ document.body.innerHTML = HG_MARKUP;
       const ink = shelfInk(shelf);
       shelf.style.width = `calc(${shelfW(shelf)}px * var(--scale))`;
       shelf.style.height = `calc(${shelfH(shelf)}px * var(--scale))`;
-      // Board layer: natural thickness slice of the
-      // sprite. Legs layer: the leg slice stretched
-      // to the current leg length.
+      // Board layer: natural thickness. Legs layer:
+      // stretched to the current leg length. Each is
+      // three horizontal slices — only the centre 4
+      // sprite units stretch (his word).
       const baseInk = shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK;
       const legH = shelfLegH(shelf);
       const legNat = 32 - baseInk.y - 3;
+      const legScale = legH / legNat;
+      const slices = shelfSlices(shelf);
+      const placeSlices = (els, bgH, bgY) => {
+        if (!els) return;
+        els.forEach((el, i) => {
+          const s = slices[i];
+          const ratio = s.dstW / s.srcW;
+          el.style.left = `calc(${s.dstX}px * var(--scale))`;
+          el.style.width = `calc(${s.dstW}px * var(--scale))`;
+          el.style.backgroundSize =
+            `calc(${shelfBaseW(shelf) * ratio}px * var(--scale)) calc(${bgH}px * var(--scale))`;
+          el.style.backgroundPosition =
+            `calc(${-s.srcX * ratio}px * var(--scale)) calc(${bgY}px * var(--scale))`;
+        });
+      };
       if (shelf._boardEl) {
         shelf._boardEl.style.top = `calc(${baseInk.y}px * var(--scale))`;
         shelf._boardEl.style.width = `calc(${shelfW(shelf)}px * var(--scale))`;
         shelf._boardEl.style.height = `calc(3px * var(--scale))`;
-        shelf._boardEl.style.backgroundSize =
-          `calc(${shelfW(shelf)}px * var(--scale)) calc(32px * var(--scale))`;
-        shelf._boardEl.style.backgroundPosition =
-          `0 calc(${-baseInk.y}px * var(--scale))`;
+        placeSlices(shelf._boardSlices, 32, -baseInk.y);
       }
       if (shelf._legsEl) {
-        const legScale = legH / legNat;
         shelf._legsEl.style.top = `calc(${baseInk.y + 3}px * var(--scale))`;
         shelf._legsEl.style.width = `calc(${shelfW(shelf)}px * var(--scale))`;
         shelf._legsEl.style.height = `calc(${legH}px * var(--scale))`;
-        shelf._legsEl.style.backgroundSize =
-          `calc(${shelfW(shelf)}px * var(--scale)) calc(${32 * legScale}px * var(--scale))`;
-        shelf._legsEl.style.backgroundPosition =
-          `0 calc(${-(baseInk.y + 3) * legScale}px * var(--scale))`;
+        placeSlices(shelf._legsSlices, 32 * legScale, -(baseInk.y + 3) * legScale);
       }
       shelf.style.setProperty('--shelf-ink-x', ink.x + 'px');
       shelf.style.setProperty('--shelf-ink-w', ink.w + 'px');
@@ -13568,8 +13605,15 @@ document.body.innerHTML = HG_MARKUP;
     // take the press.
     function pointInShelfInk(shelf, designX, designY) {
       const pos = getShelfPos(shelf);
-      // X in unscaled sprite coordinates.
-      const x = (designX - pos.left) * shelfBaseW(shelf) / shelfW(shelf);
+      // X in unscaled sprite coordinates: the ends map
+      // 1:1, only the centre 4 units stretch.
+      const boxX = designX - pos.left;
+      const centreX = shelfBaseW(shelf) / 2 - 2;
+      const centreW = shelfW(shelf) - (shelfBaseW(shelf) - 4);
+      const x = boxX < centreX ? boxX
+        : boxX < centreX + centreW
+          ? centreX + (boxX - centreX) * 4 / centreW
+          : boxX - (shelfW(shelf) - shelfBaseW(shelf));
       // Y is in box units: the board sits at its sprite
       // y however tall the legs are.
       const y = designY - (SLOT_ROW_TOP[pos.row] + 32 - shelfH(shelf)
@@ -13613,6 +13657,14 @@ document.body.innerHTML = HG_MARKUP;
       shelf._boardEl.className = 'shelf-board';
       shelf._legsEl = document.createElement('span');
       shelf._legsEl.className = 'shelf-legs';
+      const makeSlices = (parent) => [0, 1, 2].map(() => {
+        const slice = document.createElement('span');
+        slice.className = 'shelf-slice';
+        parent.appendChild(slice);
+        return slice;
+      });
+      shelf._boardSlices = makeSlices(shelf._boardEl);
+      shelf._legsSlices = makeSlices(shelf._legsEl);
       shelf.appendChild(shelf._legsEl);
       shelf.appendChild(shelf._boardEl);
       setShelfPos(shelf, left, row);
@@ -14700,7 +14752,7 @@ document.body.innerHTML = HG_MARKUP;
     }
     function applyShelfSize(shelf, left, w, h) {
       const pos = getShelfPos(shelf);
-      shelf.dataset.shelfW = String(clampShelfW(w, shelfBaseW(shelf)));
+      shelf.dataset.shelfW = String(clampShelfW(w, shelf));
       shelf.dataset.shelfH = String(clampShelfH(h, shelf));
       // Riders ride at the board's new height.
       for (const rider of ridersOf(shelf)) {
@@ -14766,14 +14818,14 @@ document.body.innerHTML = HG_MARKUP;
       if (state.handle.includes('w')) { w = state.origW - dx; left = state.origPos.left + dx; }
       if (state.handle.includes('n')) h = state.origH - dy;
       if (state.handle.includes('s')) h = state.origH + dy;
-      w = clampShelfW(w, shelfBaseW(shelf));
+      w = clampShelfW(w, shelf);
       h = clampShelfH(h, shelf);
       // The box stays on the shelf: left edge at the
       // shelf's left, right edge at its right (215).
       if (state.handle.includes('w')) left = state.origPos.left + state.origW - w;
       if (left < POT_MIN_LEFT) { w -= POT_MIN_LEFT - left; left = POT_MIN_LEFT; }
       if (left + w > 215) w = 215 - left;
-      w = clampShelfW(w, shelfBaseW(shelf));
+      w = clampShelfW(w, shelf);
       if (state.handle.includes('w')) left = state.origPos.left + state.origW - w;
       // Width growth stops where blocking says no:
       // step back toward the original size until the
