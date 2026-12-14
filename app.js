@@ -6046,7 +6046,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginPotDrag(pot, e) {
       if (dragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(pot); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       // A fresh press supersedes any stale click suppression
       // (a drag whose click never arrived must not eat the
@@ -6074,6 +6073,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getPotPos(target),
+        wasStackedOn: target.dataset.stackedOn || null,
         stageRect,
       };
       try { target.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -6085,6 +6085,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!dragState.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       if (!dragState.moved) {
         dragState.moved = true;
+        unstackItem(dragState.pot); // dragging a rider unstacks it
         armPotClickSuppression();
         // Dragging hides the details popup.
         closePlantDetailsModal();
@@ -6117,9 +6118,9 @@ document.body.innerHTML = HG_MARKUP;
       // Row from the drag (see dragRow): the cursor's two
       // shelf lines decide, against the row the pot is on.
       const row = dragRow(getPotPos(pot).row, dragState.startDesignY + dy);
-      setPotPos(pot, left, row);
-      // Blocked feedback while the drop point is occupied.
-      pot.classList.toggle('is-blocked', !posIsFree(left, row, pot));
+      // Over a clock's face the pot snaps onto its top,
+      // like it snaps to a shelf (see applyDragStackSnap).
+      applyDragStackSnap(pot, left, row, setPotPos, posIsFree);
       // Delete arming: the pointer inside the marker's visible X
       // (grown by 4 units so it is easy to hit) arms the delete;
       // releasing the drag then deletes the pot instead of dropping.
@@ -6159,7 +6160,7 @@ document.body.innerHTML = HG_MARKUP;
       if (state.moved) updatePotZOrder(pot);
       if (cancelled || !state.moved) {
         // Plain click, or a cancelled drag: back to the drag origin.
-        if (state.moved) setPotPos(pot, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(pot, state, setPotPos);
         return; // plain click — let the click handler open the modal
       }
       armPotClickSuppression();
@@ -6173,9 +6174,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getPotPos(pot);
+      unstackItem(pot); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(pot, pos.left, pos.row) || resolveDrop(pos.left, pos.row, pot);
       if (!target) {
-        setPotPos(pot, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(pot, state, setPotPos); // row full — snap back
         playSfx('potplace'); // it still lands, back where it started
         return;
       }
@@ -10039,7 +10041,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getBinPos(bin);
       const ink = binInkBox(bin);
       const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] - 16);
+      const y = designY - (SLOT_ROW_TOP[pos.row] - 16 + (Number(bin.dataset.stackDy) || 0));
       return x >= ink.x && x <= ink.x + ink.w && y >= ink.y && y <= ink.y + ink.h;
     }
 
@@ -10116,7 +10118,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginBinDrag(bin, e) {
       if (dragState || binDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(bin); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -10132,6 +10133,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getBinPos(bin),
+        wasStackedOn: bin.dataset.stackedOn || null,
         stageRect,
       };
       try { bin.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -10145,6 +10147,7 @@ document.body.innerHTML = HG_MARKUP;
       const orig = binDragState.origPos;
       if (!binDragState.moved) {
         binDragState.moved = true;
+        unstackItem(bin); // dragging a rider unstacks it
         armBinClickSuppression();
         // Dragging a bin hides the details popup too.
         closePlantDetailsModal();
@@ -10165,9 +10168,7 @@ document.body.innerHTML = HG_MARKUP;
       // Row from the drag (see dragRow): the cursor's two
       // shelf lines decide, against the row the bin is on.
       const row = dragRow(getBinPos(bin).row, binDragState.startDesignY + dy);
-      setBinPos(bin, left, row);
-      bin.style.zIndex = 50; // setBinPos restores the row z; keep the drag lift
-      bin.classList.toggle('is-blocked', !binSpotFree(left, row, bin));
+      applyDragStackSnap(bin, left, row, setBinPos, binSpotFree);
       // Delete arming, same as the pots: the pointer inside the
       // marker's visible X (grown by 4 units) arms the delete.
       if (binDragState.deleteShown) {
@@ -10201,7 +10202,7 @@ document.body.innerHTML = HG_MARKUP;
       if (cancelled || !state.moved) {
         // Plain click, or a cancelled drag: back to the origin
         // (setBinPos also restores the row z-index).
-        if (state.moved) setBinPos(bin, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(bin, state, setBinPos);
         return; // plain click — the click handler opens the menu/page
       }
       armBinClickSuppression();
@@ -10211,9 +10212,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getBinPos(bin);
+      unstackItem(bin); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(bin, pos.left, pos.row) || resolveBinDrop(pos.left, pos.row, bin);
       if (!target) {
-        setBinPos(bin, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(bin, state, setBinPos); // row full — snap back
         return;
       }
       setBinPos(bin, target.left, target.row);
@@ -10387,7 +10389,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInCanInk(can, designX, designY) {
       const pos = getCanPos(can);
       const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(can.dataset.stackDy) || 0));
       return x >= CAN_INK.x && x <= CAN_INK.x + CAN_INK.w && y >= CAN_INK.y && y <= CAN_INK.y + CAN_INK.h;
     }
 
@@ -10828,7 +10830,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginCanDrag(can, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(can); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -10845,6 +10846,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getCanPos(can),
+        wasStackedOn: can.dataset.stackedOn || null,
         stageRect,
       };
       try { can.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -10858,6 +10860,7 @@ document.body.innerHTML = HG_MARKUP;
       const orig = canDragState.origPos;
       if (!canDragState.moved) {
         canDragState.moved = true;
+        unstackItem(can); // dragging a rider unstacks it
         armCanClickSuppression();
         closePlantDetailsModal();
         can.classList.add('is-dragging');
@@ -10875,9 +10878,7 @@ document.body.innerHTML = HG_MARKUP;
       e.preventDefault();
       const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
       const row = dragRow(getCanPos(can).row, canDragState.startDesignY + dy);
-      setCanPos(can, left, row);
-      can.style.zIndex = 50; // setCanPos restores the row z; keep the drag lift
-      can.classList.toggle('is-blocked', !canSpotFree(left, row, can));
+      applyDragStackSnap(can, left, row, setCanPos, canSpotFree);
       if (canDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CAN_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
@@ -10907,7 +10908,7 @@ document.body.innerHTML = HG_MARKUP;
       can.classList.remove('is-dragging', 'is-blocked');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) setCanPos(can, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(can, state, setCanPos);
         return; // plain click — the click handler decides (nothing, for now)
       }
       armCanClickSuppression();
@@ -10916,9 +10917,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCanPos(can);
+      unstackItem(can); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(can, pos.left, pos.row) || resolveCanDrop(pos.left, pos.row, can);
       if (!target) {
-        setCanPos(can, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(can, state, setCanPos); // row full — snap back
         return;
       }
       setCanPos(can, target.left, target.row);
@@ -11451,7 +11453,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInCandleInk(candle, designX, designY) {
       const pos = getCandlePos(candle);
       const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(candle.dataset.stackDy) || 0));
       return x >= CANDLE_INK.x && x <= CANDLE_INK.x + CANDLE_INK.w && y >= CANDLE_INK.y && y <= CANDLE_INK.y + CANDLE_INK.h;
     }
 
@@ -11570,7 +11572,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginCandleDrag(candle, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(candle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -11589,6 +11590,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getCandlePos(candle),
+        wasStackedOn: candle.dataset.stackedOn || null,
         stageRect,
       };
       try { candle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11602,6 +11604,7 @@ document.body.innerHTML = HG_MARKUP;
       const orig = candleDragState.origPos;
       if (!candleDragState.moved) {
         candleDragState.moved = true;
+        unstackItem(candle); // dragging a rider unstacks it
         armCandleClickSuppression();
         closePlantDetailsModal();
         candle.classList.add('is-dragging');
@@ -11619,9 +11622,7 @@ document.body.innerHTML = HG_MARKUP;
       e.preventDefault();
       const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
       const row = dragRow(getCandlePos(candle).row, candleDragState.startDesignY + dy);
-      setCandlePos(candle, left, row);
-      candle.style.zIndex = 50; // setCandlePos restores the row z; keep the drag lift
-      candle.classList.toggle('is-blocked', !candleSpotFree(left, row, candle));
+      applyDragStackSnap(candle, left, row, setCandlePos, candleSpotFree);
       if (candleDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
@@ -11651,7 +11652,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.classList.remove('is-dragging', 'is-blocked');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) setCandlePos(candle, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(candle, state, setCandlePos);
         return; // plain click — a candle is just decoration
       }
       armCandleClickSuppression();
@@ -11660,9 +11661,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getCandlePos(candle);
+      unstackItem(candle); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(candle, pos.left, pos.row) || resolveCandleDrop(pos.left, pos.row, candle);
       if (!target) {
-        setCandlePos(candle, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(candle, state, setCandlePos); // row full — snap back
         return;
       }
       setCandlePos(candle, target.left, target.row);
@@ -11809,7 +11811,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInShortCandleInk(shortCandle, designX, designY) {
       const pos = getShortCandlePos(shortCandle);
       const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shortCandle.dataset.stackDy) || 0));
       return x >= SHORT_CANDLE_INK.x && x <= SHORT_CANDLE_INK.x + SHORT_CANDLE_INK.w && y >= SHORT_CANDLE_INK.y && y <= SHORT_CANDLE_INK.y + SHORT_CANDLE_INK.h;
     }
 
@@ -11906,7 +11908,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginShortCandleDrag(shortCandle, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(shortCandle); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -11925,6 +11926,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getShortCandlePos(shortCandle),
+        wasStackedOn: shortCandle.dataset.stackedOn || null,
         stageRect,
       };
       try { shortCandle.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -11938,6 +11940,7 @@ document.body.innerHTML = HG_MARKUP;
       const orig = shortCandleDragState.origPos;
       if (!shortCandleDragState.moved) {
         shortCandleDragState.moved = true;
+        unstackItem(shortCandle); // dragging a rider unstacks it
         armShortCandleClickSuppression();
         closePlantDetailsModal();
         shortCandle.classList.add('is-dragging');
@@ -11955,9 +11958,7 @@ document.body.innerHTML = HG_MARKUP;
       e.preventDefault();
       const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
       const row = dragRow(getShortCandlePos(shortCandle).row, shortCandleDragState.startDesignY + dy);
-      setShortCandlePos(shortCandle, left, row);
-      shortCandle.style.zIndex = 50; // setShortCandlePos restores the row z; keep the drag lift
-      shortCandle.classList.toggle('is-blocked', !shortCandleSpotFree(left, row, shortCandle));
+      applyDragStackSnap(shortCandle, left, row, setShortCandlePos, shortCandleSpotFree);
       if (shortCandleDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + SHORT_CANDLE_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
@@ -11987,7 +11988,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.classList.remove('is-dragging', 'is-blocked');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) setShortCandlePos(shortCandle, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(shortCandle, state, setShortCandlePos);
         return; // plain click — a shortCandle is just decoration
       }
       armShortCandleClickSuppression();
@@ -11996,9 +11997,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getShortCandlePos(shortCandle);
+      unstackItem(shortCandle); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(shortCandle, pos.left, pos.row) || resolveShortCandleDrop(pos.left, pos.row, shortCandle);
       if (!target) {
-        setShortCandlePos(shortCandle, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(shortCandle, state, setShortCandlePos); // row full — snap back
         return;
       }
       setShortCandlePos(shortCandle, target.left, target.row);
@@ -12772,7 +12774,7 @@ document.body.innerHTML = HG_MARKUP;
     function pointInLampInk(lamp, designX, designY) {
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
-      const y = designY - SLOT_ROW_TOP[pos.row];
+      const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(lamp.dataset.stackDy) || 0));
       const inkX = lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x; // red box mirrored: x10-20
       return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
@@ -12900,7 +12902,6 @@ document.body.innerHTML = HG_MARKUP;
     function beginLampDrag(lamp, e) {
       if (dragState || binDragState || canDragState || clockDragState || candleDragState || shortCandleDragState || lampDragState || bannerDragState || hangingDragState) return;
       if (e.button !== undefined && e.button !== 0) return; // primary pointer only
-      unstackItem(lamp); // grabbing a rider unstacks it
       lastPressPoint = { x: e.clientX, y: e.clientY };
       suppressNextPotClick = false;
       suppressPotClickFor = null;
@@ -12920,6 +12921,7 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getLampPos(lamp),
+        wasStackedOn: lamp.dataset.stackedOn || null,
         stageRect,
       };
       try { lamp.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -12933,6 +12935,7 @@ document.body.innerHTML = HG_MARKUP;
       const orig = lampDragState.origPos;
       if (!lampDragState.moved) {
         lampDragState.moved = true;
+        unstackItem(lamp); // dragging a rider unstacks it
         armLampClickSuppression();
         closePlantDetailsModal();
         lamp.classList.add('is-dragging');
@@ -12950,9 +12953,7 @@ document.body.innerHTML = HG_MARKUP;
       e.preventDefault();
       const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
       const row = dragRow(getLampPos(lamp).row, lampDragState.startDesignY + dy);
-      setLampPos(lamp, left, row);
-      lamp.style.zIndex = 50; // setLampPos restores the row z; keep the drag lift
-      lamp.classList.toggle('is-blocked', !lampSpotFree(left, row, lamp));
+      applyDragStackSnap(lamp, left, row, setLampPos, lampSpotFree);
       if (lampDragState.deleteShown) {
         const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + LAMP_INK.y);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
@@ -12982,7 +12983,7 @@ document.body.innerHTML = HG_MARKUP;
       lamp.classList.remove('is-dragging', 'is-blocked');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) setLampPos(lamp, state.origPos.left, state.origPos.row);
+        if (state.moved) restoreDragOrigin(lamp, state, setLampPos);
         return; // plain click — a lamp is just decoration
       }
       armLampClickSuppression();
@@ -12991,9 +12992,10 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       const pos = getLampPos(lamp);
+      unstackItem(lamp); // fast-flick rider: no move unstacked it
       const target = tryStackOnClock(lamp, pos.left, pos.row) || resolveLampDrop(pos.left, pos.row, lamp);
       if (!target) {
-        setLampPos(lamp, state.origPos.left, state.origPos.row); // row full — snap back
+        restoreDragOrigin(lamp, state, setLampPos); // row full — snap back
         return;
       }
       setLampPos(lamp, target.left, target.row);
@@ -13147,21 +13149,66 @@ document.body.innerHTML = HG_MARKUP;
       const pos = shelfItemPos(el);
       setShelfItemPos(el, pos.left, pos.row);
     }
-    // Called from each shelf item's drop: if the item's
-    // centre is over a free stackable clock's face on
-    // the same row, stack it there and return the spot.
-    function tryStackOnClock(el, left, row) {
+    // The free stackable clock whose face the item's
+    // centre is over on the same row, or null. The item
+    // itself doesn't count as the clock's rider (a rider
+    // dragged back over its own clock can re-stack).
+    function stackSnapClock(el, left, row) {
       if (!isStackable('clock')) return null;
       const cx = left + 16;
       for (const clock of clocks) {
         const cp = getClockPos(clock);
         if (cp.row !== row) continue;
         if (cx < cp.left + CLOCK_INK.x || cx > cp.left + CLOCK_INK.x + CLOCK_INK.w) continue;
-        if (riderOf(clock)) continue;
-        stackOnClock(el, clock);
-        return { left: cp.left, row: cp.row };
+        const rider = riderOf(clock);
+        if (rider && rider !== el) continue;
+        return clock;
       }
       return null;
+    }
+    // Called from each shelf item's drop: if the item's
+    // centre is over a free stackable clock's face on
+    // the same row, stack it there and return the spot.
+    function tryStackOnClock(el, left, row) {
+      const clock = stackSnapClock(el, left, row);
+      if (!clock) return null;
+      stackOnClock(el, clock);
+      const cp = getClockPos(clock);
+      return { left: cp.left, row: cp.row };
+    }
+    // While dragging (his word): over a clock's face the
+    // item snaps onto the clock's top, like it snaps to
+    // a shelf, instead of following the pointer; moving
+    // off resumes following. Visual only — stackedOn is
+    // set on drop by tryStackOnClock; stackDy alone
+    // carries the raised rendering (glow/delete X/name
+    // tag all read it), and the drop reads the snapped
+    // left, so it lands stacked.
+    function applyDragStackSnap(el, left, row, setPos, spotFree) {
+      const clock = stackSnapClock(el, left, row);
+      if (clock) {
+        el.dataset.stackDy = String(stackDy());
+        setPos(el, getClockPos(clock).left, row);
+        el.classList.remove('is-blocked');
+      } else {
+        if (!el.dataset.stackedOn) delete el.dataset.stackDy;
+        setPos(el, left, row);
+        // Blocked feedback while the drop point is occupied.
+        el.classList.toggle('is-blocked', !spotFree(left, row, el));
+      }
+      el.style.zIndex = 50; // setPos restores the row z; keep the drag lift
+    }
+    // A cancelled drag, or a drop with nowhere to land,
+    // puts the item back where the drag started — back
+    // on its clock if it was a rider.
+    function restoreDragOrigin(el, state, setPos) {
+      if (state.wasStackedOn) {
+        const clock = clocks.find(c => c.dataset.clockId === state.wasStackedOn);
+        if (clock && !riderOf(clock)) { stackOnClock(el, clock); return; }
+      }
+      unstackItem(el);
+      delete el.dataset.stackDy;
+      setPos(el, state.origPos.left, state.origPos.row);
     }
     function stackedClockIndex(el) {
       if (!el.dataset.stackedOn) return -1;
