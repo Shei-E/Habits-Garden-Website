@@ -3907,10 +3907,13 @@ body {
    source, so within that tier the glow paints over
    neighbouring items and the source over its own
    glow. Candle glow never shines on a candle or
-   short candle (his word): refreshCandleGlowMasks
-   cuts every nearby candle sprite and flame out of
-   the clip's mask, exact alpha and all, so the
-   layering against everything else is untouched.
+   short candle (his word): within a tier every
+   candle glow clip is kept before every candle
+   element in DOM order (orderCandleGlowClips), so
+   candle sprites always paint over candle glow.
+   Only clips ever move for this — never candles —
+   so no candle is pushed over a non-candle item
+   moved later than it.
    The gradient keeps its
    original colours and alphas exactly, so over the
    background it looks as it always did; a screen
@@ -11992,6 +11995,55 @@ document.body.innerHTML = HG_MARKUP;
     // neighbours it shines on, source over its own
     // glow), so an item moved later paints over
     // them and they paint over it once moved again.
+    // Candles don't shine on candles (his word), by
+    // DOM order alone: within each tier, every candle
+    // / short-candle glow clip sits before every
+    // candle / short-candle element, so candle
+    // sprites (flame included) always paint over
+    // candle glow. (A cut-out mask was tried first
+    // and removed the glow entirely in his browser.)
+    // Only clips ever move, and only backwards to
+    // just before the earliest candle in their tier:
+    // candles themselves never move for this, so a
+    // candle is never pushed over a non-candle item
+    // moved later than it, and layering against
+    // everything else keeps its move recency. The
+    // price, with several candles in a tier: a later
+    // candle's clip retreats behind items placed
+    // after the earliest candle, so its glow may not
+    // reach those — inherent to one DOM order, since
+    // the clip can't pass the earliest candle. Lamp
+    // glow is untouched: he said candles, so a lamp
+    // still lights them. Cross-tier glow (a
+    // front-of-shelf candle at tier 14 over a plain
+    // candle at 13) is decided by z-index, not DOM
+    // order, and can still tint.
+    function orderCandleGlowClips() {
+      const els = [...candles, ...shortCandles];
+      if (!els.length) return;
+      const kids = [...stageEl.children];
+      const pos = (el) => kids.lastIndexOf(el);
+      const tiers = new Map();
+      for (const el of els) {
+        const z = String(el.style.zIndex || '');
+        if (!tiers.has(z)) tiers.set(z, []);
+        tiers.get(z).push(el);
+      }
+      for (const [z, tierEls] of tiers) {
+        const earliest = tierEls.reduce((a, b) => (pos(a) <= pos(b) ? a : b));
+        const clips = tierEls.map(el => el._glowClipEl).filter(Boolean)
+          .sort((a, b) => pos(a) - pos(b));
+        // Only clips sitting after some candle in the
+        // tier offend; move just those, keeping their
+        // relative order, to before the earliest
+        // candle. Already-ordered clips stay put, so
+        // a single candle's glow keeps shining over
+        // the neighbours its last move put it over.
+        for (const clip of clips) {
+          if (pos(clip) > pos(earliest)) stageEl.insertBefore(clip, earliest);
+        }
+      }
+    }
     function syncGlowLayer(el) {
       if (!el._glowClipEl) return;
       const z = String(el.style.zIndex || '');
@@ -11999,6 +12051,12 @@ document.body.innerHTML = HG_MARKUP;
         el._glowClipEl.style.zIndex = z;
         if (el._glowEl) el._glowEl.style.zIndex = z;
       }
+      // A tier change can drop a clip into a tier
+      // where a candle sits before it; re-checking
+      // here covers renders, carrier moves and
+      // stacking alike. It only ever moves clips
+      // backwards, never candles to the front.
+      orderCandleGlowClips();
     }
     function bringGlowSourceFront(el) {
       if (!el._glowClipEl) return;
@@ -12006,6 +12064,7 @@ document.body.innerHTML = HG_MARKUP;
       const active = document.activeElement;
       stageEl.appendChild(el._glowClipEl);
       stageEl.appendChild(el);
+      orderCandleGlowClips(); // clip back before any earlier candle
       if (active === el && document.activeElement !== el && el.focus) el.focus();
     }
 
@@ -12029,114 +12088,12 @@ document.body.innerHTML = HG_MARKUP;
       return glow;
     }
 
-    // Candles don't shine on candles (his word). Each
-    // candle glow clip carries a mask: opaque
-    // everywhere, with the sprite and flame of every
-    // candle / short candle near enough to catch the
-    // light cut out of it (mask-composite: exclude,
-    // exact sprite alpha, so no rectangular notch and
-    // no tint on the artwork, semi-transparent pixels
-    // included). Nothing about the layering changes:
-    // same tier, same DOM recency against every other
-    // item, glow still over the neighbours it shines
-    // on — the mask only removes the candle pixels
-    // from the glow itself. Lamp glow is untouched:
-    // he said candles, so a lamp still lights them.
-    // Refreshed from placeCandleGlow (every candle
-    // position render, carrier moves included), on
-    // create/remove, and when riders lift/unlift, so
-    // the holes track stacked, front-of-shelf and
-    // dragged candles (the -2 drag/lift offset too).
-    // The flame's first frame, cropped at runtime
-    // for use as a mask hole: the whole 40x16 strip
-    // as a mask layer would cut seven extra flame
-    // holes to the right. Until it loads (or if the
-    // crop fails), the hole is the flame ink's
-    // 3x5 bounding box instead.
-    let flameMaskUrl = null;
-    try {
-      const flameImg = new Image();
-      flameImg.onload = () => {
-        try {
-          const canvas = document.createElement('canvas');
-          if (!canvas.getContext) return;
-          canvas.width = 5;
-          canvas.height = 5;
-          canvas.getContext('2d').drawImage(flameImg, 0, 11, 5, 5, 0, 0, 5, 5);
-          flameMaskUrl = canvas.toDataURL();
-          refreshCandleGlowMasks();
-        } catch (err) { /* bounding-box hole stays */ }
-      };
-      flameImg.src = 'assets/flame.png';
-    } catch (err) { /* bounding-box hole stays */ }
-
-    function refreshCandleGlowMasks() {
-      const targets = [...candles, ...shortCandles];
-      for (const source of targets) {
-        const clip = source._glowClipEl;
-        if (!clip) continue;
-        const sp = source.classList.contains('candle-short')
-          ? getShortCandlePos(source) : getCandlePos(source);
-        const cx = sp.left + 15.5;
-        const cy = SLOT_ROW_TOP[sp.row] + effectiveStackDy(source)
-          + (source.classList.contains('candle-short') ? 23.5 : 20.5);
-        const images = ['linear-gradient(#000, #000)'];
-        const sizes = ['100% 100%'];
-        const positions = ['0 0'];
-        for (const target of targets) {
-          const short = target.classList.contains('candle-short');
-          const tp = short ? getShortCandlePos(target) : getCandlePos(target);
-          const lift = (target.classList.contains('is-dragging')
-            || target.classList.contains('is-rider-lifted')) ? 2 : 0;
-          const top = SLOT_ROW_TOP[tp.row] + effectiveStackDy(target) - lift;
-          // Artwork box (ink + flame): x+13..18,
-          // y+18..32 (short candle y+21..32). Only
-          // candles the glow can reach need a hole;
-          // the gradient is transparent well inside
-          // 24 units of the flame centre, pulse and
-          // all.
-          if (tp.left + 18 < cx - 24 || tp.left + 13 > cx + 24
-            || top + 32 < cy - 24 || top + (short ? 21 : 18) > cy + 24) continue;
-          // Sprite: 16x16 at box (8,16). Flame: its
-          // first frame at box (13,18) / (13,21), or
-          // the ink's 3x5 bounding box at (14,18) /
-          // (14,21) until the crop loads.
-          images.push(`url("assets/${short ? 'candle-short' : 'candle'}.png")`,
-            flameMaskUrl ? `url("${flameMaskUrl}")` : 'linear-gradient(#000, #000)');
-          sizes.push('calc(16px * var(--scale)) calc(16px * var(--scale))',
-            flameMaskUrl
-              ? 'calc(5px * var(--scale)) calc(5px * var(--scale))'
-              : 'calc(3px * var(--scale)) calc(5px * var(--scale))');
-          positions.push(
-            `calc(${tp.left + 8}px * var(--scale)) calc(${top + 16}px * var(--scale))`,
-            flameMaskUrl
-              ? `calc(${tp.left + 13}px * var(--scale)) calc(${top + (short ? 21 : 18)}px * var(--scale))`
-              : `calc(${tp.left + 14}px * var(--scale)) calc(${top + (short ? 21 : 18)}px * var(--scale))`);
-        }
-        const image = images.join(', ');
-        const size = sizes.join(', ');
-        const position = positions.join(', ');
-        clip.style.maskImage = image;
-        clip.style.maskSize = size;
-        clip.style.maskPosition = position;
-        clip.style.maskRepeat = 'no-repeat';
-        clip.style.maskComposite = images.length > 1
-          ? Array(images.length - 1).fill('exclude').join(', ') : 'add';
-        clip.style.webkitMaskImage = image;
-        clip.style.webkitMaskSize = size;
-        clip.style.webkitMaskPosition = position;
-        clip.style.webkitMaskRepeat = 'no-repeat';
-        clip.style.webkitMaskComposite = 'destination-out';
-      }
-    }
-
     function placeCandleGlow(candle, left, row, flameTop) {
       if (!candle._glowEl) return;
       placeGlowClip(candle._glowClipEl, row);
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
       candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle) + flameTop + 2.5}px * var(--scale))`;
-      syncGlowLayer(candle);
-      refreshCandleGlowMasks(); // holes track every candle move
+      syncGlowLayer(candle); // tier + clip-before-candles order
     }
 
     function createCandle(left, row) {
@@ -12175,7 +12132,7 @@ document.body.innerHTML = HG_MARKUP;
       placeCandleGlow(candle, left, row, 18);
       stageEl.appendChild(candle);
       candles.push(candle);
-      refreshCandleGlowMasks(); // it is a hole in other glows now
+      orderCandleGlowClips(); // its clip before earlier candles
       wireCandleDrag(candle);
       return candle;
     }
@@ -12191,7 +12148,6 @@ document.body.innerHTML = HG_MARKUP;
       if (i >= 0) candles.splice(i, 1);
       if (candle._glowClipEl) candle._glowClipEl.remove();
       candle.remove();
-      refreshCandleGlowMasks(); // its hole leaves other glows
     }
 
     // Removes a candle from the shelf for good. Only
@@ -12523,7 +12479,7 @@ document.body.innerHTML = HG_MARKUP;
       placeCandleGlow(shortCandle, left, row, 21);
       stageEl.appendChild(shortCandle);
       shortCandles.push(shortCandle);
-      refreshCandleGlowMasks(); // it is a hole in other glows now
+      orderCandleGlowClips(); // its clip before earlier candles
       wireShortCandleDrag(shortCandle);
       return shortCandle;
     }
@@ -12539,7 +12495,6 @@ document.body.innerHTML = HG_MARKUP;
       if (i >= 0) shortCandles.splice(i, 1);
       if (shortCandle._glowClipEl) shortCandle._glowClipEl.remove();
       shortCandle.remove();
-      refreshCandleGlowMasks(); // its hole leaves other glows
     }
 
     // Removes a shortCandle from the shelf for good. Only
@@ -14629,6 +14584,7 @@ document.body.innerHTML = HG_MARKUP;
         for (const grand of ridersOf(item)) paintRider(grand);
       };
       paintRider(el);
+      orderCandleGlowClips(); // rider clip before earlier candles
       if (active === el && document.activeElement !== el && el.focus) el.focus();
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
         grand.style.zIndex = stackedZ(grand, cp.row);
@@ -15021,13 +14977,11 @@ document.body.innerHTML = HG_MARKUP;
         }
       };
       lift(carrier);
-      refreshCandleGlowMasks(); // lifted candles sit 2 higher
     }
     function unliftRiders() {
       for (const list of shelfLists()) {
         for (const el of list) el.classList.remove('is-rider-lifted');
       }
-      refreshCandleGlowMasks();
     }
 
 
