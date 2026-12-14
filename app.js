@@ -10595,7 +10595,7 @@ document.body.innerHTML = HG_MARKUP;
       el.classList.add('can-prompt');
       el.textContent = text;
       let cx = pos.left + 16;
-      let bottom = SLOT_ROW_TOP[pos.row] + CAN_INK.y - 5;
+      let bottom = SLOT_ROW_TOP[pos.row] + (Number(can.dataset.stackDy) || 0) + CAN_INK.y - 5;
       if (obstacles && obstacles.length) {
         const placed = canPromptPlace(cx, bottom, Math.ceil(text.length * 2.2), obstacles);
         cx = placed.cx;
