@@ -1857,6 +1857,12 @@ body {
   z-index: 2;
 }
 .cn-row--alarms { top: calc(31px * var(--scale)); }
+.cn-alarm-tab.is-active {
+  color: #000;
+  text-decoration: underline;
+  text-decoration-thickness: calc(1px * var(--scale));
+  text-underline-offset: calc(2px * var(--scale));
+}
 .cn-row--modes { top: calc(43px * var(--scale)); }
 .cn-row--time { top: calc(57px * var(--scale)); }
 .cn-row--repeat { top: calc(69px * var(--scale)); }
