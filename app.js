@@ -3907,7 +3907,21 @@ body {
    blend would pale it (screen can only lighten, and
    the original warm tint darkens the blue channel
    of the cream wall). The candle itself paints in
-   front of its glow (z 46, see setCandlePos). */
+   front of its glow (z 46, see setCandlePos). The
+   glow sits in a .glow-clip layer whose height ends
+   at the background shelf board for its row (top
+   y 53, bottom y 113), so no glow reaches below
+   that shelf (his word) — the overflow cut also
+   holds through the pulse scale. */
+.glow-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--stage-w);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 45;
+}
 .candle-glow {
   position: absolute;
   width: calc(28px * var(--scale));
@@ -4056,8 +4070,9 @@ body {
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
    only, shining over the items like the candle glow
-   (same front layer, original colours and alphas
-   kept exactly, lamp itself in front at z 46). */
+   (same front layer and .glow-clip shelf cut,
+   original colours and alphas kept exactly, lamp
+   itself in front at z 46). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
@@ -11928,7 +11943,27 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // The shelf glow: its own element over the items,
-    // centred on the flame, following the candle.
+    // centred on the flame, following the candle. It
+    // lives in a clip layer cut at the background
+    // shelf board of its row — row top + the 32-unit
+    // item box, y 53 on the top row and y 113 on the
+    // bottom row — so the glow never reaches below
+    // the drawn shelf (his word), however high a
+    // stack or a front-of-shelf spot raises the
+    // source. The clip follows the row, not the
+    // source height.
+    function makeGlowClip(glow) {
+      const clip = document.createElement('div');
+      clip.className = 'glow-clip';
+      clip.appendChild(glow);
+      return clip;
+    }
+
+    function placeGlowClip(clip, row) {
+      if (!clip) return;
+      clip.style.height = `calc(${SLOT_ROW_TOP[row] + 32}px * var(--scale))`;
+    }
+
     function makeCandleGlow() {
       const glow = document.createElement('div');
       glow.className = 'candle-glow';
@@ -11937,6 +11972,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function placeCandleGlow(candle, left, row, flameTop) {
       if (!candle._glowEl) return;
+      placeGlowClip(candle._glowClipEl, row);
       candle._glowEl.style.left = `calc(${left + 15.5}px * var(--scale))`;
       candle._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(candle) + flameTop + 2.5}px * var(--scale))`;
     }
@@ -11972,7 +12008,8 @@ document.body.innerHTML = HG_MARKUP;
       });
       candle.appendChild(makeCandleFlame());
       candle._glowEl = makeCandleGlow();
-      stageEl.appendChild(candle._glowEl);
+      candle._glowClipEl = makeGlowClip(candle._glowEl);
+      stageEl.appendChild(candle._glowClipEl);
       placeCandleGlow(candle, left, row, 18);
       stageEl.appendChild(candle);
       candles.push(candle);
@@ -11989,7 +12026,7 @@ document.body.innerHTML = HG_MARKUP;
     function removeCandle(candle) {
       const i = candles.indexOf(candle);
       if (i >= 0) candles.splice(i, 1);
-      if (candle._glowEl) candle._glowEl.remove();
+      if (candle._glowClipEl) candle._glowClipEl.remove();
       candle.remove();
     }
 
@@ -12315,7 +12352,8 @@ document.body.innerHTML = HG_MARKUP;
       });
       shortCandle.appendChild(makeCandleFlame());
       shortCandle._glowEl = makeCandleGlow();
-      stageEl.appendChild(shortCandle._glowEl);
+      shortCandle._glowClipEl = makeGlowClip(shortCandle._glowEl);
+      stageEl.appendChild(shortCandle._glowClipEl);
       placeCandleGlow(shortCandle, left, row, 21);
       stageEl.appendChild(shortCandle);
       shortCandles.push(shortCandle);
@@ -12332,7 +12370,7 @@ document.body.innerHTML = HG_MARKUP;
     function removeShortCandle(shortCandle) {
       const i = shortCandles.indexOf(shortCandle);
       if (i >= 0) shortCandles.splice(i, 1);
-      if (shortCandle._glowEl) shortCandle._glowEl.remove();
+      if (shortCandle._glowClipEl) shortCandle._glowClipEl.remove();
       shortCandle.remove();
     }
 
@@ -13272,6 +13310,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function placeLampGlow(lamp, left, row) {
       if (!lamp._glowEl) return;
+      placeGlowClip(lamp._glowClipEl, row);
       const dy = effectiveStackDy(lamp);
       lamp._glowEl.style.left = `calc(${left + (lamp.dataset.facing === 'right' ? 26.5 : 8.5)}px * var(--scale))`;
       lamp._glowEl.style.top = `calc(${SLOT_ROW_TOP[row] + dy + 17}px * var(--scale))`;
@@ -13322,7 +13361,8 @@ document.body.innerHTML = HG_MARKUP;
         if (pot) handlePotClick(pot, e);
       });
       lamp._glowEl = makeLampGlow();
-      stageEl.appendChild(lamp._glowEl);
+      lamp._glowClipEl = makeGlowClip(lamp._glowEl);
+      stageEl.appendChild(lamp._glowClipEl);
       placeLampGlow(lamp, left, row);
       stageEl.appendChild(lamp);
       lamps.push(lamp);
@@ -13339,7 +13379,7 @@ document.body.innerHTML = HG_MARKUP;
     function removeLamp(lamp) {
       const i = lamps.indexOf(lamp);
       if (i >= 0) lamps.splice(i, 1);
-      if (lamp._glowEl) lamp._glowEl.remove();
+      if (lamp._glowClipEl) lamp._glowClipEl.remove();
       lamp.remove();
     }
 
