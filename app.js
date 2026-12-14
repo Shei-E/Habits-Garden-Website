@@ -5286,9 +5286,6 @@ document.body.innerHTML = HG_MARKUP;
       const type = (pot && pot.dataset.potType) || 'clay';
       return POT_SPRITE[type] ?? POT_SPRITE.clay;
     }
-    function getPotDetectWidth(pot) {
-      return getPotSprite(pot).w - 2;
-    }
 
     // ---- Pointer hit zones ----
     // Three zones, one per action:
@@ -5304,8 +5301,8 @@ document.body.innerHTML = HG_MARKUP;
     // together, on a neighbour's sprite — would hit the wrong
     // pot. Zones are tested in each pot's own box coordinates,
     // topmost pot first (later in the DOM paints above earlier
-    // pots). The drop-overlap detection above is separate and
-    // keeps its shrunk widths.
+    // pots). Drop blocking uses this same ink box, shrunk
+    // 1 unit per side (see shelfSpotFree).
 
     // A pointer position in a pot's own 32-unit box coordinates,
     // or null when the pot has no size (not laid out).
@@ -5528,44 +5525,64 @@ document.body.innerHTML = HG_MARKUP;
       pot.dataset.homeRow = slot.row;
     });
 
-    // Is a left-edge position on a row free for exceptPot? Another pot
-    // on the same row blocks it when their detection zones overlap —
-    // i.e. their left edges are closer than the average of their
-    // detection widths (see POT_SPRITE). Empty pots count as clay.
-    function posIsFree(left, row, exceptPot) {
-      const w = getPotDetectWidth(exceptPot);
+    // Blocking matches the grab hitbox (his word): an
+    // item blocks with the same ink box a press grabs it
+    // by, shrunk 1 unit per side — the old detection
+    // convention, so pots keep their exact spacing — and
+    // two items on a row block each other when those
+    // intervals overlap. (The old test compared
+    // centre-distance of detection widths, which centred
+    // every item on its 32-unit box even when its ink
+    // sits off-centre, like the lamp's stem.) A rider
+    // stacked on a clock sits above the shelf and blocks
+    // nothing; nor does its clock block the rider.
+    function shelfSpotFree(ink, left, row, exceptEl) {
+      const a0 = left + ink.x + 1;
+      const a1 = left + ink.x + ink.w - 1;
+      const hit = (el, elLeft, elRow, elInk) =>
+        el !== exceptEl && !el.dataset.stackedOn && elRow === row
+        && a0 < elLeft + elInk.x + elInk.w - 1
+        && elLeft + elInk.x + 1 < a1;
       for (const p of pots) {
-        if (p === exceptPot) continue;
         const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (w + getPotDetectWidth(p)) / 2) return false;
+        const b = potInkBox(p);
+        if (hit(p, s.left, s.row, { x: b.left, w: b.w })) return false;
       }
-      // Bins block pots too (a bin's detection width is 4:
-      // its jar ink is 6 wide, shrunk by 2 like the pots).
       for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (w + 4) / 2) return false;
+        if (hit(b, Number(b.dataset.binLeft), b.dataset.binRow, binInkBox(b))) return false;
       }
-      // Watering cans block pots too (a can's detection width
-      // is 8: its ink is 10 wide, shrunk by 2 like the pots).
       for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (w + 8) / 2) return false;
+        if (hit(c, Number(c.dataset.canLeft), c.dataset.canRow, CAN_INK)) return false;
       }
-      // Clocks block pots too (a clock's detection width is
-      // 11: its ink is 13 wide, shrunk by 2 like the pots).
       for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (w + 11) / 2) return false;
+        if (exceptEl && exceptEl.dataset.stackedOn
+          && c.dataset.clockId === exceptEl.dataset.stackedOn) continue;
+        if (hit(c, Number(c.dataset.clockLeft), c.dataset.clockRow, CLOCK_INK)) return false;
       }
-      // Candles block pots too (a candle's detection width
-      // is 1: its ink is 3 wide, shrunk by 2 like the pots).
       for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (w + 1) / 2) return false;
+        if (hit(c, Number(c.dataset.candleLeft), c.dataset.candleRow, CANDLE_INK)) return false;
       }
       for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (w + 3) / 2) return false;
+        if (hit(c, Number(c.dataset.shortCandleLeft), c.dataset.shortCandleRow, SHORT_CANDLE_INK)) return false;
       }
       for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (w + 5) / 2) return false;
+        const inkX = l.dataset.facing === 'right' ? 8 : LAMP_INK.x;
+        if (hit(l, Number(l.dataset.lampLeft), l.dataset.lampRow, { x: inkX, w: LAMP_INK.w })) return false;
       }
       return true;
+    }
+    function potBlockInk(pot) {
+      if (!pot) return { x: 8, w: 16 }; // a new pot starts clay-sized
+      const b = potInkBox(pot);
+      return { x: b.left, w: b.w };
+    }
+    function lampBlockInk(lamp) {
+      const inkX = lamp && lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x;
+      return { x: inkX, w: LAMP_INK.w };
+    }
+
+    function posIsFree(left, row, exceptPot) {
+      return shelfSpotFree(potBlockInk(exceptPot), left, row, exceptPot);
     }
 
     // Resolve a drop: the drop point if free, else the nearest free spot
@@ -9055,7 +9072,7 @@ document.body.innerHTML = HG_MARKUP;
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
         const dy = Number(lamp.dataset.stackDy) || 0;
-        const inkX = lamp.dataset.facing === 'right' ? 10 : LAMP_INK.x;
+        const inkX = lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x;
         box(p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
       }
       for (const banner of banners) {
@@ -9952,40 +9969,9 @@ document.body.innerHTML = HG_MARKUP;
     }
     const BIN_PETALS = 6;
 
-    // A spot is free for a bin when no bin is near it and no pot
-    // blocks it (the bin's visible jar is 10 units wide, so its
-    // detection width is 8, like the pots' shrunk sprites).
     function binSpotFree(left, row, exceptBin) {
-      for (const b of bins) {
-        if (b === exceptBin) continue;
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < 6) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (4 + getPotDetectWidth(p)) / 2) return false;
-      }
-      // Watering cans block bins too (the can's detection
-      // width is 8, the bin's side of the average is 4).
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (4 + 8) / 2) return false;
-      }
-      // Clocks block bins too (the clock's detection width
-      // is 11, the bin's side of the average is 4).
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (4 + 11) / 2) return false;
-      }
-      // Candles block bins too (the candle's detection
-      // width is 1, the bin's side of the average is 4).
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (4 + 1) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (4 + 3) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (4 + 5) / 2) return false;
-      }
-      return true;
+      const ink = exceptBin ? binInkBox(exceptBin) : { x: 13, w: 6 };
+      return shelfSpotFree(ink, left, row, exceptBin);
     }
 
     // Resolve a bin drop like a pot drop: the point itself if
@@ -10344,10 +10330,8 @@ document.body.innerHTML = HG_MARKUP;
     // The can's artwork: his watering-can2.png is a 17x17
     // sprite (ink 10x7 at (4,10)) shown at x1, centred in
     // the 32x32 box and flush with its bottom, so its ink
-    // lands at (11.5, 25), 10x7. Its detection width is
-    // the ink shrunk by 1 unit per side, like the pots.
+    // lands at (11.5, 25), 10x7..
     const CAN_INK = { x: 11.5, y: 25, w: 10, h: 7 };
-    const CAN_DETECT = 8;
 
     function getCanPos(can) {
       return { left: Number(can.dataset.canLeft) || 0, row: can.dataset.canRow || 'top' };
@@ -10362,30 +10346,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function canSpotFree(left, row, exceptCan) {
-      for (const c of cans) {
-        if (c === exceptCan) continue;
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < CAN_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (CAN_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CAN_DETECT + 4) / 2) return false;
-      }
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CAN_DETECT + 11) / 2) return false;
-      }
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CAN_DETECT + 1) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CAN_DETECT + 3) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CAN_DETECT + 5) / 2) return false;
-      }
-      return true;
+      return shelfSpotFree(CAN_INK, left, row, exceptCan);
     }
 
     // Resolve a can drop like a pot drop: the point itself
@@ -11043,10 +11004,8 @@ document.body.innerHTML = HG_MARKUP;
     // (ink 13x13 at (2,3), centre pin at (8,9)) shown at
     // x1, centred in the 32x32 box and flush with its
     // bottom, so its ink lands at (10, 19), 13x13, and
-    // the pin at (16, 25). Its detection width is the
-    // ink shrunk by 1 unit per side, like the pots.
+    // the pin at (16, 25).
     const CLOCK_INK = { x: 10, y: 19, w: 13, h: 13 };
-    const CLOCK_DETECT = 11;
 
     function getClockPos(clock) {
       return { left: Number(clock.dataset.clockLeft) || 0, row: clock.dataset.clockRow || 'top' };
@@ -11067,30 +11026,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function clockSpotFree(left, row, exceptClock) {
-      for (const c of clocks) {
-        if (c === exceptClock) continue;
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < CLOCK_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (CLOCK_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CLOCK_DETECT + 4) / 2) return false;
-      }
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CLOCK_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (CLOCK_DETECT + 1) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CLOCK_DETECT + 3) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CLOCK_DETECT + 5) / 2) return false;
-      }
-      return true;
+      return shelfSpotFree(CLOCK_INK, left, row, exceptClock);
     }
 
     // Resolve a clock drop like a can drop: the point
@@ -11456,11 +11392,8 @@ document.body.innerHTML = HG_MARKUP;
     // the garden bundle. His candle.png is a 16x16
     // sprite (ink 3x14 at (6,2)) shown at x1, centred in
     // the 32x32 box and flush with its bottom, so its
-    // ink lands at (14, 18), 3x14. Its detection width
-    // is the ink shrunk by 1 unit per side, like the
-    // pots.
+    // ink lands at (14, 18), 3x14..
     const CANDLE_INK = { x: 14, y: 18, w: 3, h: 14 };
-    const CANDLE_DETECT = 1;
 
     function getCandlePos(candle) {
       return { left: Number(candle.dataset.candleLeft) || 0, row: candle.dataset.candleRow || 'top' };
@@ -11476,30 +11409,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function candleSpotFree(left, row, exceptCandle) {
-      for (const c of candles) {
-        if (c === exceptCandle) continue;
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < CANDLE_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (CANDLE_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (CANDLE_DETECT + 4) / 2) return false;
-      }
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (CANDLE_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (CANDLE_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (CANDLE_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (CANDLE_DETECT + 5) / 2) return false;
-      }
-      return true;
+      return shelfSpotFree(CANDLE_INK, left, row, exceptCandle);
     }
 
     // Resolve a candle drop like a clock drop: the point
@@ -11840,11 +11750,8 @@ document.body.innerHTML = HG_MARKUP;
     // garden bundle. His candle-short.png is a 16x16
     // sprite (ink 5x11 at (5,5)) shown at x1, centred in
     // the 32x32 box and flush with its bottom, so its
-    // ink lands at (13, 21), 5x11. Its detection width
-    // is the ink shrunk by 1 unit per side, like the
-    // pots.
+    // ink lands at (13, 21), 5x11..
     const SHORT_CANDLE_INK = { x: 13, y: 21, w: 5, h: 11 };
-    const SHORT_CANDLE_DETECT = 3;
 
     function getShortCandlePos(shortCandle) {
       return { left: Number(shortCandle.dataset.shortCandleLeft) || 0, row: shortCandle.dataset.shortCandleRow || 'top' };
@@ -11860,30 +11767,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function shortCandleSpotFree(left, row, exceptShortCandle) {
-      for (const c of shortCandles) {
-        if (c === exceptShortCandle) continue;
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < SHORT_CANDLE_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (SHORT_CANDLE_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (SHORT_CANDLE_DETECT + 4) / 2) return false;
-      }
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (SHORT_CANDLE_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (SHORT_CANDLE_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (SHORT_CANDLE_DETECT + CANDLE_DETECT) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (SHORT_CANDLE_DETECT + 5) / 2) return false;
-      }
-      return true;
+      return shelfSpotFree(SHORT_CANDLE_INK, left, row, exceptShortCandle);
     }
 
     // Resolve a shortCandle drop like a clock drop: the point
@@ -12827,12 +12711,10 @@ document.body.innerHTML = HG_MARKUP;
     // (delete X included), blocks and is blocked by
     // everything else, and rides the garden bundle.
     // His lamp1.png is a 32x32 sprite (ink 14x19 at
-    // (9,13)) shown at x1. Its detection width is the
-    // ink shrunk by 1 unit per side, like the pots.
+    // (9,13)) shown at x1.
     // A cone of light falls downward from the bulb
     // (shelf only, in the background).
-    const LAMP_INK = { x: 19, y: 7, w: 5, h: 25 }; // his red box: x14-24, base going up
-    const LAMP_DETECT = 5;
+    const LAMP_INK = { x: 14, y: 7, w: 10, h: 25 }; // his red box: x14-24, base going up
 
     function getLampPos(lamp) {
       return { left: Number(lamp.dataset.lampLeft) || 0, row: lamp.dataset.lampRow || 'top' };
@@ -12848,33 +12730,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function lampSpotFree(left, row, exceptLamp) {
-      for (const c of lamps) {
-        if (c === exceptLamp) continue;
-        if (c.dataset.lampRow === row && Math.abs(Number(c.dataset.lampLeft) - left) < LAMP_DETECT) return false;
-      }
-      for (const p of pots) {
-        const s = getPotPos(p);
-        if (s.row === row && Math.abs(s.left - left) < (LAMP_DETECT + getPotDetectWidth(p)) / 2) return false;
-      }
-      for (const b of bins) {
-        if (b.dataset.binRow === row && Math.abs(Number(b.dataset.binLeft) - left) < (LAMP_DETECT + 4) / 2) return false;
-      }
-      for (const c of cans) {
-        if (c.dataset.canRow === row && Math.abs(Number(c.dataset.canLeft) - left) < (LAMP_DETECT + CAN_DETECT) / 2) return false;
-      }
-      for (const c of clocks) {
-        if (c.dataset.clockRow === row && Math.abs(Number(c.dataset.clockLeft) - left) < (LAMP_DETECT + CLOCK_DETECT) / 2) return false;
-      }
-      for (const c of candles) {
-        if (c.dataset.candleRow === row && Math.abs(Number(c.dataset.candleLeft) - left) < (LAMP_DETECT + CANDLE_DETECT) / 2) return false;
-      }
-      for (const c of shortCandles) {
-        if (c.dataset.shortCandleRow === row && Math.abs(Number(c.dataset.shortCandleLeft) - left) < (LAMP_DETECT + SHORT_CANDLE_DETECT) / 2) return false;
-      }
-      for (const l of lamps) {
-        if (l.dataset.lampRow === row && Math.abs(Number(l.dataset.lampLeft) - left) < (LAMP_DETECT + 5) / 2) return false;
-      }
-      return true;
+      return shelfSpotFree(lampBlockInk(exceptLamp), left, row, exceptLamp);
     }
 
     // Resolve a lamp drop like a clock drop: the point
@@ -12917,7 +12773,7 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getLampPos(lamp);
       const x = designX - pos.left;
       const y = designY - SLOT_ROW_TOP[pos.row];
-      const inkX = lamp.dataset.facing === 'right' ? 10 : LAMP_INK.x; // red box mirrored: x10-20
+      const inkX = lamp.dataset.facing === 'right' ? 8 : LAMP_INK.x; // red box mirrored: x10-20
       return x >= inkX && x <= inkX + LAMP_INK.w && y >= LAMP_INK.y && y <= LAMP_INK.y + LAMP_INK.h;
     }
 
