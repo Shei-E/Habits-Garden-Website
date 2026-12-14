@@ -3879,7 +3879,7 @@ body {
 }
 /* Shelves on the shelf (his word): a stackable shelf
    item like the clock. His shelfshelf.png is a 32x32
-   sprite (ink 28x20 at (2,12)) shown at x1. */
+   sprite (ink 28x7 at (2,25)) shown at x1. */
 .shelf-item {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3914,7 +3914,7 @@ body {
   left: calc(2px * var(--scale));
   bottom: calc(0px * var(--scale));
   width: calc(28px * var(--scale));
-  height: calc(20px * var(--scale));
+  height: calc(7px * var(--scale));
   outline: 2px dashed #e05656;
 }
 /* The lamp's light: a cone of transparent yellow
@@ -5505,7 +5505,7 @@ document.body.innerHTML = HG_MARKUP;
     }
     function updatePotZOrder(pot) {
       if (pot.dataset.underShelf) {
-        pot.style.zIndex = getPotPos(pot).row === 'top' ? '2' : '12';
+        pot.style.zIndex = getPotPos(pot).row === 'top' ? '4' : '14';
         return;
       }
       const tier = getPotTier(pot);
@@ -6144,12 +6144,10 @@ document.body.innerHTML = HG_MARKUP;
     // visible pixel — his rule for every draggable item (pots
     // measure pot + flower, bins their jar/flower ink, cans
     // their sprite ink). tallestTop is that pixel's stage top.
-    // The delete X's height offset for a drag: a rider's
-    // stack dy — except an item below a shelf, whose X
-    // appears as if it were on top of the shelf (his
-    // word), raised by the shelf's stack dy (-20).
+    // The delete X's height offset for a drag: a
+    // rider's stack dy. An item in front of a shelf
+    // stands at normal height, so no exception.
     function deleteXDy(state) {
-      if (state.wasUnderShelf) return SHELF_INK.y - 32;
       return state.wasStackDy || 0;
     }
 
@@ -9197,9 +9195,9 @@ document.body.innerHTML = HG_MARKUP;
         const p = getShelfPos(sh);
         const dy = Number(sh.dataset.stackDy) || 0;
         const top = SLOT_ROW_TOP[p.row] + dy;
-        box(p.left + 2, top + 12, 28, 3); // board
-        box(p.left + 6, top + 15, 2, 17); // legs
-        box(p.left + 24, top + 15, 2, 17);
+        box(p.left + 2, top + 25, 28, 3); // board
+        box(p.left + 5, top + 28, 3, 4); // legs
+        box(p.left + 24, top + 28, 3, 4);
       }
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
@@ -10180,7 +10178,7 @@ document.body.innerHTML = HG_MARKUP;
       bin.dataset.binRow = row;
       bin.style.left = `calc(${left}px * var(--scale))`;
       bin.style.top = `calc(${SLOT_ROW_TOP[row] - 16 + (Number(bin.dataset.stackDy) || 0)}px * var(--scale))`;
-      bin.style.zIndex = bin.dataset.underShelf ? (row === 'top' ? '2' : '12') : (row === 'top' ? '3' : '13');
+      bin.style.zIndex = bin.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
     }
 
     // The first free designed slot (top row left to right, then
@@ -10530,7 +10528,7 @@ document.body.innerHTML = HG_MARKUP;
       can.dataset.canRow = row;
       can.style.left = `calc(${left}px * var(--scale))`;
       can.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(can.dataset.stackDy) || 0)}px * var(--scale))`;
-      can.style.zIndex = can.dataset.underShelf ? (row === 'top' ? '2' : '12') : (row === 'top' ? '3' : '13');
+      can.style.zIndex = can.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
     }
 
     function canSpotFree(left, row, exceptCan) {
@@ -11213,7 +11211,7 @@ document.body.innerHTML = HG_MARKUP;
       clock.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(clock.dataset.stackDy) || 0)}px * var(--scale))`;
       clock.style.zIndex = clock.dataset.stackedOn
         ? (row === 'top' ? '4' : '14')
-        : clock.dataset.underShelf ? (row === 'top' ? '2' : '12')
+        : clock.dataset.underShelf ? (row === 'top' ? '4' : '14')
         : (row === 'top' ? '3' : '13');
       // A rider stacked on top rides along at its
       // slide offset (his word).
@@ -11619,7 +11617,7 @@ document.body.innerHTML = HG_MARKUP;
       candle.dataset.candleRow = row;
       candle.style.left = `calc(${left}px * var(--scale))`;
       candle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(candle.dataset.stackDy) || 0)}px * var(--scale))`;
-      candle.style.zIndex = candle.dataset.underShelf ? (row === 'top' ? '2' : '12') : (row === 'top' ? '3' : '13');
+      candle.style.zIndex = candle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeCandleGlow(candle, left, row, 18);
     }
 
@@ -11984,7 +11982,7 @@ document.body.innerHTML = HG_MARKUP;
       shortCandle.dataset.shortCandleRow = row;
       shortCandle.style.left = `calc(${left}px * var(--scale))`;
       shortCandle.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(shortCandle.dataset.stackDy) || 0)}px * var(--scale))`;
-      shortCandle.style.zIndex = shortCandle.dataset.underShelf ? (row === 'top' ? '2' : '12') : (row === 'top' ? '3' : '13');
+      shortCandle.style.zIndex = shortCandle.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeCandleGlow(shortCandle, left, row, 21);
     }
 
@@ -12960,7 +12958,7 @@ document.body.innerHTML = HG_MARKUP;
       lamp.dataset.lampRow = row;
       lamp.style.left = `calc(${left}px * var(--scale))`;
       lamp.style.top = `calc(${SLOT_ROW_TOP[row] + (Number(lamp.dataset.stackDy) || 0)}px * var(--scale))`;
-      lamp.style.zIndex = lamp.dataset.underShelf ? (row === 'top' ? '2' : '12') : (row === 'top' ? '3' : '13');
+      lamp.style.zIndex = lamp.dataset.underShelf ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       placeLampGlow(lamp, left, row);
     }
 
@@ -13317,9 +13315,9 @@ document.body.innerHTML = HG_MARKUP;
     // clock, minus the function — a plain click does
     // nothing — and stackable like the clock: items
     // dropped on it sit on top and slide along it. His
-    // shelfshelf.png is a 32x32 sprite (ink 28x20 at
-    // (2,12)) shown at x1.
-    const SHELF_INK = { x: 2, y: 12, w: 28, h: 20 };
+    // shelfshelf.png is a 32x32 sprite (ink 28x7 at
+    // (2,25)) shown at x1.
+    const SHELF_INK = { x: 2, y: 25, w: 28, h: 7 };
 
     function getShelfPos(shelf) {
       return { left: Number(shelf.dataset.shelfLeft) || 0, row: shelf.dataset.shelfRow || 'top' };
@@ -13388,11 +13386,11 @@ document.body.innerHTML = HG_MARKUP;
       const pos = getShelfPos(shelf);
       const x = designX - pos.left;
       const y = designY - (SLOT_ROW_TOP[pos.row] + (Number(shelf.dataset.stackDy) || 0));
-      // Board (y12-14) and legs (x5-7, x24-26) only:
-      // the hollow under-space lets presses through to
-      // whatever stands below the shelf.
-      if (y >= 12 && y <= 15) return x >= 2 && x <= 30;
-      return y > 15 && y <= 32 && ((x >= 5 && x <= 8) || (x >= 24 && x <= 27));
+      // Board (y25-27) and legs (x5-7, x24-26) only:
+      // presses elsewhere fall through to whatever
+      // stands in front of the shelf.
+      if (y >= 25 && y <= 28) return x >= 2 && x <= 30;
+      return y > 28 && y <= 32 && ((x >= 5 && x <= 8) || (x >= 24 && x <= 27));
     }
 
     // The topmost shelf whose artwork contains the
@@ -13876,22 +13874,23 @@ document.body.innerHTML = HG_MARKUP;
     // tryStackOnCarrier; stackDy alone carries the
     // raised rendering, and the drop reads the snapped
     // left, so it lands stacked at that offset.
-    // Below a shelf (his word): the board is y12-14,
-    // legs x6-7 / x24-25, so the hollow under-space
-    // is x8-24. An item stands below when at least
-    // half its hitbox is over that space, on the
+    // In front of a shelf (his word): the shelf is
+    // short now (board y25-27), so an item stands in
+    // front of it when at least half its hitbox is
+    // over the shelf's footprint (x2-30), on the
     // shelf's row — it keeps its normal height,
-    // renders behind the board, and neither blocks
-    // nor is blocked by its shelf (other items block
-    // it as usual, so several fit side by side).
-    const UNDER_SPACE = { x: 8, w: 16 };
+    // renders in front of the shelf, and neither
+    // blocks nor is blocked by its shelf (other
+    // items block it as usual, so several fit side
+    // by side). Internal field stays underShelf.
+    const FRONT_SPACE = { x: 2, w: 28 };
     function underQualifies(el, left, row, shelf) {
       if (el.classList.contains('shelf-item')) return false;
       const sp = getShelfPos(shelf);
       if (sp.row !== row || shelf.dataset.stackedOn) return false;
       const ri = riderInk(el);
-      const overlap = Math.min(left + ri.x + ri.w, sp.left + UNDER_SPACE.x + UNDER_SPACE.w)
-        - Math.max(left + ri.x, sp.left + UNDER_SPACE.x);
+      const overlap = Math.min(left + ri.x + ri.w, sp.left + FRONT_SPACE.x + FRONT_SPACE.w)
+        - Math.max(left + ri.x, sp.left + FRONT_SPACE.x);
       return overlap * 2 >= ri.w;
     }
     function underItemsOf(shelf) {
@@ -13911,7 +13910,7 @@ document.body.innerHTML = HG_MARKUP;
     }
     // Keep under-state true to position however the
     // item moved (arrows, undo, group): slid out from
-    // under its shelf, it is just a normal item again.
+    // in front of its shelf, it is just a normal item.
     function validateUnder(el, left, row) {
       if (!el.dataset.underShelf) return;
       const shelf = shelfs.find(sh => sh.dataset.shelfId === el.dataset.underShelf);
@@ -13920,11 +13919,11 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
     function applyUnderZ(el, row) {
-      if (el.dataset.underShelf) el.style.zIndex = row === 'top' ? '2' : '12';
+      if (el.dataset.underShelf) el.style.zIndex = row === 'top' ? '4' : '14';
     }
-    // A shelf landing over items puts them below it
-    // (his description), so its drop is free when every
-    // item it overlaps can stand in the under-space —
+    // A shelf landing over items puts them in front
+    // of it (his description), so its drop is free
+    // when every item it overlaps can stand in front —
     // otherwise the 28-wide shelf could never land on
     // a row that already has plants on it.
     function shelfDropFree(left, row, shelf) {
@@ -13941,8 +13940,8 @@ document.body.innerHTML = HG_MARKUP;
           const overlap = a0 < pos.left + ri.x + ri.w - 1
             && pos.left + ri.x + 1 < a1;
           if (!overlap) continue;
-          const underOverlap = Math.min(pos.left + ri.x + ri.w, left + UNDER_SPACE.x + UNDER_SPACE.w)
-            - Math.max(pos.left + ri.x, left + UNDER_SPACE.x);
+          const underOverlap = Math.min(pos.left + ri.x + ri.w, left + FRONT_SPACE.x + FRONT_SPACE.w)
+            - Math.max(pos.left + ri.x, left + FRONT_SPACE.x);
           const canGoUnder = !el.classList.contains('shelf-item')
             && underOverlap * 2 >= ri.w
             && (!el.dataset.underShelf || el.dataset.underShelf === shelf.dataset.shelfId);
@@ -13951,8 +13950,8 @@ document.body.innerHTML = HG_MARKUP;
       }
       return true;
     }
-    // After a shelf lands, the items under its board
-    // become its under-items.
+    // After a shelf lands, the items in front of it
+    // become its front-items.
     function adoptUnderItems(shelf) {
       const sp = getShelfPos(shelf);
       for (const list of shelfLists()) {
@@ -13966,13 +13965,13 @@ document.body.innerHTML = HG_MARKUP;
         }
       }
     }
-    // The shelf this item could stand below at this
-    // spot, given the pointer is in the under-space
-    // (below the board) — pointer height is how top
-    // vs below is chosen while dragging.
+    // The shelf this item could stand in front of at
+    // this spot, given the pointer is below the board
+    // top — pointer height is how top vs front is
+    // chosen while dragging.
     function underSnapShelf(el, left, row, pointerY) {
       if (pointerY === undefined || el.classList.contains('shelf-item')) return null;
-      if (pointerY < SLOT_ROW_TOP[row] + 15) return null;
+      if (pointerY < SLOT_ROW_TOP[row] + SHELF_INK.y) return null;
       for (const shelf of shelfs) {
         if (underQualifies(el, left, row, shelf)) return shelf;
       }
@@ -13981,16 +13980,16 @@ document.body.innerHTML = HG_MARKUP;
     function applyDragStackSnap(el, left, row, setPos, spotFree, pointerY) {
       const own = el.dataset.stackedOn ? carrierById(el.dataset.stackedOn) : null;
       const under = underSnapShelf(el, left, row, pointerY);
-      // A rider dragged down below its own shelf's board
-      // goes under that shelf (his report): pointer height
-      // chooses top vs below even for the item already on
+      // A rider dragged down past its own shelf's board
+      // goes in front of that shelf: pointer height
+      // chooses top vs front even for the item already on
       // top, so unstack it and let the below branch take
       // over. (A rider on some other carrier keeps
       // sliding on that carrier instead.)
       if (under && (!own || under === own)) {
         if (own) unstackItem(el);
         // Tentative until drop; spotFree exempts this
-        // shelf, so a clear under-space shows unblocked.
+        // shelf, so a clear front space shows unblocked.
         el.dataset.underShelf = carrierId(under);
         delete el.dataset.stackDy;
         setPos(el, left, row);
@@ -14430,19 +14429,19 @@ document.body.innerHTML = HG_MARKUP;
         if (item.kind === 'clock' || item.kind === 'shelf') liftRiderChain(item.el);
       }
     }
-    // Could el stand below this shelf at the given
-    // hypothetical spots? The group version of
+    // Could el stand in front of this shelf at the
+    // given hypothetical spots? The group version of
     // underQualifies / shelfDropFree's canGoUnder: at
-    // least half the item's hitbox over the under-space,
-    // the shelf itself not stacked, and the item not
-    // already below a different shelf.
+    // least half the item's hitbox over the shelf's
+    // footprint, the shelf itself not stacked, and
+    // the item not already in front of another shelf.
     function groupCanGoUnder(el, left, shelf, shelfLeft) {
       if (!shelf || shelf.dataset.stackedOn) return false;
       if (el.classList.contains('shelf-item')) return false;
       if (el.dataset.underShelf && el.dataset.underShelf !== shelf.dataset.shelfId) return false;
       const ri = riderInk(el);
-      const overlap = Math.min(left + ri.x + ri.w, shelfLeft + UNDER_SPACE.x + UNDER_SPACE.w)
-        - Math.max(left + ri.x, shelfLeft + UNDER_SPACE.x);
+      const overlap = Math.min(left + ri.x + ri.w, shelfLeft + FRONT_SPACE.x + FRONT_SPACE.w)
+        - Math.max(left + ri.x, shelfLeft + FRONT_SPACE.x);
       return overlap * 2 >= ri.w;
     }
     // Blocking at a hypothetical group delta: each shelf
@@ -14453,10 +14452,10 @@ document.body.innerHTML = HG_MARKUP;
     // riders block nothing, as on the shelf. Below-shelf
     // placement works like single drags, both ways (his
     // word): a group shelf landing over an item that
-    // can stand in its under-space adopts it below
+    // can stand in front of it adopts it in front
     // instead of blocking, and a group item dragged
-    // into the hollow under an unselected shelf stands
-    // below it instead of blocking.
+    // in front of an unselected shelf stands there
+    // instead of blocking.
     function groupBlockedAt(state, dx, dy, rowDelta) {
       const inGroup = new Set(state.items.map(it => it.el));
       const others = marqueeAllItems().filter(it =>
@@ -14572,11 +14571,11 @@ document.body.innerHTML = HG_MARKUP;
       }
       refreshMarqueeSelectionVisual(true);
     }
-    // After a group drop lands, below-shelf placement
-    // settles like a single drop: each group shelf
-    // adopts the items under its board, and each group
-    // item standing in an unselected shelf's hollow
-    // becomes that shelf's under-item.
+    // After a group drop lands, front-of-shelf
+    // placement settles like a single drop: each group
+    // shelf adopts the items in front of it, and each
+    // group item standing in front of an unselected
+    // shelf becomes that shelf's front-item.
     function groupAdoptUnder(state) {
       for (const item of state.items) {
         if (item.kind === 'shelf') adoptUnderItems(item.el);
@@ -14617,8 +14616,8 @@ document.body.innerHTML = HG_MARKUP;
         if (item.wasUnderShelf) applyUnderZ(item.el, item.orig.row);
       }
       // The shelf is back where it started: items that
-      // were below it (cleared when the drag began) are
-      // below it again.
+      // were in front of it (cleared when the drag
+      // began) are in front of it again.
       for (const item of state.items) {
         if (item.kind === 'shelf') adoptUnderItems(item.el);
       }
@@ -15170,7 +15169,7 @@ document.body.innerHTML = HG_MARKUP;
       banner: 'A triangle banner.',
       hanging: 'A hanging plant.',
       lamp: 'A lamp.',
-      shelf: 'A shelf. Items can be placed on top or below the shelf.',
+      shelf: 'A shelf. Items can be placed on top or in front of the shelf.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
