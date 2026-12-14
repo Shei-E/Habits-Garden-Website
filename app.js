@@ -14430,12 +14430,33 @@ document.body.innerHTML = HG_MARKUP;
         if (item.kind === 'clock' || item.kind === 'shelf') liftRiderChain(item.el);
       }
     }
+    // Could el stand below this shelf at the given
+    // hypothetical spots? The group version of
+    // underQualifies / shelfDropFree's canGoUnder: at
+    // least half the item's hitbox over the under-space,
+    // the shelf itself not stacked, and the item not
+    // already below a different shelf.
+    function groupCanGoUnder(el, left, shelf, shelfLeft) {
+      if (!shelf || shelf.dataset.stackedOn) return false;
+      if (el.classList.contains('shelf-item')) return false;
+      if (el.dataset.underShelf && el.dataset.underShelf !== shelf.dataset.shelfId) return false;
+      const ri = riderInk(el);
+      const overlap = Math.min(left + ri.x + ri.w, shelfLeft + UNDER_SPACE.x + UNDER_SPACE.w)
+        - Math.max(left + ri.x, shelfLeft + UNDER_SPACE.x);
+      return overlap * 2 >= ri.w;
+    }
     // Blocking at a hypothetical group delta: each shelf
     // member's hitbox interval (shrunk 1 per side, the
     // shelfSpotFree convention) against every shelf item
     // outside the group. Group members keep their
     // relative spots, so they never block each other;
-    // riders block nothing, as on the shelf.
+    // riders block nothing, as on the shelf. Below-shelf
+    // placement works like single drags, both ways (his
+    // word): a group shelf landing over an item that
+    // can stand in its under-space adopts it below
+    // instead of blocking, and a group item dragged
+    // into the hollow under an unselected shelf stands
+    // below it instead of blocking.
     function groupBlockedAt(state, dx, dy, rowDelta) {
       const inGroup = new Set(state.items.map(it => it.el));
       const others = marqueeAllItems().filter(it =>
@@ -14454,7 +14475,13 @@ document.body.innerHTML = HG_MARKUP;
           const op = marqueePosOf(other.kind, other.el);
           if (op.row !== pos.row) continue;
           const oi = marqueeInkOffset(other.kind, other.el);
-          if (a0 < op.left + oi.x + oi.w - 1 && op.left + oi.x + 1 < a1) return true;
+          if (a0 < op.left + oi.x + oi.w - 1 && op.left + oi.x + 1 < a1) {
+            if (item.kind === 'shelf'
+              && groupCanGoUnder(other.el, op.left, item.el, pos.left)) continue;
+            if (other.kind === 'shelf'
+              && groupCanGoUnder(item.el, pos.left, other.el, op.left)) continue;
+            return true;
+          }
         }
       }
       return false;
@@ -14545,6 +14572,31 @@ document.body.innerHTML = HG_MARKUP;
       }
       refreshMarqueeSelectionVisual(true);
     }
+    // After a group drop lands, below-shelf placement
+    // settles like a single drop: each group shelf
+    // adopts the items under its board, and each group
+    // item standing in an unselected shelf's hollow
+    // becomes that shelf's under-item.
+    function groupAdoptUnder(state) {
+      for (const item of state.items) {
+        if (item.kind === 'shelf') adoptUnderItems(item.el);
+      }
+      const inGroup = new Set(state.items.map(it => it.el));
+      for (const item of state.items) {
+        if (marqueeIsWall(item.kind) || item.kind === 'shelf'
+          || groupCarriedRider(state, item)) continue;
+        if (item.el.dataset.underShelf || item.el.dataset.stackedOn) continue;
+        const pos = marqueePosOf(item.kind, item.el);
+        for (const shelf of shelfs) {
+          if (inGroup.has(shelf)) continue;
+          if (underQualifies(item.el, pos.left, pos.row, shelf)) {
+            item.el.dataset.underShelf = carrierId(shelf);
+            applyUnderZ(item.el, pos.row);
+            break;
+          }
+        }
+      }
+    }
     function restoreGroupOrigin(state) {
       const ordered = [...state.items].sort((a, b) =>
         ((a.kind === 'clock' || a.kind === 'shelf') ? 0 : 1)
@@ -14563,6 +14615,12 @@ document.body.innerHTML = HG_MARKUP;
         if (item.wasUnderShelf) item.el.dataset.underShelf = item.wasUnderShelf;
         marqueeSetPos(item.kind, item.el, item.orig);
         if (item.wasUnderShelf) applyUnderZ(item.el, item.orig.row);
+      }
+      // The shelf is back where it started: items that
+      // were below it (cleared when the drag began) are
+      // below it again.
+      for (const item of state.items) {
+        if (item.kind === 'shelf') adoptUnderItems(item.el);
       }
     }
     function endGroupDrag(e, cancelled) {
@@ -14614,6 +14672,7 @@ document.body.innerHTML = HG_MARKUP;
           restoreGroupOrigin(state);
         } else {
           applyGroupPositions(state, chosen, state.dy, state.rowDelta);
+          groupAdoptUnder(state);
           recordGroupMove(state);
           if (state.items.some(it => it.kind === 'pot')) {
             noteFirstPotMoved();
