@@ -3307,6 +3307,26 @@ body {
   z-index: 65;
   pointer-events: none;
 }
+/* Resize handles on a lone marquee-selected shelf
+   (his word): drag an edge or corner to stretch it. */
+.marquee-resize-handle {
+  position: absolute;
+  width: calc(5px * var(--scale));
+  height: calc(5px * var(--scale));
+  background: #fff;
+  border: calc(1px * var(--scale)) solid #8b7367;
+  box-sizing: border-box;
+  z-index: 67;
+  touch-action: none;
+}
+.marquee-resize-handle[data-handle="n"],
+.marquee-resize-handle[data-handle="s"] { cursor: ns-resize; }
+.marquee-resize-handle[data-handle="e"],
+.marquee-resize-handle[data-handle="w"] { cursor: ew-resize; }
+.marquee-resize-handle[data-handle="nw"],
+.marquee-resize-handle[data-handle="se"] { cursor: nwse-resize; }
+.marquee-resize-handle[data-handle="ne"],
+.marquee-resize-handle[data-handle="sw"] { cursor: nesw-resize; }
 .bf-point {
   position: absolute;
   width: calc(3px * var(--scale));
@@ -3895,18 +3915,19 @@ body {
   left: calc(11px * var(--scale));
 }
 /* Shelves on the shelf (his word): a stackable shelf
-   item like the clock. His shelfshelf.png is a 32x32
-   sprite (ink 28x7 at (2,25)) shown at x1. */
+   item like the clock. His shelfshelf.png is a 48x32
+   sprite (ink 39x7 at (4,25)) shown at x1; its size
+   is adjustable (see shelfW/shelfH). */
 .shelf-item {
   position: absolute;
-  width: calc(32px * var(--scale));
+  width: calc(48px * var(--scale));
   height: calc(32px * var(--scale));
   padding: 0;
   border: 0;
   background-color: transparent;
   background-image: url("assets/shelfshelf.png");
   background-position: bottom center;
-  background-size: calc(32px * var(--scale));
+  background-size: calc(48px * var(--scale)) calc(32px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
   image-rendering: -moz-crisp-edges;
@@ -3928,21 +3949,23 @@ body {
 .shelf-item.is-dragging.is-blocked::after {
   content: "";
   position: absolute;
-  left: calc(2px * var(--scale));
+  left: calc(var(--shelf-ink-x, 4px) * var(--scale));
   bottom: calc(0px * var(--scale));
-  width: calc(28px * var(--scale));
-  height: calc(7px * var(--scale));
+  width: calc(var(--shelf-ink-w, 39px) * var(--scale));
+  height: calc(var(--shelf-ink-h, 7px) * var(--scale));
   outline: 2px dashed #e05656;
 }
 /* The taller second shelf (his shelfshelf2.png, ink
    20x14 at (6,18)). */
 .shelf-item.is-variant2 {
+  width: calc(32px * var(--scale));
   background-image: url("assets/shelfshelf2.png");
+  background-size: calc(32px * var(--scale)) calc(32px * var(--scale));
 }
 .shelf-item.is-variant2.is-dragging.is-blocked::after {
-  left: calc(6px * var(--scale));
-  width: calc(20px * var(--scale));
-  height: calc(14px * var(--scale));
+  left: calc(var(--shelf-ink-x, 6px) * var(--scale));
+  width: calc(var(--shelf-ink-w, 20px) * var(--scale));
+  height: calc(var(--shelf-ink-h, 14px) * var(--scale));
 }
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
@@ -6047,13 +6070,15 @@ document.body.innerHTML = HG_MARKUP;
     let marqueeOverlayEls = [];
     let marqueeState = null;
     let groupDragState = null;
+    let shelfResizeState = null;
 
     // Ctrl+Z undoes a move (his word): every finished drag
     // that changed an item's spot is remembered, and each
     // press puts the last one back where it started.
     const moveUndoStack = [];
     function recordMove(kind, el, from, to) {
-      if (from.left === to.left && from.row === to.row && from.top === to.top) return;
+      if (from.left === to.left && from.row === to.row && from.top === to.top
+        && from.w === to.w && from.h === to.h) return;
       moveUndoStack.push({ kind, el, from: { ...from } });
       if (moveUndoStack.length > 10) moveUndoStack.shift(); // keep the last 10 moves (his word)
     }
@@ -6090,7 +6115,10 @@ document.body.innerHTML = HG_MARKUP;
         else if (m.kind === 'candle') setCandlePos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'shortCandle') setShortCandlePos(m.el, m.from.left, m.from.row);
         else if (m.kind === 'lamp') setLampPos(m.el, m.from.left, m.from.row);
-        else if (m.kind === 'shelf') setShelfPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'shelf') {
+          if (m.from.w) applyShelfSize(m.el, m.from.left, m.from.w, m.from.h);
+          else setShelfPos(m.el, m.from.left, m.from.row);
+        }
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
         refreshMarqueeSelectionVisual();
@@ -6193,15 +6221,16 @@ document.body.innerHTML = HG_MARKUP;
     function deleteXDy(state) {
       if (state.wasUnderShelf) {
         const sh = shelfs.find(s => s.dataset.shelfId === state.wasUnderShelf);
-        return shelfInk(sh).y - 32;
+        return sh ? shelfInk(sh).y - shelfH(sh) : SHELF_INK.y - 32;
       }
       return state.wasStackDy || 0;
     }
 
-    function deleteXBox(pos, tallestTop) {
+    function deleteXBox(pos, tallestTop, centerLeft) {
       const inkBottom = (DELETE_X_SIZE - DELETE_X_INK) / 2 + DELETE_X_INK;
       return {
-        left: pos.left + POT_SIZE / 2 - DELETE_X_SIZE / 2,
+        left: (centerLeft !== undefined ? centerLeft : pos.left + POT_SIZE / 2)
+          - DELETE_X_SIZE / 2,
         top: tallestTop - 8 - inkBottom,
       };
     }
@@ -9241,15 +9270,17 @@ document.body.innerHTML = HG_MARKUP;
       for (const sh of shelfs) {
         const p = getShelfPos(sh);
         const dy = effectiveStackDy(sh);
-        const top = SLOT_ROW_TOP[p.row] + dy;
+        const top = SLOT_ROW_TOP[p.row] + dy + 32 - shelfH(sh);
+        const sx = shelfW(sh) / shelfBaseW(sh);
+        const sy = shelfH(sh) / 32;
         if (sh.dataset.shelfVariant === '2') {
-          box(p.left + 6, top + 18, 20, 3); // board
-          box(p.left + 9, top + 21, 3, 11); // legs
-          box(p.left + 20, top + 21, 3, 11);
+          box(p.left + 6 * sx, top + 18 * sy, 20 * sx, 3 * sy); // board
+          box(p.left + 9 * sx, top + 21 * sy, 3 * sx, 11 * sy); // legs
+          box(p.left + 20 * sx, top + 21 * sy, 3 * sx, 11 * sy);
         } else {
-          box(p.left + 2, top + 25, 28, 3); // board
-          box(p.left + 5, top + 28, 3, 4); // legs
-          box(p.left + 24, top + 28, 3, 4);
+          box(p.left + 4 * sx, top + 25 * sy, 39 * sx, 3 * sy); // board
+          box(p.left + 7 * sx, top + 28 * sy, 3 * sx, 4 * sy); // legs
+          box(p.left + 37 * sx, top + 28 * sy, 3 * sx, 4 * sy);
         }
       }
       for (const lamp of lamps) {
@@ -9847,6 +9878,8 @@ document.body.innerHTML = HG_MARKUP;
           row: shelf.dataset.shelfRow,
           ...stackEntryFields(shelf),
           ...(shelf.dataset.shelfVariant === '2' ? { variant: 2 } : {}),
+          ...(shelfW(shelf) !== shelfBaseW(shelf) ? { shelfW: shelfW(shelf) } : {}),
+          ...(shelfH(shelf) !== 32 ? { shelfH: shelfH(shelf) } : {}),
         });
       }
       // And banners, after the shelves.
@@ -10124,6 +10157,11 @@ document.body.innerHTML = HG_MARKUP;
       while (shelfs.length) removeShelf(shelfs[shelfs.length - 1]);
       for (const se of shelfEntries) {
         const el = createShelf(se.left, se.row, se.variant === 2 ? '2' : undefined);
+        if (el && (se.shelfW || se.shelfH)) {
+          el.dataset.shelfW = String(clampShelfW(se.shelfW));
+          el.dataset.shelfH = String(clampShelfH(se.shelfH));
+          setShelfPos(el, se.left, se.row);
+        }
         if (el && se.stackedOn !== undefined) pendingStacks.push([el, 'clock', se.stackedOn, se.stackDx]);
         if (el && se.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', se.stackedOnShelf, se.stackDx]);
         if (se.underShelf !== undefined) pendingUnders.push([el, se.underShelf]);
@@ -13368,12 +13406,50 @@ document.body.innerHTML = HG_MARKUP;
     // clock, minus the function — a plain click does
     // nothing — and stackable like the clock: items
     // dropped on it sit on top and slide along it. His
-    // shelfshelf.png is a 32x32 sprite (ink 28x7 at
-    // (2,25)) shown at x1.
-    const SHELF_INK = { x: 2, y: 25, w: 28, h: 7 };
+    // shelfshelf.png is a 48x32 sprite (ink 39x7 at
+    // (4,25)) shown at x1.
+    const SHELF_INK = { x: 4, y: 25, w: 39, h: 7 };
     const SHELF2_INK = { x: 6, y: 18, w: 20, h: 14 };
+    // A shelf's size is adjustable (his word): marquee-
+    // select one shelf alone and drag its edges. The
+    // box stretches from the 32x32 sprite (board and
+    // legs scale with it), anchored at the row's
+    // bottom, so a taller shelf's board rises and its
+    // riders rise with it. Size persists in the bundle
+    // (shelfW/shelfH, absent = 32).
+    const SHELF_MIN_W = 16;
+    const SHELF_MAX_W = 96;
+    const SHELF_MIN_H = 16;
+    const SHELF_MAX_H = 96;
+    function clampShelfW(w, fallback) {
+      return Math.max(SHELF_MIN_W, Math.min(SHELF_MAX_W, Math.round(Number(w) || fallback || 32)));
+    }
+    // The sprite's natural width: shelf1 is 48 wide,
+    // shelf2 32. An unresized shelf is that wide.
+    function shelfBaseW(shelf) {
+      return shelf && shelf.dataset.shelfVariant === '2' ? 32 : 48;
+    }
+    function clampShelfH(h) {
+      return Math.max(SHELF_MIN_H, Math.min(SHELF_MAX_H, Math.round(Number(h) || 32)));
+    }
+    function shelfW(shelf) { return clampShelfW(shelf && shelf.dataset.shelfW, shelfBaseW(shelf)); }
+    function shelfH(shelf) { return clampShelfH(shelf && shelf.dataset.shelfH); }
+    // The widest left a shelf may take: its box's right
+    // edge stays on the shelf (215 = 183 + 32).
+    function shelfMaxLeft(shelf) { return 215 - shelfW(shelf); }
     function shelfInk(shelf) {
-      return shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK;
+      const base = shelf && shelf.dataset.shelfVariant === '2' ? SHELF2_INK : SHELF_INK;
+      if (!shelf) return base;
+      const sx = shelfW(shelf) / shelfBaseW(shelf);
+      const sy = shelfH(shelf) / 32;
+      if (sx === 1 && sy === 1) return base;
+      return { x: base.x * sx, y: base.y * sy, w: base.w * sx, h: base.h * sy };
+    }
+    // A rider's stack dy on this carrier: its box
+    // bottom rests on the board top.
+    function carrierStackDy(carrier) {
+      const boxH = carrier.classList.contains('clock') ? 32 : shelfH(carrier);
+      return carrierInk(carrier).y - boxH;
     }
 
     function getShelfPos(shelf) {
@@ -13385,8 +13461,16 @@ document.body.innerHTML = HG_MARKUP;
       shelf.dataset.shelfRow = row;
       syncStackDx(shelf, left);
       validateUnder(shelf, left, row);
+      const ink = shelfInk(shelf);
+      shelf.style.width = `calc(${shelfW(shelf)}px * var(--scale))`;
+      shelf.style.height = `calc(${shelfH(shelf)}px * var(--scale))`;
+      shelf.style.backgroundSize =
+        `calc(${shelfW(shelf)}px * var(--scale)) calc(${shelfH(shelf)}px * var(--scale))`;
+      shelf.style.setProperty('--shelf-ink-x', ink.x + 'px');
+      shelf.style.setProperty('--shelf-ink-w', ink.w + 'px');
+      shelf.style.setProperty('--shelf-ink-h', ink.h + 'px');
       shelf.style.left = `calc(${left}px * var(--scale))`;
-      shelf.style.top = `calc(${SLOT_ROW_TOP[row] + effectiveStackDy(shelf)}px * var(--scale))`;
+      shelf.style.top = `calc(${SLOT_ROW_TOP[row] + 32 - shelfH(shelf) + effectiveStackDy(shelf)}px * var(--scale))`;
       shelf.style.zIndex = (shelf.dataset.stackedOn || shelf.dataset.underShelf)
         ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
       // Riders stacked on top ride along at their
@@ -13406,7 +13490,7 @@ document.body.innerHTML = HG_MARKUP;
     // itself if free, else the nearest free spot on the
     // row, else null (row full — the shelf snaps back).
     function resolveShelfDrop(left, row, shelf) {
-      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
+      const lo = Math.max(POT_MIN_LEFT, Math.min(shelfMaxLeft(shelf), Math.round(left)));
       if (shelfDropFree(lo, row, shelf)) return { left: lo, row };
       for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
         if (lo - d >= POT_MIN_LEFT && shelfDropFree(lo - d, row, shelf)) return { left: lo - d, row };
@@ -13441,16 +13525,19 @@ document.body.innerHTML = HG_MARKUP;
     // take the press.
     function pointInShelfInk(shelf, designX, designY) {
       const pos = getShelfPos(shelf);
-      const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] + effectiveStackDy(shelf));
+      // Test in unscaled sprite coordinates, so the
+      // board/legs tests below hold at any size.
+      const x = (designX - pos.left) * shelfBaseW(shelf) / shelfW(shelf);
+      const y = (designY - (SLOT_ROW_TOP[pos.row] + 32 - shelfH(shelf)
+        + effectiveStackDy(shelf))) * 32 / shelfH(shelf);
       // Board and legs only: presses elsewhere fall
       // through to whatever stands in front of the shelf.
       if (shelf.dataset.shelfVariant === '2') {
         if (y >= 18 && y <= 21) return x >= 6 && x <= 26;
         return y > 21 && y <= 32 && ((x >= 9 && x <= 12) || (x >= 20 && x <= 23));
       }
-      if (y >= 25 && y <= 28) return x >= 2 && x <= 30;
-      return y > 28 && y <= 32 && ((x >= 5 && x <= 8) || (x >= 24 && x <= 27));
+      if (y >= 25 && y <= 28) return x >= 4 && x <= 43;
+      return y > 28 && y <= 32 && ((x >= 7 && x <= 10) || (x >= 37 && x <= 40));
     }
 
     // The topmost shelf whose artwork contains the
@@ -13598,7 +13685,7 @@ document.body.innerHTML = HG_MARKUP;
         // Same rule as the pots: no delete marker during
         // the intro tutorial.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + shelfInk(shelf).y);
+          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + 32 - shelfH(shelf) + deleteXDy(shelfDragState) + shelfInk(shelf).y, orig.left + shelfW(shelf) / 2);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13606,14 +13693,14 @@ document.body.innerHTML = HG_MARKUP;
         }
       }
       e.preventDefault();
-      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
+      const left = Math.max(POT_MIN_LEFT, Math.min(shelfMaxLeft(shelf), Math.round(orig.left + dx)));
       const row = dragRow(getShelfPos(shelf).row, shelfDragState.startDesignY + dy);
       // Slides along / snaps onto a carrier like any
       // rider; its own rider stays glued on top.
       applyDragStackSnap(shelf, left, row, setShelfPos, shelfDropFree, shelfDragState.startDesignY + dy);
       liftRiderChain(shelf);
       if (shelfDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(shelfDragState) + shelfInk(shelf).y);
+        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + 32 - shelfH(shelf) + deleteXDy(shelfDragState) + shelfInk(shelf).y, orig.left + shelfW(shelf) / 2);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = shelfDragState.startDesignX + dx;
         const py = shelfDragState.startDesignY + dy;
@@ -13723,7 +13810,7 @@ document.body.innerHTML = HG_MARKUP;
         let left = pos.left;
         let row = pos.row;
         if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
-        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
+        if (e.key === 'ArrowRight') left = Math.min(shelfMaxLeft(shelf), pos.left + step);
         if (e.key === 'ArrowUp') row = 'top';
         if (e.key === 'ArrowDown') row = 'bottom';
         if (left === pos.left && row === pos.row) return;
@@ -13752,7 +13839,8 @@ document.body.innerHTML = HG_MARKUP;
     // ends whichever drag is active; the element's own
     // handler running first makes this a no-op.
     function endAnyDrag(e, cancelled) {
-      if (groupDragState) endGroupDrag(e, cancelled);
+      if (shelfResizeState) endShelfResize(e, cancelled);
+      else if (groupDragState) endGroupDrag(e, cancelled);
       else if (marqueeState) endMarquee(e, cancelled);
       else if (dragState) endPotDrag(e, cancelled);
       else if (binDragState) endBinDrag(cancelled, e);
@@ -13931,7 +14019,7 @@ document.body.innerHTML = HG_MARKUP;
     function stackOnCarrier(el, carrier, dx) {
       el.dataset.stackedOn = carrierId(carrier);
       el.dataset.stackDx = String(dx || 0);
-      el.dataset.stackDy = String(carrierInk(carrier).y - 32);
+      el.dataset.stackDy = String(carrierStackDy(carrier));
       const cp = carrierPos(carrier);
       setShelfItemPos(el, cp.left + (dx || 0), cp.row);
       const baseZ = carrier.dataset.underShelf ? 5 : 4;
@@ -14132,7 +14220,7 @@ document.body.innerHTML = HG_MARKUP;
     function underSnapShelf(el, left, row, pointerY) {
       if (pointerY === undefined) return null;
       for (const shelf of shelfs) {
-        if (pointerY < SLOT_ROW_TOP[row] + shelfInk(shelf).y) continue;
+        if (pointerY < SLOT_ROW_TOP[row] + 32 - shelfH(shelf) + shelfInk(shelf).y) continue;
         if (underQualifies(el, left, row, shelf)) return shelf;
       }
       return null;
@@ -14161,7 +14249,7 @@ document.body.innerHTML = HG_MARKUP;
         const clamped = clampRiderLeft(el, left, row, own);
         const slideLeft = clamped === null ? shelfItemPos(el).left : clamped;
         el.dataset.stackDx = String(slideLeft - carrierPos(own).left);
-        el.dataset.stackDy = String(carrierInk(own).y - 32);
+        el.dataset.stackDy = String(carrierStackDy(own));
         setPos(el, slideLeft, row);
         el.classList.remove('is-blocked');
       } else {
@@ -14172,7 +14260,7 @@ document.body.innerHTML = HG_MARKUP;
           // Snap beside any riders already up there; a
           // carrier with no room shows blocked instead.
           const clamped = clampRiderLeft(el, left, row, carrier);
-          el.dataset.stackDy = String(carrierInk(carrier).y - 32 + effectiveStackDy(carrier));
+          el.dataset.stackDy = String(carrierStackDy(carrier) + effectiveStackDy(carrier));
           setPos(el, clamped === null ? left : clamped, row);
           el.classList.toggle('is-blocked', clamped === null);
         } else {
@@ -14314,7 +14402,7 @@ document.body.innerHTML = HG_MARKUP;
       if (kind === 'lamp') {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, y: LAMP_INK.y, w: LAMP_INK.w, h: LAMP_INK.h };
       }
-      if (kind === 'shelf') return shelfInk(el);
+      if (kind === 'shelf') { const i = shelfInk(el); return { x: i.x, y: 32 - shelfH(el) + i.y, w: i.w, h: i.h }; }
       if (kind === 'banner') return BANNER_INK;
       return HANGING_INK;
     }
@@ -14362,6 +14450,31 @@ document.body.innerHTML = HG_MARKUP;
         box.style.height = `calc(${r.h}px * var(--scale))`;
         stageEl.appendChild(box);
         marqueeOverlayEls.push(box);
+      }
+      // A lone selected shelf wears resize handles on
+      // its hitbox edges (his word): dragging one
+      // stretches the shelf.
+      if (marqueeSelection.size === 1 && (!marqueeAnyDragActive() || shelfResizeState)) {
+        const el = [...marqueeSelection][0];
+        if (marqueeKindOf(el) === 'shelf') {
+          const r = marqueeHitboxRect('shelf', el);
+          const cx = r.left + r.w / 2;
+          const cy = r.top + r.h / 2;
+          const spots = {
+            nw: [r.left, r.top], n: [cx, r.top], ne: [r.left + r.w, r.top],
+            e: [r.left + r.w, cy], se: [r.left + r.w, r.top + r.h],
+            s: [cx, r.top + r.h], sw: [r.left, r.top + r.h], w: [r.left, cy],
+          };
+          for (const name of Object.keys(spots)) {
+            const handle = document.createElement('div');
+            handle.classList.add('marquee-resize-handle');
+            handle.dataset.handle = name;
+            handle.style.left = `calc(${spots[name][0] - 2.5}px * var(--scale))`;
+            handle.style.top = `calc(${spots[name][1] - 2.5}px * var(--scale))`;
+            stageEl.appendChild(handle);
+            marqueeOverlayEls.push(handle);
+          }
+        }
       }
     }
     function setMarqueeSelection(els) {
@@ -14418,7 +14531,7 @@ document.body.innerHTML = HG_MARKUP;
     function marqueeAnyDragActive() {
       return !!(dragState || binDragState || canDragState || clockDragState
         || candleDragState || shortCandleDragState || lampDragState || shelfDragState
-        || bannerDragState || hangingDragState);
+        || bannerDragState || hangingDragState || shelfResizeState);
     }
     // Does this press grab an item (or collect dew)?
     // The plant artwork counts: a press there is the
@@ -14438,6 +14551,14 @@ document.body.innerHTML = HG_MARKUP;
     }
     function beginMarquee(e) {
       if (e.button !== undefined && e.button !== 0) return;
+      // A resize handle press wins over everything
+      // beneath it.
+      const handleEl = e.target && e.target.closest
+        ? e.target.closest('.marquee-resize-handle') : null;
+      if (handleEl && handleEl.dataset && handleEl.dataset.handle) {
+        beginShelfResize(handleEl.dataset.handle, e);
+        return;
+      }
       if (marqueeState || groupDragState || marqueeAnyDragActive()) return;
       if (!hasMovedFirstPot) return; // the intro tutorial owns the shelf
       if (canTargetState || linkPickState) return; // a pick owns the mouse
@@ -14501,6 +14622,143 @@ document.body.innerHTML = HG_MARKUP;
     }
     function cancelMarquee() { endMarquee(null, true); }
 
+    // ---- Shelf resize (his word) ----
+    // A lone marquee-selected shelf wears handles on
+    // its hitbox edges; dragging one stretches the
+    // shelf (bottom anchored to its row, board and
+    // legs scaling with the box). Riders stay on the
+    // board at the new height, sliding in if the
+    // board shrank under them; one that no longer
+    // fits unstacks where it stands. Front items
+    // that no longer qualify are let go, and a shelf
+    // grown over items adopts them in front on
+    // release, like a shelf drop. Width growth stops
+    // where blocking (or front adoption) says no.
+    // Nearest left where the item still qualifies on
+    // the carrier (half its hitbox over the board)
+    // and clears sibling riders; null if no room.
+    function clampStackLeft(el, left, row, carrier) {
+      const ri = riderInk(el);
+      const ci = carrierInk(carrier);
+      const cp = carrierPos(carrier);
+      const lo = Math.ceil(cp.left + ci.x - ri.x - ri.w / 2);
+      const hi = Math.floor(cp.left + ci.x + ci.w - ri.x - ri.w / 2);
+      if (lo > hi) return null;
+      const clamped = clampRiderLeft(el, Math.max(lo, Math.min(hi, left)), row, carrier);
+      if (clamped === null || clamped < lo || clamped > hi) return null;
+      return clamped;
+    }
+    function applyShelfSize(shelf, left, w, h) {
+      const pos = getShelfPos(shelf);
+      shelf.dataset.shelfW = String(clampShelfW(w, shelfBaseW(shelf)));
+      shelf.dataset.shelfH = String(clampShelfH(h));
+      // Riders ride at the board's new height.
+      for (const rider of ridersOf(shelf)) {
+        rider.dataset.stackDy = String(carrierStackDy(shelf));
+      }
+      // A shelf riding a carrier stays half over it.
+      if (shelf.dataset.stackedOn) {
+        const carrier = carrierById(shelf.dataset.stackedOn);
+        if (carrier && !stackQualifies(shelf, left, pos.row, carrier)) {
+          const clamped = clampStackLeft(shelf, left, pos.row, carrier);
+          if (clamped !== null) left = clamped;
+        }
+      }
+      setShelfPos(shelf, left, pos.row);
+      for (const rider of ridersOf(shelf)) {
+        const rp = shelfItemPos(rider);
+        if (!stackQualifies(rider, rp.left, rp.row, shelf)
+          || riderOverlapsSibling(rider, rp.left, shelf)) {
+          const clamped = clampStackLeft(rider, rp.left, rp.row, shelf);
+          if (clamped === null) unstackItem(rider); // no room left up there
+          else setShelfItemPos(rider, clamped, rp.row);
+        }
+      }
+      for (const el of underItemsOf(shelf)) {
+        const ep = shelfItemPos(el);
+        if (!underQualifies(el, ep.left, ep.row, shelf)) clearUnder(el);
+      }
+    }
+    function beginShelfResize(handle, e) {
+      if (shelfResizeState || groupDragState || marqueeState) return;
+      if (marqueePanelOpen() || canTargetState || linkPickState) return;
+      if (pruneMarqueeSelection() !== 1) return;
+      const shelf = [...marqueeSelection][0];
+      if (marqueeKindOf(shelf) !== 'shelf') return;
+      lastPressPoint = { x: e.clientX, y: e.clientY };
+      clearAllClickSuppression();
+      const pt = marqueeDesignPoint(e);
+      shelfResizeState = {
+        shelf, handle,
+        startClientX: e.clientX, startClientY: e.clientY,
+        stageRect: pt.rect, moved: false,
+        origPos: getShelfPos(shelf),
+        origW: shelfW(shelf), origH: shelfH(shelf),
+      };
+      try { stageEl.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      e.preventDefault();
+    }
+    function moveShelfResize(e) {
+      if (!shelfResizeState) return;
+      const state = shelfResizeState;
+      const shelf = state.shelf;
+      const dx = Math.round((e.clientX - state.startClientX)
+        * (256 / (state.stageRect.width || 1)));
+      const dy = Math.round((e.clientY - state.startClientY)
+        * (144 / (state.stageRect.height || 1)));
+      if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      state.moved = true;
+      e.preventDefault();
+      let left = state.origPos.left;
+      let w = state.origW;
+      let h = state.origH;
+      if (state.handle.includes('e')) w = state.origW + dx;
+      if (state.handle.includes('w')) { w = state.origW - dx; left = state.origPos.left + dx; }
+      if (state.handle.includes('n')) h = state.origH - dy;
+      if (state.handle.includes('s')) h = state.origH + dy;
+      w = clampShelfW(w, shelfBaseW(shelf));
+      h = clampShelfH(h);
+      // The box stays on the shelf: left edge at the
+      // shelf's left, right edge at its right (215).
+      if (state.handle.includes('w')) left = state.origPos.left + state.origW - w;
+      if (left < POT_MIN_LEFT) { w -= POT_MIN_LEFT - left; left = POT_MIN_LEFT; }
+      if (left + w > 215) w = 215 - left;
+      w = clampShelfW(w, shelfBaseW(shelf));
+      if (state.handle.includes('w')) left = state.origPos.left + state.origW - w;
+      // Width growth stops where blocking says no:
+      // step back toward the original size until the
+      // spot is free (or front-adoptable).
+      const row = state.origPos.row;
+      let guard = 0;
+      shelf.dataset.shelfW = String(w); // shelfDropFree reads the current ink
+      while (guard++ < 200 && !shelfDropFree(left, row, shelf)
+        && (w !== state.origW || left !== state.origPos.left)) {
+        if (w > state.origW) { w--; if (state.handle.includes('w')) left++; }
+        else if (left < state.origPos.left) left++;
+        else break;
+        shelf.dataset.shelfW = String(w);
+      }
+      applyShelfSize(shelf, left, w, h);
+      refreshMarqueeSelectionVisual();
+    }
+    function endShelfResize(e, cancelled) {
+      if (!shelfResizeState) return;
+      const state = shelfResizeState;
+      shelfResizeState = null;
+      const shelf = state.shelf;
+      if (cancelled) {
+        applyShelfSize(shelf, state.origPos.left, state.origW, state.origH);
+      } else if (state.moved) {
+        if (!shelf.dataset.stackedOn) adoptUnderItems(shelf);
+        recordMove('shelf', shelf,
+          { ...state.origPos, w: state.origW, h: state.origH },
+          { ...getShelfPos(shelf), w: shelfW(shelf), h: shelfH(shelf) });
+        saveGarden();
+      }
+      refreshMarqueeSelectionVisual();
+    }
+
+
     // ---- Group drag ----
     function armAllClickSuppression() {
       armPotClickSuppression();
@@ -14534,7 +14792,7 @@ document.body.innerHTML = HG_MARKUP;
     // alone. Returns true when the single drag must
     // not start.
     function marqueeBeginGuard(el, e) {
-      if (groupDragState || marqueeState) return true;
+      if (groupDragState || marqueeState || shelfResizeState) return true;
       if (pruneMarqueeSelection() > 1 && marqueeSelection.has(el)) {
         beginGroupDrag(el, e);
         return true;
@@ -14674,7 +14932,7 @@ document.body.innerHTML = HG_MARKUP;
         } else {
           hasShelf = true;
           minDx = Math.max(minDx, POT_MIN_LEFT - item.orig.left);
-          maxDx = Math.min(maxDx, POT_MAX_LEFT - item.orig.left);
+          maxDx = Math.min(maxDx, (item.kind === 'shelf' ? shelfMaxLeft(item.el) : POT_MAX_LEFT) - item.orig.left);
           const idx = item.orig.row === 'bottom' ? 1 : 0;
           minRow = Math.min(minRow, idx);
           maxRow = Math.max(maxRow, idx);
@@ -14890,16 +15148,19 @@ document.body.innerHTML = HG_MARKUP;
 
     stageEl.addEventListener('pointerdown', beginMarquee);
     stageEl.addEventListener('pointermove', (e) => {
-      if (groupDragState) moveGroupDrag(e);
+      if (shelfResizeState) moveShelfResize(e);
+      else if (groupDragState) moveGroupDrag(e);
       else if (marqueeState) moveMarquee(e);
       else if (marqueeSelection.size && marqueeAnyDragActive()) refreshMarqueeSelectionVisual(true);
     });
     stageEl.addEventListener('pointerup', (e) => {
-      if (groupDragState) endGroupDrag(e, false);
+      if (shelfResizeState) endShelfResize(e, false);
+      else if (groupDragState) endGroupDrag(e, false);
       else if (marqueeState) endMarquee(e, false);
     });
     stageEl.addEventListener('pointercancel', (e) => {
-      if (groupDragState) endGroupDrag(e, true);
+      if (shelfResizeState) endShelfResize(e, true);
+      else if (groupDragState) endGroupDrag(e, true);
       else if (marqueeState) endMarquee(e, true);
     });
     // Releases outside the stage still end the gesture
@@ -14909,7 +15170,8 @@ document.body.innerHTML = HG_MARKUP;
       // Inside the stage the stage handler above has
       // already run for this event.
       if (e.target && e.target.closest && e.target.closest('.home-screen')) return;
-      if (groupDragState) moveGroupDrag(e);
+      if (shelfResizeState) moveShelfResize(e);
+      else if (groupDragState) moveGroupDrag(e);
       else if (marqueeState) moveMarquee(e);
     });
 
@@ -15404,7 +15666,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'banner', id: 'triangle-banner', src: 'assets/triangle-icon.png', infoSrc: 'assets/triangle-bannar.png', h: 32, inkLeft: 9, inkTop: 17, inkW: 14, inkH: 15, price: 6, priceFont: 8 },
         { kind: 'hanging', id: 'hanging-plant', src: 'assets/hanging-plant-shop-icon.png', infoSrc: 'assets/hanging-plant-icon.png', h: 32, inkLeft: 11, inkTop: 19, inkW: 9, inkH: 14, price: 10, priceFont: 8 },
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
-        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 2, inkTop: 25, inkW: 28, inkH: 7, price: 7, priceFont: 8 },
+        { kind: 'shelf', id: 'shelf', src: 'assets/shelfshelf.png', h: 32, inkLeft: 0, inkTop: 25, inkW: 32, inkH: 7, price: 7, priceFont: 8 },
         { kind: 'shelf2', id: 'shelf2', src: 'assets/shelfshelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
       ];
     }
@@ -15473,6 +15735,13 @@ document.body.innerHTML = HG_MARKUP;
           img.style.height = 'calc(29px * var(--scale))';
           img.style.margin = '0 0 0 calc(2px * var(--scale))';
         }
+        if (item.kind === 'shelf') {
+          // His sprite at x1 (48x32), centred on the
+          // 32-wide box, ink flush with the plank.
+          img.style.width = 'calc(48px * var(--scale))';
+          img.style.height = 'calc(32px * var(--scale))';
+          img.style.margin = '0 0 0 calc(-8px * var(--scale))';
+        }
         if (item.kind === 'hanging') {
           // His icon at x1, centred, its ink flush with
           // the plank.
@@ -15522,6 +15791,13 @@ document.body.innerHTML = HG_MARKUP;
           img.style.top = 'calc(16px * var(--scale))';
           img.style.width = 'calc(17px * var(--scale))';
           img.style.height = 'calc(17px * var(--scale))';
+        } else if (item.kind === 'shelf') {
+          // The 48-wide sprite at x1, centred in the
+          // frame, its bottom at the same line.
+          img.style.left = 'calc(-6px * var(--scale))';
+          img.style.top = 'calc(1px * var(--scale))';
+          img.style.width = 'calc(48px * var(--scale))';
+          img.style.height = 'calc(32px * var(--scale))';
         } else if (item.kind === 'hanging') {
           // The icon in the frame too (his word), centred,
           // its bottom at the same line as every item's.
@@ -18424,6 +18700,7 @@ document.body.innerHTML = HG_MARKUP;
     // Close on Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        endShelfResize(null, true);
         cancelMarquee();
         clearMarqueeSelection();
         endCanTarget();
