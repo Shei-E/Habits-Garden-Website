@@ -1918,10 +1918,17 @@ body {
 .cn-clear {
   position: absolute;
   left: calc(23px * var(--scale));
-  top: calc(84px * var(--scale));
+  top: calc(96px * var(--scale));
   z-index: 2;
 }
 .cn-clear[hidden] { display: none !important; }
+.cn-link-btn {
+  position: absolute;
+  left: calc(23px * var(--scale));
+  top: calc(84px * var(--scale));
+  z-index: 2;
+}
+.cn-link-btn[hidden] { display: none !important; }
 .cn-time-input {
   font-family: "Tiny5", monospace;
   font-size: calc(7px * var(--scale));
@@ -4922,6 +4929,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
         </div>
 
         <p class="cn-linked-text" id="cn-linked-text" hidden></p>
+        <button type="button" class="ap-day-btn cn-link-btn" id="cn-link-btn" hidden>click to link</button>
         <button type="button" class="ap-remove cn-clear" id="cn-clear" hidden>clear alarm</button>
       </div>
     </div>
@@ -13231,6 +13239,7 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-year-month-val').textContent = monthNames[cnDraft.repeatMonth || 0];
       cnEl('cn-year-day-num').value = cnDraft.repeatDayNum || '';
       cnEl('cn-year-ordinal-suffix').textContent = getOrdinalSuffix(cnDraft.repeatDayNum || 1);
+      cnEl('cn-link-btn').hidden = !linked;
       cnEl('cn-clear').hidden = !clockAlarms(cnClock)[cnAlarmIndex];
     }
 
@@ -13355,9 +13364,13 @@ document.body.innerHTML = HG_MARKUP;
           cnDraft.mode = 'repeat';
           commitCnAlarm();
         } else {
-          beginLinkPick();
+          // Shows the "click to link" button; the pick
+          // starts when that is pressed (his word).
+          cnDraft.mode = 'plant';
+          renderClockMenu();
         }
       };
+      cnEl('cn-link-btn').addEventListener('click', beginLinkPick);
       cnEl('cn-mode-prev').addEventListener('click', stepMode);
       cnEl('cn-mode-next').addEventListener('click', stepMode);
       const stepTime = (part, delta) => {
