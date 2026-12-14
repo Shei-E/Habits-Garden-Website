@@ -4880,7 +4880,7 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <button type="button" class="ap-day-btn cn-link-btn" id="cn-link-btn" hidden>click to link</button>
         </div>
 
-        <div class="cn-row cn-row--time">
+        <div class="cn-row cn-row--time" id="cn-time-row">
           <span class="cn-label">Time</span>
           <span class="cn-time-control">
             <button type="button" class="ap-step ap-step--prev cn-step" id="cn-hour-prev" aria-label="Hour earlier"></button>
@@ -13220,6 +13220,8 @@ document.body.innerHTML = HG_MARKUP;
       cnEl('cn-hour-val').textContent = hh;
       cnEl('cn-min-val').textContent = mm;
       cnEl('cn-repeat-row').hidden = linked;
+      // No time until a plant is actually linked (his word).
+      cnEl('cn-time-row').hidden = linked && !cnDraft.plantName;
       const linkedText = cnEl('cn-linked-text');
       linkedText.hidden = !linked;
       if (linked) {
