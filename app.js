@@ -3854,10 +3854,10 @@ body {
 }
 .lamp-glow {
   position: absolute;
-  width: calc(12px * var(--scale));
+  width: calc(15px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translateX(-50%);
-  clip-path: polygon(35% 0, 65% 0, 73% 100%, 27% 100%);
+  clip-path: polygon(35% 0, 65% 0, 82% 100%, 18% 100%);
   background: linear-gradient(to bottom, rgba(255, 220, 110, 0.50) 0%, rgba(255, 195, 70, 0.22) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
   z-index: 0;
