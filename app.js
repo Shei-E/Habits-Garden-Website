@@ -3899,20 +3899,20 @@ body {
 /* A transparent yellow glow orb around the flame (his
    word), fading out from the flame's centre, pulsing
    gently. Shelf only — not in the shop. It shines over
-   the items around it (his word): above every shelf
-   tier (pots, stacked/front items, hanging plants at
-   z 20), below watering/encounters/popups/UI, blended
-   screen so it lightens what it falls on. */
+   the items around it (his word), on the front layer
+   above every item tier, below dragged items, popups
+   and marquee handles. Plain translucent gradient —
+   a screen blend at these alphas was too subtle to
+   see on the sprites. */
 .candle-glow {
   position: absolute;
   width: calc(28px * var(--scale));
   height: calc(28px * var(--scale));
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 90, 0.42) 0%, rgba(255, 190, 60, 0.2) 40%, rgba(255, 180, 50, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 214, 90, 0.55) 0%, rgba(255, 190, 60, 0.28) 40%, rgba(255, 180, 50, 0) 70%);
   pointer-events: none;
-  z-index: 25;
-  mix-blend-mode: screen;
+  z-index: 45;
   animation: candle-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes candle-glow-pulse {
@@ -4052,7 +4052,7 @@ body {
 /* The lamp's light: a cone of transparent yellow
    widening downward from the bulb (his word). Shelf
    only, shining over the items like the candle glow
-   (same z tier and screen blend). */
+   (same front layer, plain translucent gradient). */
 .lamp.is-right {
   background-image: url("assets/lamp1-right.png");
 }
@@ -4062,10 +4062,9 @@ body {
   height: calc(23px * var(--scale));
   transform: translateX(-50%);
   clip-path: polygon(35% 0, 65% 0, 85% 100%, 15% 100%);
-  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.52) 0%, rgba(255, 195, 70, 0.26) 55%, rgba(255, 180, 50, 0) 100%);
+  background: linear-gradient(to bottom, rgba(255, 220, 110, 0.6) 0%, rgba(255, 195, 70, 0.34) 55%, rgba(255, 180, 50, 0) 100%);
   pointer-events: none;
-  z-index: 25;
-  mix-blend-mode: screen;
+  z-index: 45;
   animation: lamp-glow-pulse 2.4s ease-in-out infinite;
 }
 @keyframes lamp-glow-pulse {
