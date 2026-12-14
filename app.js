@@ -11357,8 +11357,10 @@ document.body.innerHTML = HG_MARKUP;
       // slide offsets (his word).
       for (const rider of ridersOf(clock)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = (clock.dataset.stackedOn || clock.dataset.underShelf)
-          ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        rider.style.zIndex = rider.classList.contains('shelf-item')
+          ? (row === 'top' ? '3' : '13')
+          : (clock.dataset.stackedOn || clock.dataset.underShelf)
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
       }
     }
 
@@ -13581,14 +13583,24 @@ document.body.innerHTML = HG_MARKUP;
       shelf.style.setProperty('--shelf-ink-h', ink.h + 'px');
       shelf.style.left = `calc(${left}px * var(--scale))`;
       shelf.style.top = `calc(${SLOT_ROW_TOP[row] + 32 - shelfH(shelf) + effectiveStackDy(shelf)}px * var(--scale))`;
-      shelf.style.zIndex = (shelf.dataset.stackedOn || shelf.dataset.underShelf)
-        ? (row === 'top' ? '4' : '14') : (row === 'top' ? '3' : '13');
+      // Every shelf paints at the row tier, stacked
+      // or in front or not: shelf against shelf is
+      // decided by recency (DOM order, his word —
+      // the last moved shelf in front), and a higher
+      // structural tier for front/rider shelves would
+      // cover a moved host/carrier however recent it
+      // is, since overlapping shelves always differ
+      // structurally. Non-shelf front/rider items
+      // keep their tier above the shelf.
+      shelf.style.zIndex = row === 'top' ? '3' : '13';
       // Riders stacked on top ride along at their
       // slide offsets (his word).
       for (const rider of ridersOf(shelf)) {
         setShelfItemPos(rider, left + (Number(rider.dataset.stackDx) || 0), row);
-        rider.style.zIndex = (shelf.dataset.stackedOn || shelf.dataset.underShelf)
-          ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
+        rider.style.zIndex = rider.classList.contains('shelf-item')
+          ? (row === 'top' ? '3' : '13')
+          : (shelf.dataset.stackedOn || shelf.dataset.underShelf)
+            ? (row === 'top' ? '5' : '15') : (row === 'top' ? '4' : '14');
       }
     }
 
@@ -13665,10 +13677,9 @@ document.body.innerHTML = HG_MARKUP;
 
     // The topmost shelf whose artwork contains the
     // client point, or null: the one that paints in
-    // front — z tier first (a shelf in front of / on
-    // top of another shelf sits a tier above its
-    // host), then recency (the last moved shelf wins
-    // a tie, his word).
+    // front — row z tier first (bottom row over top
+    // row, like everything else), then recency (the
+    // last moved shelf wins, his word).
     function shelfAtPoint(clientX, clientY) {
       const stageRect = stageEl.getBoundingClientRect();
       const designX = (clientX - stageRect.left) * (256 / (stageRect.width || 1));
@@ -13685,14 +13696,17 @@ document.body.innerHTML = HG_MARKUP;
     // word): among shelves, the most recently moved,
     // resized or placed one paints in front of the
     // others. Recency is a stamp (dataset.shelfZ,
-    // saved in the bundle as a rank); painting is
-    // DOM order within a z tier, so bringing a shelf
-    // to the front re-appends it to the stage. Its
-    // riders and front items are re-appended after
-    // it (recursively), so they stay in front of /
-    // on top of it — a front shelf still covers its
-    // host, and a rider still sits on its board,
-    // whichever of them moved last. The shelfs array
+    // saved in the bundle as a rank); every shelf
+    // paints at its row's z tier (see setShelfPos),
+    // so painting among shelves is DOM order and
+    // bringing a shelf to the front re-appends it
+    // to the stage. Its non-shelf riders and front
+    // items are re-appended after it (recursively)
+    // and keep their tier above it; shelf riders /
+    // front shelves are NOT re-appended — their own
+    // recency decides, so a moved host/carrier
+    // covers the shelf standing in front of / on it
+    // until that shelf moves. The shelfs array
     // itself never reorders: bundle indices into it
     // (stackedOnShelf / underShelf) stay put.
     function shelfZ(shelf) { return Number(shelf.dataset.shelfZ) || 0; }
@@ -13704,10 +13718,14 @@ document.body.innerHTML = HG_MARKUP;
         seen.add(el);
         stageEl.appendChild(el);
         if (el.classList.contains('clock') || el.classList.contains('shelf-item')) {
-          for (const rider of ridersOf(el)) paint(rider);
+          for (const rider of ridersOf(el)) {
+            if (!rider.classList.contains('shelf-item')) paint(rider);
+          }
         }
         if (el.classList.contains('shelf-item')) {
-          for (const item of underItemsOf(el)) paint(item);
+          for (const item of underItemsOf(el)) {
+            if (!item.classList.contains('shelf-item')) paint(item);
+          }
         }
       };
       paint(shelf);
@@ -13930,7 +13948,6 @@ document.body.innerHTML = HG_MARKUP;
         for (const el of underItemsOf(shelf)) clearUnder(el); // shelf left them behind
       }
       adoptUnderItems(shelf);
-      if (shelf.dataset.stackedOn) shelf.style.zIndex = target.row === 'top' ? '4' : '14';
       bringShelfToFront(shelf); // last moved, in front
       recordMove('shelf', shelf, state.origPos, target);
       saveGarden();
@@ -14205,9 +14222,15 @@ document.body.innerHTML = HG_MARKUP;
       const cp = carrierPos(carrier);
       setShelfItemPos(el, cp.left + (dx || 0), cp.row);
       const baseZ = carrier.dataset.underShelf ? 5 : 4;
-      el.style.zIndex = cp.row === 'top' ? String(baseZ) : String(baseZ + 10);
+      // A shelf rider stays at the row tier: recency
+      // (DOM order) decides shelf against shelf.
+      el.style.zIndex = el.classList.contains('shelf-item')
+        ? (cp.row === 'top' ? '3' : '13')
+        : cp.row === 'top' ? String(baseZ) : String(baseZ + 10);
       for (const grand of ridersOf(el)) { // a carrier riding a carrier
-        grand.style.zIndex = cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11);
+        grand.style.zIndex = grand.classList.contains('shelf-item')
+          ? (cp.row === 'top' ? '3' : '13')
+          : cp.row === 'top' ? String(baseZ + 1) : String(baseZ + 11);
       }
     }
     function unstackItem(el) {
@@ -14353,7 +14376,11 @@ document.body.innerHTML = HG_MARKUP;
       }
     }
     function applyUnderZ(el, row) {
-      if (el.dataset.underShelf) el.style.zIndex = row === 'top' ? '4' : '14';
+      if (!el.dataset.underShelf) return;
+      // A shelf in front of a shelf stays at the row
+      // tier: recency decides which paints in front.
+      el.style.zIndex = el.classList.contains('shelf-item')
+        ? (row === 'top' ? '3' : '13') : (row === 'top' ? '4' : '14');
     }
     // A shelf landing over items puts them in front
     // of it (his description), so its drop is free
@@ -14907,6 +14934,7 @@ document.body.innerHTML = HG_MARKUP;
       const dy = Math.round((e.clientY - state.startClientY)
         * (144 / (state.stageRect.height || 1)));
       if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      if (!state.moved) bringShelfToFront(shelf); // in front while resizing too
       state.moved = true;
       e.preventDefault();
       let left = state.origPos.left;
@@ -15388,7 +15416,8 @@ document.body.innerHTML = HG_MARKUP;
       for (const item of state.items) {
         if (groupCarriedRider(state, item)) {
           const pos = marqueePosOf(item.kind, item.el);
-          item.el.style.zIndex = pos.row === 'top' ? '4' : '14';
+          item.el.style.zIndex = item.kind === 'shelf'
+            ? (pos.row === 'top' ? '3' : '13') : (pos.row === 'top' ? '4' : '14');
         } else if (item.kind === 'pot') updatePotZOrder(item.el);
         else if (!marqueeIsWall(item.kind)) {
           marqueeSetPos(item.kind, item.el, marqueePosOf(item.kind, item.el));
