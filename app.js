@@ -3909,9 +3909,11 @@ body {
    of the cream wall). The candle itself paints in
    front of its glow (z 46, see setCandlePos). The
    glow sits in a .glow-clip layer whose height ends
-   at the background shelf board for its row (top
-   y 53, bottom y 113), so no glow reaches below
-   that shelf (his word) — the overflow cut also
+   1 unit below the background shelf board's top
+   for its row (board top y 53/113 in the backdrop,
+   clip y 54/114), so the glow shows 1 unit onto
+   the board and no further below that shelf (his
+   word) — the overflow cut also
    holds through the pulse scale. */
 .glow-clip {
   position: absolute;
@@ -11961,7 +11963,9 @@ document.body.innerHTML = HG_MARKUP;
 
     function placeGlowClip(clip, row) {
       if (!clip) return;
-      clip.style.height = `calc(${SLOT_ROW_TOP[row] + 32}px * var(--scale))`;
+      // Board top is the row base (53/113); glow
+      // stays visible 1 unit below it (his word).
+      clip.style.height = `calc(${SLOT_ROW_TOP[row] + 33}px * var(--scale))`;
     }
 
     function makeCandleGlow() {
@@ -13602,8 +13606,13 @@ document.body.innerHTML = HG_MARKUP;
     // select one shelf alone and drag its edges.
     // Horizontally only the centre 4 units of the
     // sprite grow/shrink (his word) — the ends keep
-    // natural width, so the narrowest a shelf gets is
-    // its natural width minus those 4. Height
+    // natural width. Shrinking goes past the centre
+    // slice vanishing: the ends then overlap (the
+    // right end paints over the left; the board is
+    // one colour and the legs layer is transparent
+    // between the legs, so the overlap is invisible)
+    // until the legs' inner edges are 2 units apart
+    // (his word). Height
     // grows/shrinks only the legs (his word) — the
     // board keeps its natural 3-unit thickness and
     // rises as the legs lengthen, riders with it.
@@ -13611,20 +13620,32 @@ document.body.innerHTML = HG_MARKUP;
     // the bundle (shelfW/shelfH, absent = natural).
     const SHELF_MAX_W = 96;
     const SHELF_MAX_H = 96;
+    // Narrowest a shelf gets: legs' inner edges 2
+    // units apart (his word). Shelf1 legs x13-16 and
+    // x32-35 (inner gap 16) shrink 14 to 34 wide;
+    // shelf2 legs x17-20 and x28-31 (inner gap 8)
+    // shrink 6 to 42 wide.
+    function shelfMinW(shelf) {
+      return shelf && shelf.dataset.shelfVariant === '2' ? 42 : 34;
+    }
     function clampShelfW(w, shelf) {
-      return Math.max(shelfBaseW(shelf) - 4,
+      return Math.max(shelfMinW(shelf),
         Math.min(SHELF_MAX_W, Math.round(Number(w) || shelfBaseW(shelf))));
     }
     // The three horizontal slices of a shelf sprite:
     // left end, centre 4 units stretched to absorb
-    // the whole width change, right end.
+    // the whole width change, right end. Shrunk past
+    // the centre vanishing, centreW goes negative:
+    // the centre slice renders 0 wide and the right
+    // end slides left over the left end, legs moving
+    // closer until their inner edges are 2 apart.
     function shelfSlices(shelf) {
       const baseW = shelfBaseW(shelf);
       const centreX = baseW / 2 - 2;
       const centreW = shelfW(shelf) - (baseW - 4);
       return [
         { srcX: 0, srcW: centreX, dstX: 0, dstW: centreX },
-        { srcX: centreX, srcW: 4, dstX: centreX, dstW: centreW },
+        { srcX: centreX, srcW: 4, dstX: centreX, dstW: Math.max(0, centreW) },
         { srcX: centreX + 4, srcW: baseW - centreX - 4,
           dstX: centreX + centreW, dstW: baseW - centreX - 4 },
       ];
@@ -13789,7 +13810,12 @@ document.body.innerHTML = HG_MARKUP;
     function pointInShelfInk(shelf, designX, designY) {
       const pos = getShelfPos(shelf);
       // X in unscaled sprite coordinates: the ends map
-      // 1:1, only the centre 4 units stretch.
+      // 1:1, only the centre 4 units stretch. Shrunk
+      // past the centre vanishing the ends overlap;
+      // the shifted right-end mapping then covers the
+      // right leg/board edge, and the leg-to-leg and
+      // board ranges below still bound the hitbox to
+      // the shrunken ink.
       const boxX = designX - pos.left;
       const centreX = shelfBaseW(shelf) / 2 - 2;
       const centreW = shelfW(shelf) - (shelfBaseW(shelf) - 4);
