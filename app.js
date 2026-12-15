@@ -8536,21 +8536,22 @@ document.body.innerHTML = HG_MARKUP;
     // (at his word): in a bee time it is one of the options
     // picked at random alongside the bee and the worm, and
     // it only comes when the garden has a grown flower.
-    // Clicking it pays dew drops — 3 to start with, and
-    // +3 for every flower it has flown around so far this
-    // visit (at his word): the drops fly to the
-    // currency pill like a plant's own drops, the count
-    // ticking up as each one lands, and the butterfly flies
-    // away. The gift is part of today's dew tally (see
+    // Clicking it (at his word) sends it to a plant,
+    // where it plays the charging animation; when the
+    // charge finishes it automatically rewards 3 dew
+    // drops — the drops fly to the currency pill like a
+    // plant's own drops, the count ticking up as each one
+    // lands, and the butterfly flies away. Unclicked, it
+    // only meanders and leaves unpaid. The gift is part
+    // of today's dew tally (see
     // collectedDewTotal) and is kept in local storage by
     // game day, like the day's clicked-encounter count.
     //
     // How it flies (his spec): it flies in from the edge of
-    // the screen, flies around randomly for a few seconds,
-    // then locks onto a flower and flies to it, rests there
-    // a couple of seconds, and meanders off again to pick
-    // another flower — 3 to 4 flowers in all, then it flies
-    // away. The movement is a steering tick (bfTick): the
+    // the screen and meanders around; a click makes it
+    // lock onto the nearest grown flower, fly to it, and
+    // charge there. Unclicked, it meanders for a few
+    // stretches and then flies away. The movement is a steering tick (bfTick): the
     // butterfly carries a velocity that leans toward its
     // current target a little more each tick, so its paths
     // curve instead of running in straight lines. (The
@@ -8770,7 +8771,6 @@ document.body.innerHTML = HG_MARKUP;
         tx: 70 + Math.random() * 116,
         ty: 30 + Math.random() * 30,
         visits: 0,
-        bars: 0,
         visitTarget: 3 + Math.floor(Math.random() * 2), // 3–4 flowers
         visitedPots: [],
         currentPot: null,
@@ -8854,7 +8854,8 @@ document.body.innerHTML = HG_MARKUP;
         st.clickedMs -= dt;
         if (st.clickedMs <= 0) {
           st.el.classList.remove('is-clicked');
-          rewardButterfly();
+          st.el.classList.remove('is-resting');
+          startBfApproach(st);
         }
         return;
       }
@@ -8877,10 +8878,9 @@ document.body.innerHTML = HG_MARKUP;
         }
         if (st.phaseMs >= st.restMs) {
           st.el.style.transform = '';
-          // The bar's animation ends with the float (at
-          // his word): the butterfly's dew count goes up
-          // by 3, banked until a click pays it out.
-          st.bars = (st.bars || 0) + 1;
+          // The charge is finished: the collecting
+          // animation plays, then the 3 drops are
+          // rewarded automatically (see the drop branch).
           if (st.barEl) st.barEl.classList.remove('is-on');
           // The collecting animation plays (at his
           // word), and the butterfly meanders off only
@@ -8890,12 +8890,11 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
       if (st.phase === 'drop') {
-        // The collecting animation the finished bar
+        // The collecting animation the finished charge
         // earns: a scatter of little drops fades in
         // around the butterfly and is sucked into it —
-        // and only when the animation ends does the
-        // butterfly meander off (or leave, if that was
-        // its last flower).
+        // and only when the animation ends are the 3
+        // drops rewarded and the butterfly leaves.
         positionBfDrop(st);
         if (st.phaseMs >= st.dropMs) {
           clearBfDrops(st);
@@ -8906,8 +8905,7 @@ document.body.innerHTML = HG_MARKUP;
           // And a sparkle burst as it starts moving
           // again (at his word).
           spawnBfSparkles(st);
-          if (st.visits >= st.visitTarget) startLeaveButterfly();
-          else startBfWander(st, false);
+          rewardButterfly();
         }
         return;
       }
@@ -8951,10 +8949,17 @@ document.body.innerHTML = HG_MARKUP;
         st.tx = Math.max(16, Math.min(224, st.lisCx + st.lisAx * Math.sin(st.lisA * st.lisW * st.lisT + st.lisP1)));
         st.ty = Math.max(8, Math.min(98, st.lisCy + st.lisAy * Math.sin(st.lisB * st.lisW * st.lisT + st.lisP2)));
         bfMove(st, 0.45);
-        if (st.phaseMs >= st.wanderMs) startBfApproach(st);
+        if (st.phaseMs >= st.wanderMs) {
+          st.visits += 1;
+          if (st.visits >= st.visitTarget) startLeaveButterfly();
+          else startBfWander(st, false);
+        }
         return;
       }
       if (st.phase === 'approach') {
+        // Its plant was removed mid-flight: pick the
+        // nearest remaining flower instead.
+        if (st.currentPot && !pots.includes(st.currentPot)) { startBfApproach(st); return; }
         if (bfMove(st, 0.6) < 2.5) {
           // Arrived (within a couple of units): glide the
           // last stretch onto the flower instead of
@@ -8994,10 +8999,9 @@ document.body.innerHTML = HG_MARKUP;
     function startBfWander(st, first) {
       st.phase = 'wander';
       st.phaseMs = 0;
-      // The first meander of a visit is a flat 5 seconds
-      // (at his word): the butterfly always heads to its
-      // first flower 5 seconds after it appears. Later
-      // meanders run 10–15 seconds.
+      // The first meander of a visit is a flat 5 seconds;
+      // later meanders run 10–15 seconds. It only heads
+      // to a flower when clicked (at his word).
       st.wanderMs = first ? 5000 : 10000 + Math.random() * 5000;
       // Set up the meander's Lissajous: a centre, a size,
       // a wave ratio (2:3 and its kin draw the loopy
@@ -9044,28 +9048,35 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function startBfApproach(st) {
-      // Each flower at most once per visit (at his word):
-      // only flowers it hasn't rested on yet are
-      // candidates — the one it just left included — and
-      // when no unvisited flower remains it flies away,
-      // however many visits it had planned.
-      const flowers = beeFlowers().filter(pot => !st.visitedPots.includes(pot));
-      if (!flowers.length) {
-        startLeaveButterfly();
-        return;
+      // Clicked (at his word): it flies to a plant — the
+      // nearest grown flower to where it is now — and
+      // charges there. If every flower has gone since it
+      // arrived, it charges where it is rather than
+      // leaving the click unpaid.
+      st.leaving = false;
+      st.el.style.transform = '';
+      const cx = st.x + 10;
+      const cy = st.y + 8.5;
+      let best = null;
+      let bestPt = null;
+      let bestD = Infinity;
+      for (const pot of beeFlowers()) {
+        const pt = beeHoverPoint(pot);
+        if (!pt) continue;
+        const d = Math.hypot(pt.x + 8 - cx, pt.y + 8 - cy);
+        if (d < bestD) { bestD = d; best = pot; bestPt = pt; }
       }
-      const pot = flowers[Math.floor(Math.random() * flowers.length)];
-      const pt = pot && beeHoverPoint(pot);
-      if (!pt) {
-        startLeaveButterfly();
-        return;
+      st.currentPot = best;
+      if (bestPt) {
+        // beeHoverPoint centres a 16-unit sprite on the
+        // flower; the butterfly's box is 20, so it aims 2
+        // further up-left to centre on the same point.
+        st.tx = bestPt.x - 2;
+        st.ty = bestPt.y - 2;
+      } else {
+        st.tx = st.x;
+        st.ty = st.y;
       }
-      st.currentPot = pot;
-      // beeHoverPoint centres a 16-unit sprite on the
-      // flower; the butterfly's box is 20, so it aims 2
-      // further up-left to centre on the same point.
-      st.tx = pt.x - 2;
-      st.ty = pt.y - 2;
       st.phase = 'approach';
       st.phaseMs = 0;
     }
@@ -9082,19 +9093,17 @@ document.body.innerHTML = HG_MARKUP;
       st.shiftTarget = 0;
       st.el.style.left = `calc(${st.x}px * var(--scale))`;
       st.el.style.top = `calc(${st.y}px * var(--scale))`;
-      st.visits += 1;
       if (st.currentPot) st.visitedPots.push(st.currentPot);
       st.phase = 'rest';
       st.phaseMs = 0;
       st.hoverPhase = 0;
       st.restMs = 5000; // 5 seconds to charge (at his word)
-      // The bar appears for the whole float (at his
-      // word): centred on the pot, above the butterfly,
-      // and STILL — the butterfly drifts under it while
-      // it fills. Its animation is set to last exactly
-      // the float, and when the float ends the
-      // butterfly's dew count goes up (see the rest
-      // branch of bfTick).
+      // The charging bar appears for the whole charge
+      // (at his word): centred on the pot, above the
+      // butterfly, and STILL — the butterfly drifts
+      // under it while it fills. Its animation lasts
+      // exactly the charge; when it ends, the reward
+      // follows automatically (see the rest branch).
       if (st.barEl) {
         const pos = st.currentPot ? getPotPos(st.currentPot) : null;
         if (pos) {
@@ -9227,35 +9236,20 @@ document.body.innerHTML = HG_MARKUP;
     function clickButterfly() {
       const st = butterflyState;
       if (!st || st.rewarded) return;
-      // Even while it is leaving it can still be clicked
-      // (at his word) — the exit flight is the last
-      // chance to collect what it has banked.
-      // Not clickable until it has something banked (at
-      // his word) — the dew count only goes up when a
-      // float's bar animation ends, so clicks before the
-      // first bar finishes pay nothing: no gift, no count
-      // toward the day's two. That keeps the earliest
-      // click paying 3, as he asked.
-      if ((st.bars || 0) < 1) {
-        // Clickable from the start (at his word): a
-        // click before its first flower — while it flies
-        // in or while it meanders — makes it lock onto
-        // one: it drops what it was doing and flies
-        // straight there, and no bounce plays for this.
-        // Once it is already on its way to that first
-        // flower, clicks do nothing.
-        if ((st.visits || 0) < 1 && (st.phase === 'enter' || st.phase === 'wander')) startBfApproach(st);
-        return;
-      }
+      // Whenever it is clicked (at his word) — flying
+      // in, meandering, even on its way out — it heads
+      // to a plant and charges there, then rewards 3
+      // drops automatically. One click per visit: once
+      // clicked, further clicks do nothing.
       st.rewarded = true;
       // A clicked encounter counts toward the day's two,
       // like the bee's first click and the worm's click.
       noteEncounterClicked();
-      // The bounce and pause, like the worm's (at his
-      // word): it bounces where it is for a beat, and only
-      // when the pause runs out does it pay and fly away —
-      // bfTick counts the pause down and calls
-      // rewardButterfly at the end of it.
+      // The bounce and pause, like the worm's: it
+      // bounces where it is for a beat, and only when
+      // the pause runs out does it set off for the
+      // plant — bfTick counts the pause down and calls
+      // startBfApproach at the end of it.
       st.clickedMs = 410;
       st.el.classList.add('is-clicked');
       st.el.classList.add('is-resting'); // the flap holds still for the bounce too
@@ -9266,18 +9260,11 @@ document.body.innerHTML = HG_MARKUP;
       if (!st) return;
       const rect = st.el && typeof st.el.getBoundingClientRect === 'function'
         ? st.el.getBoundingClientRect() : null;
-      // The gift is the banked count: 3 drops per float
-      // whose bar ran to the end (at his word). A click
-      // mid-float pays only what is already banked; the
-      // float in progress is lost.
-      const amount = 3 * (st.bars || 0);
+      // The finished charge rewards a flat 3 drops
+      // (at his word).
+      const amount = 3;
       grantButterflyDew(rect && rect.width ? rect : null, amount);
       startLeaveButterfly();
-      // A click caught it mid-leave: startLeaveButterfly
-      // had already run (and already lifted the flap
-      // hold) before the click, and it will not run again
-      // — so lift the bounce's hold here, or the sprite
-      // would fly off frozen on its first frame.
       st.el.classList.remove('is-resting');
     }
 
@@ -9348,7 +9335,7 @@ document.body.innerHTML = HG_MARKUP;
             transform: `translate(${quadAt(0, qx, dx, t).toFixed(1)}px, ${quadAt(0, qy, dy, t).toFixed(1)}px) scale(${(1 - 0.7 * Math.pow(t, 1.5)).toFixed(2)})`,
           });
         }
-        const land = () => { drop.remove(); grantOne(); if (granted >= 5) settle(); };
+        const land = () => { drop.remove(); grantOne(); if (granted >= amount) settle(); };
         if (typeof drop.animate === 'function') {
           const anim = drop.animate(frames, { duration: Math.max(850 + Math.random() * 300, len * 0.7), easing: 'cubic-bezier(.45,.02,.65,.6)', fill: 'forwards' });
           if (anim && anim.finished && typeof anim.finished.then === 'function') {
