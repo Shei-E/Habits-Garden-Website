@@ -16434,8 +16434,8 @@ document.body.innerHTML = HG_MARKUP;
       banner: 'A triangle banner.',
       hanging: 'A hanging plant.',
       lamp: 'A lamp.',
-      shelf: 'A shelf. Items can be placed on top or in front of the shelf.',
-      shelf2: 'A shelf. Items can be placed on top or in front of the shelf.',
+      shelf: 'A shelf. Items can be placed on top or in front of the shelf. Click and drag to change size.',
+      shelf2: 'A shelf. Items can be placed on top or in front of the shelf. Click and drag to change size.',
       decor: 'A pot for decorational purposes. Plants grown in this pot do not need to be watered',
     };
 
