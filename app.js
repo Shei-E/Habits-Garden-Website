@@ -8541,9 +8541,11 @@ document.body.innerHTML = HG_MARKUP;
     // charge finishes it automatically rewards 3 dew
     // drops — the drops fly to the currency pill like a
     // plant's own drops, the count ticking up as each one
-    // lands — and then it sticks around: it flies to the
-    // next flower and repeats, 3-4 charges in all (at
-    // his word), before flying away. Unclicked, it
+    // lands — and then it sticks around, flying around
+    // until clicked again (or 30 seconds pass and it
+    // flies away): each click sends it to the next
+    // flower, 3-4 charges in all (at his word), before
+    // flying away after the last reward. Unclicked, it
     // only meanders and leaves unpaid. The gift is part
     // of today's dew tally (see
     // collectedDewTotal) and is kept in local storage by
@@ -8552,15 +8554,16 @@ document.body.innerHTML = HG_MARKUP;
     // How it flies (his spec): it flies in from the edge of
     // the screen and meanders around; a click makes it
     // lock onto the nearest grown flower, fly to it, and
-    // charge there, then on to the next flower until its
-    // 3-4 charges are done. Unclicked, it meanders for a few
+    // charge there; after each reward it flies around
+    // waiting for the next click, until its 3-4 charges
+    // are done. Unclicked, it meanders for a few
     // stretches and then flies away. The movement is a steering tick (bfTick): the
     // butterfly carries a velocity that leans toward its
     // current target a little more each tick, so its paths
     // curve instead of running in straight lines. (The
     // first flight design was removed whole on 2026-11-26
     // at his word; this is the replacement he specified.)
-    let butterflyState = null; // { el, phase, x, y, vx, vy, tx, ty, visits, visitTarget, currentPot, tickTimer, phaseMs, wanderMs, restMs, hoverPhase, shiftY, shiftTarget, shiftMs, lisCx, lisCy, lisAx, lisAy, lisA, lisB, lisP1, lisP2, lisW, lisT, facing, leaving, rewarded, charges, chargeTarget }
+    let butterflyState = null; // { el, phase, x, y, vx, vy, tx, ty, visits, visitTarget, currentPot, tickTimer, phaseMs, wanderMs, restMs, hoverPhase, shiftY, shiftTarget, shiftMs, lisCx, lisCy, lisAx, lisAy, lisA, lisB, lisP1, lisP2, lisW, lisT, facing, leaving, rewarded, charges, chargeTarget, awaitingClick }
     const BUTTERFLY_DEW_KEY = 'hg.butterflyDew.v1';
     const BF_TICK_MS = 16; // ~60 ticks a second, so the flight runs smooth
     // The butterfly's gift for the day rides the garden
@@ -8790,6 +8793,7 @@ document.body.innerHTML = HG_MARKUP;
         rewarded: false,
         charges: 0,
         chargeTarget: 0,
+        awaitingClick: false,
         clickedMs: 0,
       };
       el.addEventListener('click', (e) => {
@@ -8956,6 +8960,16 @@ document.body.innerHTML = HG_MARKUP;
         st.ty = Math.max(8, Math.min(98, st.lisCy + st.lisAy * Math.sin(st.lisB * st.lisW * st.lisT + st.lisP2)));
         bfMove(st, 0.45);
         if (st.phaseMs >= st.wanderMs) {
+          // Between charges (at his word) the meander is
+          // the wait for the next click: 30 seconds
+          // without one and it flies away, charges or
+          // not — the wait does not count as a meander
+          // stretch of an unclicked visit.
+          if (st.awaitingClick) {
+            st.awaitingClick = false;
+            startLeaveButterfly();
+            return;
+          }
           st.visits += 1;
           if (st.visits >= st.visitTarget) startLeaveButterfly();
           else startBfWander(st, false);
@@ -9235,6 +9249,7 @@ document.body.innerHTML = HG_MARKUP;
       const st = butterflyState;
       if (!st || st.leaving) return;
       st.leaving = true;
+      st.awaitingClick = false;
       st.phase = 'leave';
       st.phaseMs = 0;
       st.el.style.transform = '';
@@ -9251,14 +9266,29 @@ document.body.innerHTML = HG_MARKUP;
 
     function clickButterfly() {
       const st = butterflyState;
-      if (!st || st.rewarded) return;
-      // Whenever it is clicked (at his word) — flying
-      // in, meandering, even on its way out — it heads
-      // to a plant and charges there, rewards 3 drops
-      // automatically, then sticks around for the next
-      // flower: 3-4 charges in all, as before. One
-      // click per visit (and one encounter count): once
-      // clicked, further clicks do nothing.
+      if (!st) return;
+      // Between charges (at his word) it flies around
+      // waiting: a click then sends it to the next
+      // flower. That click is the same visit, so it
+      // does not count toward the day's encounters
+      // again. Clicks at any other point after the
+      // first — flying to a flower, charging,
+      // collecting — do nothing.
+      if (st.awaitingClick) {
+        st.awaitingClick = false;
+        st.clickedMs = 410;
+        st.el.classList.add('is-clicked');
+        st.el.classList.add('is-resting');
+        return;
+      }
+      if (st.rewarded) return;
+      // Whenever it is first clicked (at his word) —
+      // flying in, meandering, even on its way out — it
+      // heads to a plant and charges there, rewards 3
+      // drops automatically, then flies around until
+      // clicked again for the next flower: 3-4 charges
+      // in all, as before. Only the first click counts
+      // as the visit's encounter.
       st.rewarded = true;
       st.charges = 0;
       st.chargeTarget = 3 + Math.floor(Math.random() * 2); // 3-4 flowers
@@ -9287,11 +9317,17 @@ document.body.innerHTML = HG_MARKUP;
       grantButterflyDew(rect && rect.width ? rect : null, amount);
       st.charges += 1;
       st.el.classList.remove('is-resting');
-      // It sticks around (at his word): on to the next
-      // flower until its 3-4 charges are done, and only
-      // then does it fly away.
+      // It sticks around (at his word): after the last
+      // of its 3-4 charges it flies away; before that
+      // it flies around waiting for the next click —
+      // 30 seconds without one and it leaves anyway
+      // (see the wander branch of bfTick).
       if (st.charges >= st.chargeTarget) startLeaveButterfly();
-      else startBfApproach(st);
+      else {
+        st.awaitingClick = true;
+        startBfWander(st, false);
+        st.wanderMs = 30000;
+      }
     }
 
     // The drops fly to the currency pill like a plant's
@@ -9928,7 +9964,9 @@ document.body.innerHTML = HG_MARKUP;
       // the popup inside the window still gets the visit.
       if (shopModal.classList.contains('is-open') || modal.classList.contains('is-open') ||
           pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') ||
-          binPage.classList.contains('is-open') || (dewModal && dewModal.classList.contains('is-open'))) return;
+          binPage.classList.contains('is-open') || (dewModal && dewModal.classList.contains('is-open')) ||
+          (document.getElementById('clock-notify-modal')?.classList.contains('is-open')) ||
+          (document.getElementById('signin-modal')?.classList.contains('is-open'))) return;
       if (!isBeeTimeAt(nowMs)) return;
       const idx = beeWindowIndexAt(nowMs);
       if (lsGet(ENCOUNTER_STAMP_KEY) === idx) return;
