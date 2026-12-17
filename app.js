@@ -18432,11 +18432,19 @@ document.body.innerHTML = HG_MARKUP;
     // 3 seconds after it appears (signing in, or a visit that
     // restores the session) and stays there — hovering the pill
     // does not bring it back (Shusuke's call); the pill itself is
-    // the way back into the account panel. The signed-out invite
-    // never scrolls away — it is the way in.
+    // the way back into the account panel. The signed-out
+    // "sign in to save your plants" note never scrolls away
+    // (his word) — it stays until he signs in.
     let signInHideTimer = null;
+    let saveNoteShown = false;
     function scheduleSignInTextHide(delayMs) {
       if (signInHideTimer) { clearTimeout(signInHideTimer); signInHideTimer = null; }
+      // Once the save note is up, nothing hides it while signed
+      // out: no timer, whatever asked for one.
+      if (!signedInEmail && saveNoteShown) {
+        if (signInText) signInText.classList.remove('is-out');
+        return;
+      }
       // The signed-in note stays out for 3s; the signed-out
       // "already have a garden?" question stays out for 4s.
       // Then either one scrolls back into the pill.
@@ -18456,8 +18464,9 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Bring the corner text out of the pill and start its
-    // scroll back in (3s later when signed in, 4s when signed
-    // out). Only called when the sign-in state itself changes
+    // scroll back in (3s later when signed in, 4s for the
+    // signed-out question; the save note never scrolls back).
+    // Only called when the sign-in state itself changes
     // — signing in, creating an account, signing out, a visit
     // that restores the session, or a page opened signed out.
     // Just opening the panel (the pill press) must NOT bring the
@@ -18469,26 +18478,28 @@ document.body.innerHTML = HG_MARKUP;
 
     // The second signed-out message: after the tutorial is
     // finished, "sign in to save your plants" slides out of
-    // the pill and scrolls back in after 6s. It shows once
-    // per page load — when the tutorial is finished during
-    // the visit (updateHint calls window.hgOnTutorialDone),
-    // or, for a visitor who finished it on an earlier visit,
-    // right after the opening question (the chain in
-    // scheduleSignInTextHide above).
-    let saveNoteShown = false;
+    // the pill and stays there until sign-in (his word — it
+    // does not hide away). It shows once per page load — when
+    // the tutorial is finished during the visit (updateHint
+    // calls window.hgOnTutorialDone), or, for a visitor who
+    // finished it on an earlier visit, right after the opening
+    // question (the chain in scheduleSignInTextHide above).
     function maybeShowSaveNote() {
       if (saveNoteShown || signedInEmail || !signInText) return;
       if (!hasMovedFirstPot) return; // the tutorial is not finished yet
       saveNoteShown = true;
       signInText.textContent = 'sign in to save your plants';
       signInText.classList.add('is-visible');
-      showSignInText(6000);
+      showSignInText(); // no hide is scheduled for the save note
     }
     window.hgOnTutorialDone = maybeShowSaveNote;
 
     function refreshSignInUI() {
       if (signInText) {
-        signInText.textContent = signedInEmail ? `signed in as ${signedInEmail}` : 'already have a garden?';
+        // The save note, once up, is not overwritten by the
+        // opening question while signed out.
+        signInText.textContent = signedInEmail ? `signed in as ${signedInEmail}`
+          : saveNoteShown ? 'sign in to save your plants' : 'already have a garden?';
       }
       if (siForm) siForm.hidden = !!signedInEmail;
       if (siAccount) siAccount.hidden = !signedInEmail;
