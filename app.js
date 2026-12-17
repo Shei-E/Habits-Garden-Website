@@ -815,6 +815,17 @@ body {
   image-rendering: crisp-edges;
 }
 
+/* Delete-plant burst drops pulse like the dew scatter's
+   mist drops (.dew-drop / dew-pulse above); the outward
+   drift and fade are WAAPI animations added on top
+   (composite: 'add'), exactly as animateDewScatterOut. */
+.delete-drop-burst {
+  animation-name: dew-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
 .ui-currency.is-pop {
   animation: dew-pill-pop 0.35s ease;
 }
@@ -6661,56 +6672,83 @@ document.body.innerHTML = HG_MARKUP;
 
 
     // Deleting a plant takes its collected dew out of
-    // today's tally (his word): a little burst of drop1
-    // sprites scattering from the delete X and fading
-    // away marks the loss. Fires on every plant deletion
-    // — the drag-to-delete X (deletePot) and the remove
-    // buttons (where the burst comes from the spot the
-    // X floats at for that pot) — whether
-    // or not the plant had dew collected today. An empty
-    // pot deleting bursts nothing.
+    // today's tally (his word): a burst of drop1 sprites
+    // from the delete X marks the loss, styled like the
+    // dew scatter's mist send-off when dew is collected
+    // (animateDewScatterOut, at his word): eight small
+    // drops scattered around the X, each pulsing at its
+    // own pace, all drifting outwards from the X at once
+    // over 889ms with the mist's easing while a separate
+    // linear fade, starting immediately, finishes 0.4s
+    // before the drift does. Fires on every plant
+    // deletion — the drag-to-delete X (deletePot) and
+    // the remove buttons (where the burst comes from
+    // the spot the X floats at for that pot) — whether
+    // or not the plant had dew collected today. An
+    // empty pot deleting bursts nothing.
     function burstDeleteDrops(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return 0;
       const pos = getPotPos(pot);
       const box = deleteXBox(pos,
         SLOT_ROW_TOP[pos.row] + effectiveStackDy(pot) + potTallestTop(pot));
       const rect = stageEl.getBoundingClientRect();
-      const scale = rect.width ? rect.width / 256 : 1;
+      const scale = rect.width ? rect.width / 256 : 1; // px per design unit
       const cx = rect.left + (box.left + DELETE_X_SIZE / 2) * scale;
       const cy = rect.top + (box.top + DELETE_X_SIZE / 2) * scale;
       const host = document.body || stageEl;
-      const dropSize = 16 * scale; // ~4-unit visible drop, like the dew icon
-      const count = 6;
+      const count = 8; // the dew mist's eight drops
+      const DURATION = 889; // the mist drift, same speed
+      const FADE = DURATION - 400; // fade finishes 0.4s before the drift
       for (let i = 0; i < count; i++) {
         const drop = document.createElement('img');
         drop.src = 'assets/drop1.png';
         drop.className = 'dew-flyer delete-drop-burst';
         drop.alt = '';
-        drop.style.left = `${cx - dropSize / 2}px`;
-        drop.style.top = `${cy - dropSize / 2}px`;
-        drop.style.width = `${dropSize}px`;
-        drop.style.height = `${dropSize}px`;
+        // Small and varied like the mist specks: drop1's
+        // visible drop is ~1/4 of its box, so boxes of
+        // 4-8 units give ~1-2 unit drops.
+        const dropSize = (4 + Math.random() * 4) * scale;
+        // Scattered around the X to start, as the mist is
+        // scattered on and around the plant.
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.random() * 6; // design units from the X
+        const ox = Math.cos(angle) * radius;
+        const oy = Math.sin(angle) * radius;
+        drop.style.left = `${(cx + ox * scale - dropSize / 2).toFixed(1)}px`;
+        drop.style.top = `${(cy + oy * scale - dropSize / 2).toFixed(1)}px`;
+        drop.style.width = `${dropSize.toFixed(1)}px`;
+        drop.style.height = `${dropSize.toFixed(1)}px`;
+        // The mist pulse, each drop at its own pace.
+        drop.style.animationDuration = `${(1.4 + Math.random() * 1.8).toFixed(2)}s`;
+        drop.style.animationDelay = `${(-Math.random() * 2).toFixed(2)}s`;
         host.appendChild(drop);
-        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.6;
-        const dist = (10 + Math.random() * 8) * scale;
-        const dx = Math.cos(angle) * dist;
-        const dy = Math.sin(angle) * dist;
-        const frames = [
-          { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-          { transform: `translate(${(dx * 0.7).toFixed(1)}px, ${(dy * 0.7 - 3 * scale).toFixed(1)}px) scale(0.85)`, opacity: 1, offset: 0.55 },
-          { transform: `translate(${dx.toFixed(1)}px, ${(dy + 5 * scale).toFixed(1)}px) scale(0.55)`, opacity: 0 },
-        ];
+        // Drift outwards from the X, the mist's recipe:
+        // 3.5-6.5 design units further out, quick at first
+        // and landing at rest (cubic-bezier(0.333, 0.5,
+        // 0.667, 1)), added on top of the pulse.
+        let dx = ox;
+        let dy = oy;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.01) { dx = i % 2 ? 1 : -1; dy = -1; } else { dx /= len; dy /= len; }
+        const dist = 3.5 + Math.random() * 3;
         const done = () => drop.remove();
-        setTimeout(done, 1000); // sweep if the animation never finishes
+        setTimeout(done, DURATION + 400); // sweep if a finish never reports
         if (typeof drop.animate === 'function') {
-          const anim = drop.animate(frames, {
-            duration: 650 + Math.random() * 250,
-            easing: 'cubic-bezier(.2,.7,.4,1)',
-            fill: 'forwards',
-          });
-          if (anim && anim.finished && typeof anim.finished.then === 'function') {
-            anim.finished.then(done).catch(done);
-          }
+          try {
+            const drift = drop.animate([
+              { transform: 'translate(0px, 0px)' },
+              { transform: `translate(${(dx * dist * scale).toFixed(1)}px, ${(dy * dist * scale).toFixed(1)}px)` },
+            ], { duration: DURATION, easing: 'cubic-bezier(0.333, 0.5, 0.667, 1)', fill: 'forwards', composite: 'add' });
+            if (drift && drift.finished && typeof drift.finished.then === 'function') {
+              drift.finished.then(done).catch(done);
+            }
+          } catch (e) { /* sweep above removes it */ }
+          try {
+            drop.animate([
+              { opacity: 1 },
+              { opacity: 0 },
+            ], { duration: FADE, easing: 'linear', fill: 'forwards' });
+          } catch (e) { /* sweep above removes it */ }
         }
       }
       return count;
