@@ -2597,98 +2597,98 @@ body {
 }
 
 /* Growth stages (his spec): a smallest plant is the grown
-   sprite at 0.5 size, a smaller plant at 0.75, bottom-anchored
+   sprite at 0.25 size, a smaller plant at 0.65, bottom-anchored
    on the pot rim (the bottom rules above are untouched, so the
    shrunken canvas sits on the same seat) and centred. Width/left
    based like the pot-size rules, so the grow animation's
    transform cannot fight it. The stage scale multiplies the
-   pot-size scale: smallest on a smaller pot is 0.5 x 0.75 =
-   37.5% wide, and so on. The seat drops (dorado/dracaena) and
+   pot-size scale: smallest on a smaller pot is 0.25 x 0.75 =
+   18.75% wide, and so on. The seat drops (dorado/dracaena) and
    centring nudges (peace-lily/dracaena) scale by the same
    total, matching plantRenderScale in the script. */
 .pot .pot-plant.plant-stage-smallest {
-  width: 50%;
-  left: calc(8px * var(--scale));
-}
-.pot .pot-plant.plant-stage-smaller {
-  width: 75%;
-  left: calc(4px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smallest {
-  width: 37.5%;
-  left: calc(10px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smaller {
-  width: 56.25%;
-  left: calc(7px * var(--scale));
-}
-.pot[class*="-smallest"] .pot-plant.plant-stage-smallest {
   width: 25%;
   left: calc(12px * var(--scale));
 }
+.pot .pot-plant.plant-stage-smaller {
+  width: 65%;
+  left: calc(5.6px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest {
+  width: 18.75%;
+  left: calc(13px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller {
+  width: 48.75%;
+  left: calc(8.2px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest {
+  width: 12.5%;
+  left: calc(14px * var(--scale));
+}
 .pot[class*="-smallest"] .pot-plant.plant-stage-smaller {
-  width: 37.5%;
-  left: calc(10px * var(--scale));
+  width: 32.5%;
+  left: calc(10.8px * var(--scale));
 }
 .pot .pot-plant.plant-stage-smallest[src*="peace-lily"] {
-  left: calc(7.5px * var(--scale));
-}
-.pot .pot-plant.plant-stage-smaller[src*="peace-lily"] {
-  left: calc(3.25px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
-  left: calc(9.625px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="peace-lily"] {
-  left: calc(6.4375px * var(--scale));
-}
-.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
   left: calc(11.75px * var(--scale));
 }
+.pot .pot-plant.plant-stage-smaller[src*="peace-lily"] {
+  left: calc(4.95px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
+  left: calc(12.8125px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="peace-lily"] {
+  left: calc(7.7125px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
+  left: calc(13.875px * var(--scale));
+}
 .pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="peace-lily"] {
-  left: calc(9.625px * var(--scale));
+  left: calc(10.475px * var(--scale));
 }
 .pot .pot-plant.plant-stage-smallest[src*="dorado"] {
-  margin-bottom: calc(-4px * var(--scale));
-}
-.pot .pot-plant.plant-stage-smaller[src*="dorado"] {
-  margin-bottom: calc(-6px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dorado"] {
-  margin-bottom: calc(-3px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dorado"] {
-  margin-bottom: calc(-4.5px * var(--scale));
-}
-.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dorado"] {
   margin-bottom: calc(-2px * var(--scale));
 }
+.pot .pot-plant.plant-stage-smaller[src*="dorado"] {
+  margin-bottom: calc(-5.2px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dorado"] {
+  margin-bottom: calc(-1.5px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dorado"] {
+  margin-bottom: calc(-3.9px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dorado"] {
+  margin-bottom: calc(-1px * var(--scale));
+}
 .pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="dorado"] {
-  margin-bottom: calc(-3px * var(--scale));
+  margin-bottom: calc(-2.6px * var(--scale));
 }
 .pot .pot-plant.plant-stage-smallest[src*="dracaena"] {
-  margin-bottom: calc(-3.5px * var(--scale));
-  margin-left: calc(0.25px * var(--scale));
-}
-.pot .pot-plant.plant-stage-smaller[src*="dracaena"] {
-  margin-bottom: calc(-5.25px * var(--scale));
-  margin-left: calc(0.375px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
-  margin-bottom: calc(-2.625px * var(--scale));
-  margin-left: calc(0.1875px * var(--scale));
-}
-.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dracaena"] {
-  margin-bottom: calc(-3.9375px * var(--scale));
-  margin-left: calc(0.28125px * var(--scale));
-}
-.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
   margin-bottom: calc(-1.75px * var(--scale));
   margin-left: calc(0.125px * var(--scale));
 }
+.pot .pot-plant.plant-stage-smaller[src*="dracaena"] {
+  margin-bottom: calc(-4.55px * var(--scale));
+  margin-left: calc(0.325px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
+  margin-bottom: calc(-1.3125px * var(--scale));
+  margin-left: calc(0.09375px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dracaena"] {
+  margin-bottom: calc(-3.4125px * var(--scale));
+  margin-left: calc(0.24375px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
+  margin-bottom: calc(-0.875px * var(--scale));
+  margin-left: calc(0.0625px * var(--scale));
+}
 .pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="dracaena"] {
-  margin-bottom: calc(-2.625px * var(--scale));
-  margin-left: calc(0.1875px * var(--scale));
+  margin-bottom: calc(-2.275px * var(--scale));
+  margin-left: calc(0.1625px * var(--scale));
 }
 
 
@@ -7481,7 +7481,7 @@ document.body.innerHTML = HG_MARKUP;
     // ---------- Growth stages ----------
     // Four stages (at his word): bud -> smallest -> smaller ->
     // grown. The semi-grown stages wear the grown sprite shrunk
-    // (smallest 0.5, smaller 0.75 — see the .plant-stage-* CSS).
+    // (smallest 0.25, smaller 0.65 — see the .plant-stage-* CSS).
     // waterCount is the TOTAL counting waterings the plant has
     // had, and dataset.stageThresholds is the three cumulative
     // counts at which it leaves bud / smallest / smaller, rolled
@@ -7967,14 +7967,14 @@ document.body.innerHTML = HG_MARKUP;
     // Plants render smaller on the smaller pot sizes (the same
     // 0.75 / 0.5 the .pot-plant CSS rules use), and a plant in
     // a semi-grown stage renders its grown sprite shrunk by
-    // the stage's own scale on top of that (smallest 0.5,
-    // smaller 0.75 — the .plant-stage-* CSS rules). A bud or a
+    // the stage's own scale on top of that (smallest 0.25,
+    // smaller 0.65 — the .plant-stage-* CSS rules). A bud or a
     // dead sprite is never stage-shrunk.
     function plantStageScale(pot) {
       const src = plantSpriteSrc(pot);
       if (src.includes('bud') || src.includes('dead')) return 1;
-      if (pot.dataset.stage === 'smallest') return 0.5;
-      if (pot.dataset.stage === 'smaller') return 0.75;
+      if (pot.dataset.stage === 'smallest') return 0.25;
+      if (pot.dataset.stage === 'smaller') return 0.65;
       return 1;
     }
 
