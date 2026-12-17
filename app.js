@@ -2596,6 +2596,101 @@ body {
   left: calc(-1px * var(--scale));
 }
 
+/* Growth stages (his spec): a smallest plant is the grown
+   sprite at 0.5 size, a smaller plant at 0.75, bottom-anchored
+   on the pot rim (the bottom rules above are untouched, so the
+   shrunken canvas sits on the same seat) and centred. Width/left
+   based like the pot-size rules, so the grow animation's
+   transform cannot fight it. The stage scale multiplies the
+   pot-size scale: smallest on a smaller pot is 0.5 x 0.75 =
+   37.5% wide, and so on. The seat drops (dorado/dracaena) and
+   centring nudges (peace-lily/dracaena) scale by the same
+   total, matching plantRenderScale in the script. */
+.pot .pot-plant.plant-stage-smallest {
+  width: 50%;
+  left: calc(8px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smaller {
+  width: 75%;
+  left: calc(4px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest {
+  width: 37.5%;
+  left: calc(10px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller {
+  width: 56.25%;
+  left: calc(7px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest {
+  width: 25%;
+  left: calc(12px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smaller {
+  width: 37.5%;
+  left: calc(10px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smallest[src*="peace-lily"] {
+  left: calc(7.5px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smaller[src*="peace-lily"] {
+  left: calc(3.25px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
+  left: calc(9.625px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="peace-lily"] {
+  left: calc(6.4375px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="peace-lily"] {
+  left: calc(11.75px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="peace-lily"] {
+  left: calc(9.625px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smallest[src*="dorado"] {
+  margin-bottom: calc(-4px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smaller[src*="dorado"] {
+  margin-bottom: calc(-6px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dorado"] {
+  margin-bottom: calc(-3px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dorado"] {
+  margin-bottom: calc(-4.5px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dorado"] {
+  margin-bottom: calc(-2px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="dorado"] {
+  margin-bottom: calc(-3px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smallest[src*="dracaena"] {
+  margin-bottom: calc(-3.5px * var(--scale));
+  margin-left: calc(0.25px * var(--scale));
+}
+.pot .pot-plant.plant-stage-smaller[src*="dracaena"] {
+  margin-bottom: calc(-5.25px * var(--scale));
+  margin-left: calc(0.375px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
+  margin-bottom: calc(-2.625px * var(--scale));
+  margin-left: calc(0.1875px * var(--scale));
+}
+.pot[class*="-smaller"] .pot-plant.plant-stage-smaller[src*="dracaena"] {
+  margin-bottom: calc(-3.9375px * var(--scale));
+  margin-left: calc(0.28125px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smallest[src*="dracaena"] {
+  margin-bottom: calc(-1.75px * var(--scale));
+  margin-left: calc(0.125px * var(--scale));
+}
+.pot[class*="-smallest"] .pot-plant.plant-stage-smaller[src*="dracaena"] {
+  margin-bottom: calc(-2.625px * var(--scale));
+  margin-left: calc(0.1875px * var(--scale));
+}
+
 
 @keyframes plant-grow {
   0% {
@@ -5589,7 +5684,7 @@ document.body.innerHTML = HG_MARKUP;
       const ink = plantInkSize(pot);
       const pScale = plantRenderScale(pot);
       const seat = getPotSprite(pot).h;
-      let imgLeft = pScale === 0.5 ? 8 : pScale === 0.75 ? 4 : 0;
+      let imgLeft = 16 * (1 - pScale);
       if (src.includes('bud')) imgLeft += 0.5 * pScale;
       if (src.includes('peace-lily')) imgLeft -= 1 * pScale;
       if (src.includes('dracaena')) imgLeft += 0.5 * pScale;
@@ -6880,6 +6975,7 @@ document.body.innerHTML = HG_MARKUP;
           activePot.dataset.grownPlantImg = sprite.getAttribute('src') || sprite.src;
           activePot.dataset.stage = 'grown';
           potPlant.src = activePot.dataset.grownPlantImg;
+          potPlant.classList.remove('plant-stage-smallest', 'plant-stage-smaller');
         }
       } else if (activePot.classList.contains('has-plant')) {
         removePlant(activePot);
@@ -7381,6 +7477,180 @@ document.body.innerHTML = HG_MARKUP;
       return DEAD_PLANT_IMGS[Math.floor(Math.random() * DEAD_PLANT_IMGS.length)];
     }
 
+
+    // ---------- Growth stages ----------
+    // Four stages (at his word): bud -> smallest -> smaller ->
+    // grown. The semi-grown stages wear the grown sprite shrunk
+    // (smallest 0.5, smaller 0.75 — see the .plant-stage-* CSS).
+    // waterCount is the TOTAL counting waterings the plant has
+    // had, and dataset.stageThresholds is the three cumulative
+    // counts at which it leaves bud / smallest / smaller, rolled
+    // per stage at planting (see rollStageThresholds):
+    //   daily   3-4 waterings per stage (9-12 to fully grow)
+    //   weekly  half the due days per week, give or take 1,
+    //           at least 1, per stage
+    //   monthly 1 watering per stage
+    //   yearly  1 watering straight to grown (no semi stages)
+    // dataset.growThreshold stays as the final boundary, for
+    // the places that only ask "fully grown at how many".
+    const GROWTH_STAGES = ['bud', 'smallest', 'smaller', 'grown'];
+
+    function growthStageIndex(stage) {
+      const i = GROWTH_STAGES.indexOf(stage);
+      return i === -1 ? 0 : i;
+    }
+
+    function parseStageThresholds(pot) {
+      try {
+        const t = JSON.parse(pot.dataset.stageThresholds || 'null');
+        if (Array.isArray(t) && t.length === 3
+          && t.every(v => Number.isFinite(v) && v >= 1)
+          && t[0] <= t[1] && t[1] <= t[2]) return t;
+      } catch (e) { }
+      return null;
+    }
+
+    function stageForCount(waterCount, thresholds) {
+      if (waterCount >= thresholds[2]) return 'grown';
+      if (waterCount >= thresholds[1]) return 'smaller';
+      if (waterCount >= thresholds[0]) return 'smallest';
+      return 'bud';
+    }
+
+    // The due days per week a weekly plant has, from its saved
+    // fields (with the legacy repeat-string fallback).
+    function weeklyDueDayCount(pot) {
+      let days = [];
+      try { if (pot.dataset.repeatDays) days = JSON.parse(pot.dataset.repeatDays); } catch (e) { }
+      if (!Array.isArray(days) || !days.length) {
+        const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+        days = (pot.dataset.repeat || '').split(/\s+/)
+          .filter(tok => names.includes(tok.toLowerCase()));
+      }
+      return Math.min(7, Math.max(1, days.length || 1));
+    }
+
+    // One stage's watering target, rolled fresh for each stage
+    // a new plant will pass through.
+    function calculateGrowThreshold(repeatType, repeatDays) {
+      if (repeatType === 'daily') {
+        return Math.floor(Math.random() * 2) + 3; // 3 or 4
+      }
+      if (repeatType === 'weekly') {
+        let count = 2;
+        if (Array.isArray(repeatDays)) count = repeatDays.length;
+        else if (typeof repeatDays === 'number') count = repeatDays;
+        count = Math.min(7, Math.max(1, count || 1));
+        // Half the due days per week, give or take 1, min 1.
+        const giveOrTake = Math.floor(Math.random() * 3) - 1;
+        return Math.max(1, Math.round(count / 2) + giveOrTake);
+      }
+      return 1; // monthly and yearly: one watering per stage
+    }
+
+    // The three cumulative stage boundaries for a new plant.
+    function rollStageThresholds(repeatType, repeatDays) {
+      if (repeatType === 'yearly') return [1, 1, 1]; // straight to grown
+      const thresholds = [];
+      let total = 0;
+      for (let i = 0; i < 3; i++) {
+        total += calculateGrowThreshold(repeatType, repeatDays);
+        thresholds.push(total);
+      }
+      return thresholds;
+    }
+
+    function setStageThresholds(pot, thresholds) {
+      pot.dataset.stageThresholds = JSON.stringify(thresholds);
+      pot.dataset.growThreshold = String(thresholds[2]);
+      pot.dataset.growthV2 = 'true';
+    }
+
+    // Make sure a plant carries stage boundaries, migrating a
+    // pre-stages plant the first time it is seen: its old single
+    // growThreshold (the total it was promised to fully grow)
+    // is split into thirds, its counter is kept as-is, and its
+    // stage is read off where that counter now sits — so an
+    // existing bud part-way there wakes up smallest or smaller,
+    // and an existing grown plant stays grown. A plant with no
+    // old threshold at all rolls fresh boundaries for its
+    // schedule. The stage only ever moves up here; stepping
+    // back down is unwater's job, and death's record
+    // (deathStage) is filled in for a plant found already dead.
+    function ensureGrowthStages(pot) {
+      if (!pot || !pot.classList.contains('has-plant')) return null;
+      if (pot.dataset.decor === 'true') return null;
+      let thresholds = parseStageThresholds(pot);
+      if (!thresholds) {
+        const oldThreshold = parseInt(pot.dataset.growThreshold || '0', 10) || 0;
+        if (oldThreshold >= 1) {
+          thresholds = [
+            Math.ceil(oldThreshold / 3),
+            Math.ceil(2 * oldThreshold / 3),
+            oldThreshold,
+          ];
+        } else {
+          const repeatType = pot.dataset.repeatType || 'daily';
+          const repeatDays = repeatType === 'weekly' ? weeklyDueDayCount(pot) : undefined;
+          thresholds = rollStageThresholds(repeatType, repeatDays);
+        }
+        setStageThresholds(pot, thresholds);
+      } else if (pot.dataset.growthV2 !== 'true') {
+        setStageThresholds(pot, thresholds);
+      }
+      const waterCount = parseInt(pot.dataset.waterCount || '0', 10) || 0;
+      const derived = stageForCount(waterCount, thresholds);
+      if (growthStageIndex(derived) > growthStageIndex(pot.dataset.stage)) {
+        pot.dataset.stage = derived;
+      }
+      if (!GROWTH_STAGES.includes(pot.dataset.stage)) pot.dataset.stage = derived;
+      if (pot.dataset.deathStage === undefined
+        && (pot.dataset.diedGrown === 'true' || pot.dataset.deathWaterCount !== undefined)) {
+        if (pot.dataset.diedGrown === 'true') {
+          pot.dataset.deathStage = 'grown';
+        } else {
+          const deathCount = parseInt(pot.dataset.deathWaterCount || '0', 10) || 0;
+          const deathDerived = stageForCount(deathCount, thresholds);
+          pot.dataset.deathStage = deathDerived === 'grown' ? 'smaller' : deathDerived;
+        }
+      }
+      return thresholds;
+    }
+
+    // The cumulative count at which the plant leaves its
+    // current stage, or null when it is already grown.
+    function nextStageBoundary(pot) {
+      const thresholds = ensureGrowthStages(pot);
+      if (!thresholds) return null;
+      const idx = growthStageIndex(pot.dataset.stage);
+      return idx >= 3 ? null : thresholds[idx];
+    }
+
+    // After the counter rises: if it has crossed into a later
+    // stage, move the plant there. Returns true when the stage
+    // advanced (the watering that grows it a stage).
+    function advanceGrowthStage(pot) {
+      // Read the stage before ensureGrowthStages, which itself
+      // syncs the stage up to the counter: the advance is the
+      // crossing, whoever writes it down first.
+      const before = pot.dataset.stage;
+      const thresholds = ensureGrowthStages(pot);
+      if (!thresholds) return false;
+      const waterCount = parseInt(pot.dataset.waterCount || '0', 10) || 0;
+      const derived = stageForCount(waterCount, thresholds);
+      if (growthStageIndex(derived) <= growthStageIndex(before)) return false;
+      pot.dataset.stage = derived;
+      if (derived === 'grown') delete pot.dataset.wormBoost; // fully grown spends the worm's mark
+      return true;
+    }
+
+    // Wear the stage's shrink class (or none for bud/grown).
+    function applyStageClass(potPlant, pot) {
+      if (!potPlant) return;
+      potPlant.classList.toggle('plant-stage-smallest', pot.dataset.stage === 'smallest');
+      potPlant.classList.toggle('plant-stage-smaller', pot.dataset.stage === 'smaller');
+    }
+
     function updatePotVisuals(pot, holdRevive) {
       if (!pot || !pot.classList.contains('has-plant')) return;
       const potPlant = pot.querySelector('.pot-plant');
@@ -7392,9 +7662,12 @@ document.body.innerHTML = HG_MARKUP;
           potPlant.src = pot.dataset.grownPlantImg;
           potPlant.classList.remove('is-dead');
         }
+        potPlant.classList.remove('plant-stage-smallest', 'plant-stage-smaller');
         pot.dataset.plantState = 'healthy';
         return;
       }
+
+      ensureGrowthStages(pot);
 
       const todayStr = getGameDayStr();
       const isWateredToday = (pot.dataset.wateredToday === 'true') && (pot.dataset.lastWateredDate === todayStr);
@@ -7402,41 +7675,46 @@ document.body.innerHTML = HG_MARKUP;
       const missedCount = isWateredToday ? 0 : getMissedOpportunitiesCount(pot);
 
       if (missedCount >= 2) {
-        // Two consecutive misses kill the plant, and
-        // death resets the growth counter. (One miss
-        // does not kill or reset anything — it only
-        // costs the plant its dew for the day; see
-        // dewDropRate.) The counter it dies with is
-        // remembered first: if the watering can later
-        // marks the day it died, the death is undone
-        // and the counter is given back (see
-        // canWaterPlant).
-        if (pot.dataset.deathWaterCount === undefined
-          && pot.dataset.waterCount && pot.dataset.waterCount !== '0') {
-          pot.dataset.deathWaterCount = pot.dataset.waterCount;
+        // Two consecutive misses kill the plant. (One miss
+        // does not kill or reset anything — it only costs
+        // the plant its dew for the day; see dewDropRate.)
+        // Death remembers the growth it died with — the
+        // stage and the counter (at his word) — so a revive
+        // brings that stage back, plus the reviving watering
+        // (see the water handler and canWaterPlant). The
+        // record is written on the way into death only: a
+        // plant already lying dead (or restored dead, its
+        // record riding the bundle) keeps the record it died
+        // with, however often this runs. While dead, the
+        // shown stage drops to 'bud' and the shown counter
+        // to 0; the remembered pair is what a revive reads.
+        if (pot.dataset.plantState !== 'dead'
+          && pot.dataset.deathStage === undefined
+          && pot.dataset.deathWaterCount === undefined
+          && pot.dataset.diedGrown === undefined) {
+          pot.dataset.deathStage = GROWTH_STAGES.includes(pot.dataset.stage)
+            ? pot.dataset.stage : 'bud';
+          pot.dataset.deathWaterCount = String(parseInt(pot.dataset.waterCount || '0', 10) || 0);
+          if (pot.dataset.deathStage === 'grown') pot.dataset.diedGrown = 'true';
+          else delete pot.dataset.diedGrown;
         }
         pot.dataset.waterCount = '0';
+        pot.dataset.stage = 'bud';
       }
 
-      const isGrown = pot.dataset.stage === 'grown';
-      const normalImg = isGrown ? (pot.dataset.grownPlantImg || 'assets/bud-4.png') : 'assets/bud-4.png';
+      const stage = pot.dataset.stage || 'bud';
+      const normalImg = stage === 'bud'
+        ? 'assets/bud-4.png'
+        : (pot.dataset.grownPlantImg || 'assets/bud-4.png');
 
       if (missedCount >= 2) {
-        // Dead. Death turns the plant back into a bud:
-        // the stage drops to 'bud' now, so the reset
-        // counter and the plant's shape agree and a
-        // revive brings back a bud. A plant that dies
-        // grown still wears the dead sprite rolled for
-        // it when it was planted while it lies dead —
-        // diedGrown remembers that it died grown (the
-        // same sprite every time it dies grown). A
-        // plant planted before that was stored rolls
-        // its own here, once, and keeps it from then
-        // on. A bud that dies shows the dead bud.
-        if (isGrown) {
-          pot.dataset.diedGrown = 'true';
-          pot.dataset.stage = 'bud';
-        }
+        // Dead. A plant that dies grown still wears the dead
+        // sprite rolled for it when it was planted while it
+        // lies dead — diedGrown remembers that it died grown
+        // (the same sprite every time it dies grown). A plant
+        // planted before that was stored rolls its own here,
+        // once, and keeps it from then on. A bud or semi-grown
+        // plant that dies shows the dead bud.
         if (pot.dataset.diedGrown === 'true') {
           if (!pot.dataset.deadPlantImg || pot.dataset.deadPlantImg === 'assets/dead-bud.png') {
             pot.dataset.deadPlantImg = rollDeadPlantImg();
@@ -7447,22 +7725,38 @@ document.body.innerHTML = HG_MARKUP;
         }
         potPlant.alt = `${pot.dataset.plantName || 'Plant'} (dead)`;
         potPlant.classList.add('is-dead');
+        potPlant.classList.remove('plant-stage-smallest', 'plant-stage-smaller');
         pot.dataset.plantState = 'dead';
       } else if (holdRevive && pot.dataset.plantState === 'dead') {
         // Revived by this watering, but the reveal is held:
         // the plant keeps its dead look until the caller runs
         // this again a moment later (once the water has hit).
       } else {
-        // Healthy, one miss, or revived. The plant's
-        // rolled dead sprite is NOT cleared — it stays
-        // the plant's own for whenever it dies grown
-        // again — but the died-grown mark is spent, and
-        // so is the remembered death counter.
+        // Healthy, one miss, or revived. A plant coming back
+        // from dead without a watering handler having already
+        // restored it (the misses stopped counting some other
+        // way) gets its remembered stage and counter back, no
+        // watering added. The plant's rolled dead sprite is
+        // NOT cleared — it stays the plant's own for whenever
+        // it dies grown again — but the death record is spent.
+        if (pot.dataset.plantState === 'dead' && pot.dataset.deathStage
+          && pot.dataset.stage === 'bud'
+          && (parseInt(pot.dataset.waterCount || '0', 10) || 0) === 0) {
+          pot.dataset.stage = pot.dataset.deathStage;
+          pot.dataset.waterCount = pot.dataset.deathWaterCount || '0';
+        }
         delete pot.dataset.diedGrown;
         delete pot.dataset.deathWaterCount;
-        potPlant.src = normalImg;
-        potPlant.alt = isGrown ? (pot.dataset.plantName || '') : `${pot.dataset.plantName || ''} (bud)`;
+        delete pot.dataset.deathStage;
+        const shownStage = pot.dataset.stage || 'bud';
+        potPlant.src = shownStage === 'bud'
+          ? 'assets/bud-4.png'
+          : (pot.dataset.grownPlantImg || 'assets/bud-4.png');
+        potPlant.alt = shownStage === 'grown'
+          ? (pot.dataset.plantName || '')
+          : `${pot.dataset.plantName || ''} (${shownStage})`;
         potPlant.classList.remove('is-dead');
+        applyStageClass(potPlant, pot);
         pot.dataset.plantState = 'healthy';
       }
 
@@ -7487,7 +7781,7 @@ document.body.innerHTML = HG_MARKUP;
     // when the next day's reward is granted. Dead plants are the
     // one exception to hand collection: their −2 is taken
     // automatically at day start, and the total can go below 0:
-    //   bud ....... 1 drop a day
+    //   bud/semi .. 1 drop a day
     //   dead ...... -2 drops a day
     //   flower .... 5 (daily/weekly), 10 (monthly) or 20 (yearly)
     //               on the day after it was watered, 2 a day after
@@ -7510,7 +7804,7 @@ document.body.innerHTML = HG_MARKUP;
       if (!pot.classList.contains('has-plant')) return 0;
       if (getMissedOpportunitiesCount(pot) >= 2) return -2; // dead
       if (getMissedOpportunitiesCount(pot) === 1) return 0; // one miss: no dew today
-      if (pot.dataset.stage !== 'grown') return 1; // bud
+      if (pot.dataset.stage !== 'grown') return 1; // bud and semi-grown (at his word)
       // A flower pays its big rate on the day after a watering.
       let history = [];
       try {
@@ -7671,12 +7965,24 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Plants render smaller on the smaller pot sizes (the same
-    // 0.75 / 0.5 the .pot-plant CSS rules use).
+    // 0.75 / 0.5 the .pot-plant CSS rules use), and a plant in
+    // a semi-grown stage renders its grown sprite shrunk by
+    // the stage's own scale on top of that (smallest 0.5,
+    // smaller 0.75 — the .plant-stage-* CSS rules). A bud or a
+    // dead sprite is never stage-shrunk.
+    function plantStageScale(pot) {
+      const src = plantSpriteSrc(pot);
+      if (src.includes('bud') || src.includes('dead')) return 1;
+      if (pot.dataset.stage === 'smallest') return 0.5;
+      if (pot.dataset.stage === 'smaller') return 0.75;
+      return 1;
+    }
+
     function plantRenderScale(pot) {
       const type = pot.dataset.potType || '';
-      if (type.endsWith('smallest')) return 0.5;
-      if (type.endsWith('smaller')) return 0.75;
-      return 1;
+      const potScale = type.endsWith('smallest') ? 0.5
+        : type.endsWith('smaller') ? 0.75 : 1;
+      return potScale * plantStageScale(pot);
     }
 
     // Show or hide a pot's dew icon and dew-drop scatter so they
@@ -7782,9 +8088,9 @@ document.body.innerHTML = HG_MARKUP;
       return isDueOn(pot, t);
     }
 
-    // The "about to grow" sparkles: a living bud whose
-    // growth counter sits exactly one below its target — so
-    // the next counting watering is the one that grows it.
+    // The "about to grow" sparkles: a living plant whose
+    // growth counter sits one below its next stage boundary —
+    // so the next counting watering grows it a stage.
     // The sparkles show up the day BEFORE that watering can
     // happen (at his word) and keep sparkling on the day of
     // the watering itself; they stop only when the plant
@@ -7802,10 +8108,11 @@ document.body.innerHTML = HG_MARKUP;
     // label reads it too, so the two always agree.
     function isAboutToGrow(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return false;
-      if (pot.dataset.stage !== 'bud') return false;
+      if (pot.dataset.decor === 'true') return false;
+      const boundary = nextStageBoundary(pot);
+      if (boundary === null) return false; // already grown
       const wc = parseInt(pot.dataset.waterCount || '0', 10) || 0;
-      const th = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
-      return wc === th - 1
+      return wc >= boundary - 1
         && getMissedOpportunitiesCount(pot) < 2
         && (isDueOn(pot, getGameDate()) || isDueTomorrow(pot));
     }
@@ -7813,7 +8120,7 @@ document.body.innerHTML = HG_MARKUP;
     function renderGrowHint(pot) {
       if (!pot) return;
       const wc = parseInt(pot.dataset.waterCount || '0', 10) || 0;
-      const th = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
+      const th = nextStageBoundary(pot) || 0;
       const show = isAboutToGrow(pot);
       // No date in the state: while the plant stays one
       // away, the same sparkles persist across days
@@ -8235,7 +8542,7 @@ document.body.innerHTML = HG_MARKUP;
     // The dataset fields that carry a plant. Streak, dead/healthy
     // state and dew drops are all worked out from these, so they
     // do not need saving of their own.
-    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg', 'diedGrown', 'deathWaterCount'];
+    const PLANT_DATA_KEYS = ['plantName', 'plantType', 'grownPlantImg', 'repeatType', 'repeatDays', 'repeatDayNum', 'repeatMonth', 'repeat', 'stage', 'waterCount', 'growThreshold', 'wateredToday', 'lastWateredDate', 'createdDate', 'waterHistory', 'dewToday', 'dewCollected', 'dewDay', 'beeBoost', 'wormBoost', 'deadPlantImg', 'diedGrown', 'deathWaterCount', 'stageThresholds', 'growthV2', 'deathStage'];
 
     // ---------- The bee ----------
     // A rare visitor. Time runs in 22-minute cycles and the
@@ -9583,10 +9890,17 @@ document.body.innerHTML = HG_MARKUP;
     let wormState = null; // { el, frameEl, x, y, row, dir, frame, timer, phase, target, targetX, targetRow, travelDir, halfX, leapFrom, leapTo, leapTick, delivered }
 
     function wormEligiblePlants() {
-      return pots.filter(pot => pot.classList.contains('has-plant')
-        && pot.dataset.stage === 'bud'
-        && getMissedOpportunitiesCount(pot) < 2
-        && (parseInt(pot.dataset.growThreshold || '0', 10) - parseInt(pot.dataset.waterCount || '0', 10)) >= 2);
+      // A living bud or semi-grown plant at least two
+      // waterings from its next stage, so the worm's +1 never
+      // grows a plant a stage by itself.
+      return pots.filter(pot => {
+        if (!pot.classList.contains('has-plant')) return false;
+        if (pot.dataset.decor === 'true') return false;
+        if (getMissedOpportunitiesCount(pot) >= 2) return false;
+        const boundary = nextStageBoundary(pot);
+        if (boundary === null) return false; // grown
+        return (boundary - (parseInt(pot.dataset.waterCount || '0', 10) || 0)) >= 2;
+      });
     }
 
     // The eligible bud nearest to a stage point, if any.
@@ -9831,7 +10145,8 @@ document.body.innerHTML = HG_MARKUP;
     // as it leaves.
     function wormArrive(st) {
       const pot = st.target;
-      if (pot && pot.classList.contains('has-plant') && pot.dataset.stage === 'bud'
+      if (pot && pot.classList.contains('has-plant') && pot.dataset.stage !== 'grown'
+        && pot.dataset.decor !== 'true'
         && getMissedOpportunitiesCount(pot) < 2) {
         pot.dataset.waterCount = String((parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1);
         // The bud wears the worm's mark in its popup until
@@ -10326,9 +10641,15 @@ document.body.innerHTML = HG_MARKUP;
             potPlant.className = 'pot-plant';
             pot.appendChild(potPlant);
           }
+          // Clear the previous plant's fields first, so a
+          // field the bundle does not carry (an old bundle
+          // with no stage boundaries, say) cannot leak in
+          // from whatever plant sat here before.
+          PLANT_DATA_KEYS.forEach(k => { delete pot.dataset[k]; });
           PLANT_DATA_KEYS.forEach(k => {
             if (entry.plant[k] !== undefined) pot.dataset[k] = entry.plant[k];
           });
+          ensureGrowthStages(pot);
           pot.setAttribute('aria-label', `${entry.plant.plantName || 'Plant'} plant`);
           pot.dataset.streak = JSON.stringify(calculateStreak(pot));
           updatePotVisuals(pot);
@@ -11230,10 +11551,10 @@ document.body.innerHTML = HG_MARKUP;
     // the day itself. The can always marks the latest
     // missed day, so for a dead plant that day is the
     // day it died — with it watered, the death never
-    // happened: the plant keeps the shape it died in and
-    // the growth counter it died with (deathWaterCount,
-    // remembered by updatePotVisuals), plus this
-    // watering, and the −2 dead-plant dew penalty it was
+    // happened: the plant keeps the stage it died in and
+    // the growth counter it died with (deathStage /
+    // deathWaterCount, remembered by updatePotVisuals),
+    // plus this watering, and the −2 dead-plant dew penalty it was
     // charged this morning is lifted (a plant with a
     // missed day simply earns no dew). A plant that was
     // not dead just gains the watering, as before.
@@ -11241,10 +11562,12 @@ document.body.innerHTML = HG_MARKUP;
     function canWaterPlant(pot) {
       const dateIso = canTargetDate(pot);
       if (!dateIso) return false;
+      ensureGrowthStages(pot);
       const wasDead = getMissedOpportunitiesCount(pot) >= 2;
       // The death record is read now: the visuals update
       // below spends it once the plant is healthy again.
-      const diedGrown = pot.dataset.diedGrown === 'true';
+      const deathStage = pot.dataset.deathStage
+        || (pot.dataset.diedGrown === 'true' ? 'grown' : 'bud');
       const deathWaterCount = parseInt(pot.dataset.deathWaterCount || '0', 10) || 0;
       let history = [];
       try { if (pot.dataset.waterHistory) history = JSON.parse(pot.dataset.waterHistory); } catch (e) { }
@@ -11262,18 +11585,23 @@ document.body.innerHTML = HG_MARKUP;
       const undied = wasDead && getMissedOpportunitiesCount(pot) < 2;
       let waterCount;
       if (undied) {
-        if (diedGrown) pot.dataset.stage = 'grown';
+        // The death never happened: the remembered stage
+        // comes back, plus this watering.
+        pot.dataset.stage = deathStage;
         waterCount = deathWaterCount + 1;
         if (pot.dataset.dewToday === '-2') pot.dataset.dewToday = '0';
       } else if (wasDead) {
-        waterCount = 1; // a plain revive: the counter restarts
+        // Still dead after the marked day (more misses
+        // behind it): the day is marked, but the plant is
+        // not revived, so its remembered growth is left
+        // exactly as it died — no watering is counted yet.
+        waterCount = 0;
       } else {
         waterCount = (parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1;
       }
       updatePotVisuals(pot, wasDead);
       pot.dataset.waterCount = String(waterCount);
-      const growThreshold = parseInt(pot.dataset.growThreshold || '5', 10) || 5;
-      const shouldGrow = pot.dataset.stage === 'bud' && waterCount >= growThreshold;
+      const shouldGrow = (!wasDead || undied) && advanceGrowthStage(pot);
       playWateringAnimation(pot);
       if (wasDead) {
         // The plant revives 0.7s after the water starts
@@ -11288,21 +11616,25 @@ document.body.innerHTML = HG_MARKUP;
           }
         }, 700);
       }
-      if (shouldGrow) {
-        pot.dataset.stage = 'grown';
-        delete pot.dataset.wormBoost; // growing spends the worm's mark
-      }
       setTimeout(() => {
         playSparkleAnimation(pot);
         if (shouldGrow) {
           const potPlant = pot.querySelector('.pot-plant');
           if (potPlant && pot.dataset.grownPlantImg) {
             potPlant.src = pot.dataset.grownPlantImg;
-            potPlant.alt = pot.dataset.plantName || '';
+            potPlant.alt = pot.dataset.stage === 'grown'
+              ? (pot.dataset.plantName || '')
+              : `${pot.dataset.plantName || ''} (${pot.dataset.stage})`;
+            applyStageClass(potPlant, pot);
             potPlant.classList.remove('plant-growing');
             void potPlant.offsetWidth;
             potPlant.classList.add('plant-growing');
           }
+          // The plant's shape changed: its dew icon/scatter
+          // and grow hint sit on the new stage.
+          pot._dewState = null;
+          renderDew(pot);
+          renderGrowHint(pot);
         }
       }, 700);
       updateDewDrops();
@@ -18538,7 +18870,7 @@ document.body.innerHTML = HG_MARKUP;
 
       const plantName = pot.dataset.plantName || 'Plant Name';
       const isDead = pot.dataset.plantState === 'dead';
-      const isBud = pot.dataset.stage !== 'grown';
+      const isNotGrown = pot.dataset.stage !== 'grown';
 
       pdTitle.textContent = '';
       const titleLine = document.createElement('span');
@@ -18560,14 +18892,16 @@ document.body.innerHTML = HG_MARKUP;
         span.className = 'pd-title-status pd-title-status--dead';
         span.textContent = '(dead)';
         titleLine.appendChild(span);
-      } else if (isBud) {
+      } else if (isNotGrown) {
         const span = document.createElement('span');
         span.className = 'pd-title-status pd-title-status--bud';
-        span.textContent = isAboutToGrow(pot) ? '(about to grow)' : '(bud)';
+        span.textContent = isAboutToGrow(pot)
+          ? '(about to grow)'
+          : `(${pot.dataset.stage || 'bud'})`;
         titleLine.appendChild(span);
-        // A bud the worm helped wears the worm next to its
-        // (bud) label until it grows (at his word) — one
-        // worm per visit.
+        // A plant the worm helped wears the worm next to its
+        // stage label until it is fully grown (at his word) —
+        // one worm per visit.
         if (pot.dataset.wormBoost) {
           const wormCount = parseInt(pot.dataset.wormBoost, 10) || 1;
           for (let wi = 0; wi < wormCount; wi++) {
@@ -19023,6 +19357,8 @@ document.body.innerHTML = HG_MARKUP;
       const isBud = pot.dataset.stage === 'bud';
       const yBase = isBud ? 4 : -6;
       const ySpan = isBud ? 14 : 24;
+      // (A semi-grown plant's burst is shrunk to its stage by
+      // scaleAnimToPot, like its watering pour.)
 
       const sparkleDefs = [
         { type: 1, x: 8, y: yBase },
@@ -19060,39 +19396,6 @@ document.body.innerHTML = HG_MARKUP;
       pot.appendChild(anim);
 
       setTimeout(() => anim.remove(), 1500);
-    }
-
-    function calculateGrowThreshold(repeatType, repeatDays) {
-      if (repeatType === 'daily') {
-        // daily -> after watering for 4-6 times
-        return Math.floor(Math.random() * 3) + 4; // 4, 5, or 6
-      }
-      if (repeatType === 'weekly') {
-        let count = 2;
-        if (Array.isArray(repeatDays)) {
-          count = repeatDays.length;
-        } else if (typeof repeatDays === 'number') {
-          count = repeatDays;
-        }
-        if (count <= 0) count = 1;
-        if (count > 7) count = 7;
-
-        // weekly -> anytime on the second week of watering,
-        // however many due days it has: more than one full
-        // week of due waterings, up to two weeks' worth.
-        const minWaters = count + 1;
-        const maxWaters = 2 * count;
-        return Math.floor(Math.random() * (maxWaters - minWaters + 1)) + minWaters;
-      }
-      if (repeatType === 'monthly') {
-        // monthly -> on the first water
-        return 1;
-      }
-      if (repeatType === 'yearly') {
-        // yearly -> on the first water
-        return 1;
-      }
-      return 5;
     }
 
     // Wires one pot's click handler (open Add Plant, or the plant
@@ -19196,6 +19499,10 @@ document.body.innerHTML = HG_MARKUP;
       delete pot.dataset.stage;
       delete pot.dataset.waterCount;
       delete pot.dataset.growThreshold;
+      delete pot.dataset.stageThresholds;
+      delete pot.dataset.growthV2;
+      delete pot.dataset.deathStage;
+      delete pot.dataset.wormBoost;
       delete pot.dataset.wateredToday;
       delete pot.dataset.lastWateredDate;
       delete pot.dataset.streak;
@@ -19269,14 +19576,15 @@ document.body.innerHTML = HG_MARKUP;
       if (counted) {
         const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
         pot.dataset.waterCount = String(wc);
-        // A revived plant keeps its stage — death already
-        // turned it back into a bud, so a revive watering
-        // that is taken back leaves the bud it brought
-        // back; only a live plant's own growing watering
-        // is un-grown here.
-        if (!wasDeadAtStart && pot.dataset.stage === 'grown'
-          && wc < (parseInt(pot.dataset.growThreshold || '5', 10) || 5)) {
-          pot.dataset.stage = 'bud';
+        // A live plant's stage is read back off the stepped-
+        // back counter, so unwatering the watering that
+        // crossed a stage boundary steps it back a stage.
+        // A revived plant instead dies again below, and
+        // death re-records the stage/counter it now stands
+        // at — the remembered growth, minus this watering.
+        if (!wasDeadAtStart) {
+          const thresholds = ensureGrowthStages(pot);
+          if (thresholds) pot.dataset.stage = stageForCount(wc, thresholds);
         }
       }
       pot.dataset.streak = JSON.stringify(calculateStreak(pot));
@@ -19366,25 +19674,39 @@ document.body.innerHTML = HG_MARKUP;
           if (potData.id === 'blue-smallest') activePot.classList.add('pot--blue-smallest');
           if (potData.id === 'grey-smallest') activePot.classList.add('pot--grey-smallest');
 
-          // Check if already grown or new bud
-          const alreadyGrown = activePot.dataset.stage === 'grown';
-          if (alreadyGrown) {
-            potPlant.src = plantImg.src;
-            potPlant.alt = plantInput.value.trim();
+          // A new plant starts as a bud with its stage
+          // boundaries rolled for its schedule. An edit keeps
+          // the plant's stage, counter and boundaries exactly
+          // as they stand (only the sprite/name may change);
+          // updatePotVisuals below puts the right sprite and
+          // stage shrink on it.
+          const isExistingPlant = !isNewPlant
+            && GROWTH_STAGES.includes(activePot.dataset.stage);
+          if (isExistingPlant) {
+            ensureGrowthStages(activePot);
+            potPlant.src = activePot.dataset.stage === 'bud'
+              ? 'assets/bud-4.png' : plantImg.src;
+            potPlant.alt = activePot.dataset.stage === 'grown'
+              ? plantInput.value.trim()
+              : `${plantInput.value.trim()} (${activePot.dataset.stage})`;
+            applyStageClass(potPlant, activePot);
           } else {
             activePot.dataset.stage = 'bud';
-            activePot.dataset.growThreshold = calculateGrowThreshold(currentRepeat, parsedDays).toString();
+            setStageThresholds(activePot,
+              rollStageThresholds(currentRepeat, parsedDays));
+            activePot.dataset.waterCount = '0';
+            delete activePot.dataset.deathStage;
+            delete activePot.dataset.deathWaterCount;
+            delete activePot.dataset.diedGrown;
             // Roll this plant's dead sprite now, at planting;
             // it stays the plant's own for life. (An edit of
             // a plant that already has one keeps it.)
             if (!activePot.dataset.deadPlantImg) {
               activePot.dataset.deadPlantImg = rollDeadPlantImg();
             }
-            if (!activePot.dataset.waterCount) {
-              activePot.dataset.waterCount = '0';
-            }
             potPlant.src = 'assets/bud-4.png';
             potPlant.alt = `${plantInput.value.trim()} (bud)`;
+            applyStageClass(potPlant, activePot);
           }
 
           activePot.setAttribute('aria-label', `${plantInput.value.trim()} plant`);
@@ -19452,10 +19774,14 @@ document.body.innerHTML = HG_MARKUP;
         return;
       }
 
-      // If missed watering opportunities occurred, reset growth counter
-      if (isDead) {
-        pot.dataset.waterCount = '0';
-      }
+      // A dead plant's remembered stage/counter, read before
+      // the visuals update below spends the death record:
+      // the reviving watering brings that stage back, plus
+      // one watering (at his word).
+      ensureGrowthStages(pot);
+      const deathStage = pot.dataset.deathStage
+        || (pot.dataset.diedGrown === 'true' ? 'grown' : 'bud');
+      const deathWaterCount = parseInt(pot.dataset.deathWaterCount || '0', 10) || 0;
 
       pot.dataset.wateredToday = 'true';
       pot.dataset.lastWateredDate = todayStr;
@@ -19478,16 +19804,19 @@ document.body.innerHTML = HG_MARKUP;
       updatePotVisuals(pot, isDead);
 
       // Only a counting watering (first water of the day, on a due
-      // day or into a dead plant) grows the plant
+      // day or into a dead plant) grows the plant. A reviving
+      // watering restores the remembered stage and counter,
+      // plus one — which may itself cross the next boundary.
       let shouldGrow = false;
       if (countsForGrowth) {
-        let waterCount = parseInt(pot.dataset.waterCount || '0', 10);
-        waterCount++;
-        pot.dataset.waterCount = waterCount.toString();
-
-        const growThreshold = parseInt(pot.dataset.growThreshold || '5', 10);
-        const isBud = pot.dataset.stage === 'bud';
-        shouldGrow = isBud && (waterCount >= growThreshold);
+        if (isDead) {
+          pot.dataset.stage = deathStage;
+          pot.dataset.waterCount = String(deathWaterCount + 1);
+        } else {
+          const waterCount = (parseInt(pot.dataset.waterCount || '0', 10) || 0) + 1;
+          pot.dataset.waterCount = waterCount.toString();
+        }
+        shouldGrow = advanceGrowthStage(pot);
       }
 
       closePlantDetailsModal();
@@ -19509,11 +19838,6 @@ document.body.innerHTML = HG_MARKUP;
         }, 700);
       }
 
-      if (shouldGrow) {
-        pot.dataset.stage = 'grown';
-        delete pot.dataset.wormBoost; // growing spends the worm's mark
-      }
-
       if (countsForGrowth) {
         // The sparkles play only when the growth counter went
         // up (Shusuke's rule) — and, when this watering grows
@@ -19526,11 +19850,19 @@ document.body.innerHTML = HG_MARKUP;
             const potPlant = pot.querySelector('.pot-plant');
             if (potPlant && pot.dataset.grownPlantImg) {
               potPlant.src = pot.dataset.grownPlantImg;
-              potPlant.alt = pot.dataset.plantName || '';
+              potPlant.alt = pot.dataset.stage === 'grown'
+                ? (pot.dataset.plantName || '')
+                : `${pot.dataset.plantName || ''} (${pot.dataset.stage})`;
+              applyStageClass(potPlant, pot);
               potPlant.classList.remove('plant-growing');
               void potPlant.offsetWidth;
               potPlant.classList.add('plant-growing');
             }
+            // The plant's shape changed: its dew icon/scatter
+            // and grow hint sit on the new stage.
+            pot._dewState = null;
+            renderDew(pot);
+            renderGrowHint(pot);
           }
         }, 700);
       }
@@ -19815,9 +20147,13 @@ document.body.innerHTML = HG_MARKUP;
     function devGrowAllPlants() {
       const pots = document.querySelectorAll('.pot.has-plant');
       pots.forEach(pot => {
+        ensureGrowthStages(pot);
         pot.dataset.stage = 'grown';
         pot.dataset.plantState = 'healthy';
         delete pot.dataset.wormBoost;
+        delete pot.dataset.deathStage;
+        delete pot.dataset.deathWaterCount;
+        delete pot.dataset.diedGrown;
         // The plant's rolled dead sprite stays — it is the
         // plant's own for life, dev-grown or not.
         if (pot.dataset.growThreshold) {
@@ -19828,6 +20164,7 @@ document.body.innerHTML = HG_MARKUP;
           potPlant.src = pot.dataset.grownPlantImg;
           potPlant.alt = pot.dataset.plantName || '';
           potPlant.classList.remove('is-dead');
+          potPlant.classList.remove('plant-stage-smallest', 'plant-stage-smaller');
           potPlant.classList.remove('plant-growing');
           void potPlant.offsetWidth;
           potPlant.classList.add('plant-growing');
@@ -19848,6 +20185,9 @@ document.body.innerHTML = HG_MARKUP;
       document.querySelectorAll('.pot.has-plant').forEach(pot => {
         pot.dataset.stage = 'bud';
         pot.dataset.waterCount = '0';
+        delete pot.dataset.deathStage;
+        delete pot.dataset.deathWaterCount;
+        delete pot.dataset.diedGrown;
         updatePotVisuals(pot);
       });
       saveGarden();
@@ -19907,12 +20247,14 @@ document.body.innerHTML = HG_MARKUP;
           if (counted) {
             const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
             pot.dataset.waterCount = String(wc);
-            // Only a live bud's growing watering is undone: a
-            // revived plant keeps its stage (death already
-            // turned it back into a bud).
-            if (!wasDeadAtStart && pot.dataset.stage === 'grown'
-              && wc < (parseInt(pot.dataset.growThreshold || '5', 10) || 5)) {
-              pot.dataset.stage = 'bud';
+            // A live plant's stage is read back off the
+            // stepped-back counter (crossing a boundary
+            // backwards steps it back a stage); a revived
+            // plant dies again below and death re-records
+            // its remembered stage/counter.
+            if (!wasDeadAtStart) {
+              const thresholds = ensureGrowthStages(pot);
+              if (thresholds) pot.dataset.stage = stageForCount(wc, thresholds);
             }
           }
           pot.dataset.streak = JSON.stringify(calculateStreak(pot));
