@@ -6659,11 +6659,69 @@ document.body.innerHTML = HG_MARKUP;
       playSfx('potplace');
     }
 
+
+    // Deleting a plant takes its collected dew out of
+    // today's tally (his word): a little burst of drop1
+    // sprites scattering from the delete X and fading
+    // away marks the loss. Fires on every plant deletion
+    // — the drag-to-delete X (deletePot) and the remove
+    // buttons (where the burst comes from the spot the
+    // X floats at for that pot) — whether
+    // or not the plant had dew collected today. An empty
+    // pot deleting bursts nothing.
+    function burstDeleteDrops(pot) {
+      if (!pot || !pot.classList.contains('has-plant')) return 0;
+      const pos = getPotPos(pot);
+      const box = deleteXBox(pos,
+        SLOT_ROW_TOP[pos.row] + effectiveStackDy(pot) + potTallestTop(pot));
+      const rect = stageEl.getBoundingClientRect();
+      const scale = rect.width ? rect.width / 256 : 1;
+      const cx = rect.left + (box.left + DELETE_X_SIZE / 2) * scale;
+      const cy = rect.top + (box.top + DELETE_X_SIZE / 2) * scale;
+      const host = document.body || stageEl;
+      const dropSize = 16 * scale; // ~4-unit visible drop, like the dew icon
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const drop = document.createElement('img');
+        drop.src = 'assets/drop1.png';
+        drop.className = 'dew-flyer delete-drop-burst';
+        drop.alt = '';
+        drop.style.left = `${cx - dropSize / 2}px`;
+        drop.style.top = `${cy - dropSize / 2}px`;
+        drop.style.width = `${dropSize}px`;
+        drop.style.height = `${dropSize}px`;
+        host.appendChild(drop);
+        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+        const dist = (10 + Math.random() * 8) * scale;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        const frames = [
+          { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+          { transform: `translate(${(dx * 0.7).toFixed(1)}px, ${(dy * 0.7 - 3 * scale).toFixed(1)}px) scale(0.85)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${dx.toFixed(1)}px, ${(dy + 5 * scale).toFixed(1)}px) scale(0.55)`, opacity: 0 },
+        ];
+        const done = () => drop.remove();
+        setTimeout(done, 1000); // sweep if the animation never finishes
+        if (typeof drop.animate === 'function') {
+          const anim = drop.animate(frames, {
+            duration: 650 + Math.random() * 250,
+            easing: 'cubic-bezier(.2,.7,.4,1)',
+            fill: 'forwards',
+          });
+          if (anim && anim.finished && typeof anim.finished.then === 'function') {
+            anim.finished.then(done).catch(done);
+          }
+        }
+      }
+      return count;
+    }
+
     // Removes a pot from the shelf for good, plant and all (the
     // plant's state lives in the pot's dataset, so it goes with the
     // element). Only called from a drop on the delete marker. The
     // last pot can go too: the shelf just stands empty.
     function deletePot(pot) {
+      burstDeleteDrops(pot);
       // A decor pot was paid for: deleting it refunds its
       // price into today's tally (at his word). A plain
       // pot is free, so nothing comes back.
@@ -19576,6 +19634,7 @@ document.body.innerHTML = HG_MARKUP;
         apRemove.textContent = 'confirm';
         return;
       }
+      burstDeleteDrops(activePot);
       removePlant(activePot);
       closeModal();
     });
@@ -19935,6 +19994,7 @@ document.body.innerHTML = HG_MARKUP;
         pdRemove.textContent = 'confirm';
         return;
       }
+      burstDeleteDrops(currentDetailsPot);
       removePlant(currentDetailsPot);
       closePlantDetailsModal();
     });
