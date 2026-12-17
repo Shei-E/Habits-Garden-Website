@@ -9947,14 +9947,30 @@ document.body.innerHTML = HG_MARKUP;
     // more can happen that day (at his word). An encounter
     // that appears but is never clicked does not count.
     const ENCOUNTER_CLICKS_KEY = 'hg.encounterClicks.v1';
+    // In-memory mirrors of both stamps: lsSet silently
+    // no-ops when storage is unavailable (private mode,
+    // quota), and without these the 15-second check would
+    // respawn a visitor in the same window once the first
+    // one leaves — two bees back to back in one tab.
+    let lastEncounterWindow = null;
+    let encounterClicksMemory = null; // { day, count }
     function encounterClicksToday() {
+      const today = getLocalDateStr(getGameDate());
       const raw = lsGet(ENCOUNTER_CLICKS_KEY);
-      if (typeof raw !== 'string') return 0;
-      const parts = raw.split(':');
-      return parts[0] === getLocalDateStr(getGameDate()) ? (parseInt(parts[1], 10) || 0) : 0;
+      let stored = 0;
+      if (typeof raw === 'string') {
+        const parts = raw.split(':');
+        if (parts[0] === today) stored = parseInt(parts[1], 10) || 0;
+      }
+      const remembered = encounterClicksMemory && encounterClicksMemory.day === today
+        ? encounterClicksMemory.count : 0;
+      return Math.max(stored, remembered);
     }
     function noteEncounterClicked() {
-      lsSet(ENCOUNTER_CLICKS_KEY, getLocalDateStr(getGameDate()) + ':' + (encounterClicksToday() + 1));
+      const today = getLocalDateStr(getGameDate());
+      const count = encounterClicksToday() + 1;
+      encounterClicksMemory = { day: today, count };
+      lsSet(ENCOUNTER_CLICKS_KEY, today + ':' + count);
     }
     function maybeShowEncounterAt(nowMs) {
       if (beeState || wormState || butterflyState) return;
@@ -9969,7 +9985,7 @@ document.body.innerHTML = HG_MARKUP;
           (document.getElementById('signin-modal')?.classList.contains('is-open'))) return;
       if (!isBeeTimeAt(nowMs)) return;
       const idx = beeWindowIndexAt(nowMs);
-      if (lsGet(ENCOUNTER_STAMP_KEY) === idx) return;
+      if (lastEncounterWindow === idx || lsGet(ENCOUNTER_STAMP_KEY) === idx) return;
       if (encounterClicksToday() >= 2) return;
       const options = [];
       const flowers = beeFlowers();
@@ -9978,6 +9994,7 @@ document.body.innerHTML = HG_MARKUP;
       if (flowers.length) options.push('butterfly');
       if (!options.length) return;
       const pick = options[Math.floor(Math.random() * options.length)];
+      lastEncounterWindow = idx;
       lsSet(ENCOUNTER_STAMP_KEY, idx);
       if (pick === 'bee') startBee(flowers);
       else if (pick === 'butterfly') startButterfly(flowers);
