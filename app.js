@@ -19329,16 +19329,50 @@ document.body.innerHTML = HG_MARKUP;
     }, { passive: false });
 
     // Pot overlay effects (the watering pour, the sparkle
-    // burst) are drawn for a full-size plant; on a smaller
-    // pot the whole layer shrinks by the plant's own scale,
-    // around the pot's bottom centre where the plant sits,
-    // so the effect hugs the plant at every pot size (at
+    // burst) are drawn for a full-size plant; the whole
+    // layer shrinks by the plant's own scale so the effect
+    // hugs the plant at every pot size and growth stage (at
     // his word: every animation scales with the pot).
-    function scaleAnimToPot(anim, pot) {
-      const s = plantRenderScale(pot);
+    // The two shrinks anchor differently, though: a smaller
+    // pot's plant still sits on the shelf line, so that
+    // shrink pivots on the pot box's bottom centre, while a
+    // semi-grown stage's sprite is bottom-anchored on the
+    // pot's rim — pivoting its shrink on the box bottom
+    // sank the pour and the sparkles down into the pot,
+    // below the little plant. So the stage shrink pivots
+    // on the rim, and the origin below is the two pivots
+    // composed (stage 1 keeps the old bottom pivot exactly;
+    // a full-size pot pivots on the rim alone).
+    // Which stage's scale: the pour plays over the plant
+    // as it stands, so it reads the sprite's shrink class
+    // (on a growing watering the dataset has already
+    // advanced but the sprite swaps 0.7s later); the
+    // sparkle burst plays at that swap, so it reads the
+    // dataset stage it is about to reveal — a bud growing
+    // to smallest still wears the bud sprite when its
+    // burst starts, and plantStageScale would call that
+    // full-size.
+    function scaleAnimToPot(anim, pot, useDatasetStage) {
+      const type = pot.dataset.potType || '';
+      const potScale = type.endsWith('smallest') ? 0.5
+        : type.endsWith('smaller') ? 0.75 : 1;
+      let stageScale;
+      if (useDatasetStage) {
+        stageScale = pot.dataset.stage === 'smallest' ? 0.25
+          : pot.dataset.stage === 'smaller' ? 0.65 : 1;
+      } else {
+        const img = pot.querySelector('.pot-plant');
+        stageScale = img && img.classList.contains('plant-stage-smallest') ? 0.25
+          : img && img.classList.contains('plant-stage-smaller') ? 0.65 : 1;
+      }
+      const s = potScale * stageScale;
       if (s !== 1) {
+        const rimY = POT_SIZE - getPotSprite(pot).h;
+        const originY = (rimY * (1 - stageScale)
+          + stageScale * POT_SIZE * (1 - potScale)) / (1 - s);
         anim.style.transform = `scale(${s})`;
-        anim.style.transformOrigin = '50% 100%';
+        anim.style.transformOrigin =
+          `50% ${parseFloat((originY / POT_SIZE * 100).toFixed(4))}%`;
       }
     }
 
@@ -19363,13 +19397,15 @@ document.body.innerHTML = HG_MARKUP;
       pot._sparkleBurstAt = Date.now(); // the grow hint reads this: it fades in only once the burst has ended
       const anim = document.createElement('div');
       anim.className = 'sparkle-anim';
-      scaleAnimToPot(anim, pot);
+      scaleAnimToPot(anim, pot, true);
 
       const isBud = pot.dataset.stage === 'bud';
       const yBase = isBud ? 4 : -6;
       const ySpan = isBud ? 14 : 24;
-      // (A semi-grown plant's burst is shrunk to its stage by
-      // scaleAnimToPot, like its watering pour.)
+      // (A semi-grown plant's burst is shrunk to its stage
+      // and pivoted on the pot rim by scaleAnimToPot, like
+      // its watering pour, so it shines on the little
+      // plant instead of down in the pot.)
 
       const sparkleDefs = [
         { type: 1, x: 8, y: yBase },
