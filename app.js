@@ -6680,14 +6680,18 @@ document.body.innerHTML = HG_MARKUP;
     // own pace, all drifting outwards from the X at once
     // over 889ms with the mist's easing while a separate
     // linear fade, starting immediately, finishes 0.4s
-    // before the drift does. Fires on every plant
-    // deletion — the drag-to-delete X (deletePot) and
-    // the remove buttons (where the burst comes from
-    // the spot the X floats at for that pot) — whether
-    // or not the plant had dew collected today. An
-    // empty pot deleting bursts nothing.
+    // before the drift does. Fires on a plant deletion
+    // — the drag-to-delete X (deletePot) and the remove
+    // buttons (where the burst comes from the spot the
+    // X floats at for that pot) — only when collected
+    // dew actually leaves today's tally with the plant:
+    // uncollected dew was never in the total, and a dead
+    // plant's -2 leaving raises it, so neither bursts.
+    // An empty pot deleting bursts nothing.
     function burstDeleteDrops(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return 0;
+      if (pot.dataset.dewCollected !== 'true'
+        || !(parseInt(pot.dataset.dewToday || '0', 10) > 0)) return 0;
       const pos = getPotPos(pot);
       const box = deleteXBox(pos,
         SLOT_ROW_TOP[pos.row] + effectiveStackDy(pot) + potTallestTop(pot));
