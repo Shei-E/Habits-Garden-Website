@@ -3451,6 +3451,20 @@ body {
   pointer-events: none;
 }
 
+/* The devshowlayer label: the item's layer (z-index)
+   number at its hitbox's top right corner. */
+.dev-layer {
+  position: absolute;
+  transform: translate(50%, -50%);
+  font-family: "Tiny5", monospace;
+  font-size: calc(7px * var(--scale));
+  line-height: 1;
+  color: #ff3b30;
+  text-shadow: calc(1px * var(--scale)) 0 #fff, calc(-1px * var(--scale)) 0 #fff, 0 calc(1px * var(--scale)) #fff, 0 calc(-1px * var(--scale)) #fff;
+  z-index: 68;
+  pointer-events: none;
+}
+
 /* The marquee multi-move tool (his word): the drag
    rectangle on empty space, and the outline each
    selected item's grab hitbox wears. */
@@ -9901,37 +9915,31 @@ document.body.innerHTML = HG_MARKUP;
     // dragging shows the box moving with the item.
     let hitboxEls = [];
     let hitboxTimer = null;
-    function drawHitboxes() {
-      hitboxEls.forEach(el => el.remove());
-      hitboxEls = [];
-      const box = (left, top, w, h) => {
-        const el = document.createElement('div');
-        el.className = 'dev-hitbox';
-        el.style.left = `calc(${left}px * var(--scale))`;
-        el.style.top = `calc(${top}px * var(--scale))`;
-        el.style.width = `calc(${w}px * var(--scale))`;
-        el.style.height = `calc(${h}px * var(--scale))`;
-        stageEl.appendChild(el);
-        hitboxEls.push(el);
-      };
+    // Every item's hitbox(es) in stage units, with the
+    // element each belongs to — shared by devshowhitbox
+    // (the red outlines) and devshowlayer (the layer
+    // number at each item's top right).
+    function itemInkBoxes() {
+      const boxes = [];
+      const box = (el, left, top, w, h) => boxes.push({ el, left, top, w, h });
       const shelf = (list, getPos, ink) => {
         for (const el of list) {
           const p = getPos(el);
           const dy = effectiveStackDy(el);
-          box(p.left + ink.x, SLOT_ROW_TOP[p.row] + dy + ink.y, ink.w, ink.h);
+          box(el, p.left + ink.x, SLOT_ROW_TOP[p.row] + dy + ink.y, ink.w, ink.h);
         }
       };
       for (const pot of pots) {
         const p = getPotPos(pot);
         const ink = potInkBox(pot);
         const dy = effectiveStackDy(pot);
-        box(p.left + ink.left, SLOT_ROW_TOP[p.row] + dy + ink.top, ink.w, ink.h);
+        box(pot, p.left + ink.left, SLOT_ROW_TOP[p.row] + dy + ink.top, ink.w, ink.h);
       }
       for (const bin of bins) {
         const p = getBinPos(bin);
         const ink = binInkBox(bin);
         const dy = effectiveStackDy(bin);
-        box(p.left + ink.left, SLOT_ROW_TOP[p.row] - 16 + dy + ink.top, ink.w, ink.h);
+        box(bin, p.left + ink.left, SLOT_ROW_TOP[p.row] - 16 + dy + ink.top, ink.w, ink.h);
       }
       shelf(cans, getCanPos, CAN_INK);
       shelf(clocks, getClockPos, CLOCK_INK);
@@ -9947,31 +9955,81 @@ document.body.innerHTML = HG_MARKUP;
         // the hollow between the legs is hitbox too
         // (his word).
         if (sh.dataset.shelfVariant === '2') {
-          box(p.left + 14, top + 18, 20 + dw, 3); // board
-          box(p.left + 17, top + 21, 14 + dw, legH); // legs + hollow
+          box(sh, p.left + 14, top + 18, 20 + dw, 3); // board
+          box(sh, p.left + 17, top + 21, 14 + dw, legH); // legs + hollow
         } else {
-          box(p.left + 10, top + 26, 28 + dw, 3); // board
-          box(p.left + 13, top + 29, 22 + dw, legH); // legs + hollow
+          box(sh, p.left + 10, top + 26, 28 + dw, 3); // board
+          box(sh, p.left + 13, top + 29, 22 + dw, legH); // legs + hollow
         }
       }
       for (const lamp of lamps) {
         const p = getLampPos(lamp);
         const dy = effectiveStackDy(lamp);
         const inkX = lamp.dataset.facing === 'right' ? 11 : LAMP_INK.x;
-        box(p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
+        box(lamp, p.left + inkX, SLOT_ROW_TOP[p.row] + dy + LAMP_INK.y, LAMP_INK.w, LAMP_INK.h);
       }
       for (const d of driedFlowers) {
         const p = getDriedFlowersPos(d);
-        box(p.left + DRIED_FLOWERS_INK.x, p.top + DRIED_FLOWERS_INK.y, DRIED_FLOWERS_INK.w, DRIED_FLOWERS_INK.h);
+        box(d, p.left + DRIED_FLOWERS_INK.x, p.top + DRIED_FLOWERS_INK.y, DRIED_FLOWERS_INK.w, DRIED_FLOWERS_INK.h);
       }
       for (const banner of banners) {
         const p = getBannerPos(banner);
-        box(p.left + BANNER_INK.x, p.top + BANNER_INK.y, BANNER_INK.w, BANNER_INK.h);
+        box(banner, p.left + BANNER_INK.x, p.top + BANNER_INK.y, BANNER_INK.w, BANNER_INK.h);
       }
       for (const hanging of hangings) {
         const p = getHangingPos(hanging);
-        box(p.left + HANGING_INK.x, p.top + HANGING_INK.y, HANGING_INK.w, HANGING_INK.h);
+        box(hanging, p.left + HANGING_INK.x, p.top + HANGING_INK.y, HANGING_INK.w, HANGING_INK.h);
       }
+      return boxes;
+    }
+    function drawHitboxes() {
+      hitboxEls.forEach(el => el.remove());
+      hitboxEls = [];
+      for (const b of itemInkBoxes()) {
+        const el = document.createElement('div');
+        el.className = 'dev-hitbox';
+        el.style.left = `calc(${b.left}px * var(--scale))`;
+        el.style.top = `calc(${b.top}px * var(--scale))`;
+        el.style.width = `calc(${b.w}px * var(--scale))`;
+        el.style.height = `calc(${b.h}px * var(--scale))`;
+        stageEl.appendChild(el);
+        hitboxEls.push(el);
+      }
+    }
+
+    // Dev command 'devshowlayer': a toggle that puts
+    // each item's layer (its z-index) as a number at
+    // the top right of its hitbox, refreshed while on
+    // so dragging and restacking show the number
+    // moving and changing with the item.
+    let layerEls = [];
+    let layerTimer = null;
+    function drawLayers() {
+      layerEls.forEach(el => el.remove());
+      layerEls = [];
+      const labelled = new Set();
+      for (const b of itemInkBoxes()) {
+        if (labelled.has(b.el)) continue; // a shelf's two boxes share one label
+        labelled.add(b.el);
+        const el = document.createElement('div');
+        el.className = 'dev-layer';
+        el.textContent = getComputedStyle(b.el).zIndex;
+        el.style.left = `calc(${b.left + b.w}px * var(--scale))`;
+        el.style.top = `calc(${b.top}px * var(--scale))`;
+        stageEl.appendChild(el);
+        layerEls.push(el);
+      }
+    }
+    function toggleLayers() {
+      if (layerTimer) {
+        clearInterval(layerTimer);
+        layerTimer = null;
+        layerEls.forEach(el => el.remove());
+        layerEls = [];
+        return;
+      }
+      drawLayers();
+      layerTimer = setInterval(drawLayers, 100);
     }
     function toggleHitboxes() {
       if (hitboxTimer) {
@@ -20896,6 +20954,9 @@ document.body.innerHTML = HG_MARKUP;
         } else if (secretBuffer.endsWith('devshowhitbox')) {
           secretBuffer = '';
           toggleHitboxes();
+        } else if (secretBuffer.endsWith('devshowlayer')) {
+          secretBuffer = '';
+          toggleLayers();
         } else if (secretBuffer.endsWith('devshowpoint')) {
           secretBuffer = '';
           toggleBfPoint();
