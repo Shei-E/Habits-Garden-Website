@@ -17458,7 +17458,7 @@ document.body.innerHTML = HG_MARKUP;
         { kind: 'lamp', id: 'lamp', src: 'assets/lamp-icon.png', infoSrc: 'assets/lamp1.png', h: 29, inkLeft: 9, inkTop: 14, inkW: 13, inkH: 15, price: 3, priceFont: 8 },
         { kind: 'shelf', id: 'shelf', src: 'assets/shelf-shelf.png', h: 32, inkLeft: 2, inkTop: 26, inkW: 28, inkH: 6, price: 7, priceFont: 8 },
         { kind: 'shelf2', id: 'shelf2', src: 'assets/shelf-shelf2.png', h: 32, inkLeft: 6, inkTop: 18, inkW: 20, inkH: 14, price: 7, priceFont: 8 },
-        { kind: 'driedflowers', id: 'dried-flowers', src: 'assets/dried-flowers-icon.png', infoSrc: 'assets/dried-flowers.png', h: 48, inkLeft: 10, inkTop: 32, inkW: 11, inkH: 16, price: 7, priceFont: 8 },
+        { kind: 'driedflowers', id: 'dried-flowers', src: 'assets/dried-flowers-icon.png', infoSrc: 'assets/dried-flowers.png', h: 48, inkLeft: 10, inkTop: 30, inkW: 11, inkH: 16, price: 7, priceFont: 8 },
       ];
     }
 
@@ -17535,10 +17535,10 @@ document.body.innerHTML = HG_MARKUP;
         }
         if (item.kind === 'driedflowers') {
           // His icon at x1 (32x48), its ink (11x16 at
-          // (10,28)) flush with the plank.
+          // (10,28)) 2 units above the plank (his word).
           img.style.width = 'calc(32px * var(--scale))';
           img.style.height = 'calc(48px * var(--scale))';
-          img.style.margin = 'calc(4px * var(--scale)) 0 0';
+          img.style.margin = 'calc(2px * var(--scale)) 0 0';
         }
         if (item.kind === 'hanging') {
           // His icon at x1, centred, its ink flush with
