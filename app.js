@@ -3983,14 +3983,11 @@ body {
   outline: 2px dashed #e05656;
 }
 
-/* Dried flowers on the shelf: a shelf item like the
-   candles — bought in the shop, placed on a shelf row,
-   and dragged around the same way. His
-   dried-flowers.png is a 32x48 sprite (ink 20x29 at
-   (6,18)) shown at x1 in a 32x48 box; the box sits 15
-   above the row (see setDriedFlowersPos) so the ink's
-   bottom lands flush with the shelf line, the sprite's
-   one clear row hanging below it. */
+/* Dried flowers on the wall: bought in the shop and
+   hung anywhere, like the triangle banner — no shelf
+   snap, they stay where they are dropped, behind the
+   pots. His dried-flowers.png is a 32x48 sprite (ink
+   20x29 at (6,18)) shown at x1. */
 .dried-flowers {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -3999,7 +3996,6 @@ body {
   border: 0;
   background-color: transparent;
   background-image: url("assets/dried-flowers.png");
-  background-position: bottom center;
   background-size: calc(32px * var(--scale)) calc(48px * var(--scale));
   background-repeat: no-repeat;
   image-rendering: -webkit-crisp-edges;
@@ -4007,30 +4003,15 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: pointer;
-  transition: left 0.18s ease, top 0.18s ease;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  z-index: 0;
 }
-
 .dried-flowers.is-dragging {
-  z-index: 50;
   cursor: grabbing;
-  transition: none;
-  transform: translateY(calc(-2px * var(--scale)));
-}
-
-/* The blocked-drop outline hugs the dried flowers' ink
-   (20x29 at (6,18), its bottom 1 above the box's). */
-.dried-flowers.is-dragging.is-blocked::after {
-  content: "";
-  position: absolute;
-  left: calc(6px * var(--scale));
-  bottom: calc(1px * var(--scale));
-  width: calc(20px * var(--scale));
-  height: calc(29px * var(--scale));
-  outline: 2px dashed #e05656;
+  /* Stays at the back while dragging too, like the banner. */
 }
 
 /* The candles' flame: his flame.png is an eight-frame
@@ -6041,9 +6022,6 @@ document.body.innerHTML = HG_MARKUP;
         const inkX = l.dataset.facing === 'right' ? 11 : LAMP_INK.x;
         if (hit(l, Number(l.dataset.lampLeft), l.dataset.lampRow, { x: inkX, w: LAMP_INK.w })) return false;
       }
-      for (const d of driedFlowers) {
-        if (hit(d, Number(d.dataset.driedFlowersLeft), d.dataset.driedFlowersRow, DRIED_FLOWERS_INK)) return false;
-      }
       return true;
     }
     function potBlockInk(pot) {
@@ -6456,7 +6434,7 @@ document.body.innerHTML = HG_MARKUP;
           if (m.from.w) applyShelfSize(m.el, m.from.left, m.from.w, m.from.h);
           else setShelfPos(m.el, m.from.left, m.from.row);
         }
-        else if (m.kind === 'driedFlowers') setDriedFlowersPos(m.el, m.from.left, m.from.row);
+        else if (m.kind === 'driedFlowers') setDriedFlowersPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'banner') setBannerPos(m.el, m.from.left, m.from.top);
         else if (m.kind === 'hanging') setHangingPos(m.el, m.from.left, m.from.top);
         if (m.kind === 'shelf') bringShelfToFront(m.el); // just moved back
@@ -9984,8 +9962,7 @@ document.body.innerHTML = HG_MARKUP;
       }
       for (const d of driedFlowers) {
         const p = getDriedFlowersPos(d);
-        const dy = effectiveStackDy(d);
-        box(p.left + DRIED_FLOWERS_INK.x, SLOT_ROW_TOP[p.row] - 15 + dy + DRIED_FLOWERS_INK.y, DRIED_FLOWERS_INK.w, DRIED_FLOWERS_INK.h);
+        box(p.left + DRIED_FLOWERS_INK.x, p.top + DRIED_FLOWERS_INK.y, DRIED_FLOWERS_INK.w, DRIED_FLOWERS_INK.h);
       }
       for (const banner of banners) {
         const p = getBannerPos(banner);
@@ -10618,8 +10595,7 @@ document.body.innerHTML = HG_MARKUP;
         entries.push({
           driedFlowers: true,
           left: Number(d.dataset.driedFlowersLeft),
-          row: d.dataset.driedFlowersRow,
-          ...stackEntryFields(d),
+          top: Number(d.dataset.driedFlowersTop),
         });
       }
       // And banners, after the dried flowers.
@@ -10917,13 +10893,16 @@ document.body.innerHTML = HG_MARKUP;
         if (el && se.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', se.stackedOnShelf, se.stackDx]);
         if (se.underShelf !== undefined) pendingUnders.push([el, se.underShelf]);
       }
-      // And dried flowers.
+      // And dried flowers. A bundle saved while they
+      // were still a shelf item carries left/row (and
+      // maybe stack fields) instead of left/top: seat
+      // those on their old shelf row, where they sat
+      // before, and let the stack fields go.
       while (driedFlowers.length) removeDriedFlowers(driedFlowers[driedFlowers.length - 1]);
       for (const de of driedFlowersEntries) {
-        const el = createDriedFlowers(de.left, de.row);
-        if (el && de.stackedOn !== undefined) pendingStacks.push([el, 'clock', de.stackedOn, de.stackDx]);
-        if (el && de.stackedOnShelf !== undefined) pendingStacks.push([el, 'shelf', de.stackedOnShelf, de.stackDx]);
-        if (de.underShelf !== undefined) pendingUnders.push([el, de.underShelf]);
+        const top = typeof de.top === 'number' ? de.top
+          : SLOT_ROW_TOP[de.row === 'bottom' ? 'bottom' : 'top'] - 15;
+        createDriedFlowers(de.left, top);
       }
       // And banners.
       while (banners.length) removeBanner(banners[banners.length - 1]);
@@ -13310,80 +13289,50 @@ document.body.innerHTML = HG_MARKUP;
 
 
 
-    // ---------- Dried flowers: a shelf item ----------
+    // ---------- Dried flowers: wall decoration ----------
     // Bought in the shop for 7 of today's dew drops. The
-    // dried flowers are a shelf item exactly like a
-    // candle, minus the flame and glow: they sit on a
-    // shelf row, drag with the same rules (delete X
-    // included), block and are blocked by the other
-    // shelf items, and ride the garden bundle. His
-    // dried-flowers.png is a 32x48 sprite (ink 20x29 at
-    // (6,18)) shown at x1 in a 32x48 box; the box sits
-    // 15 above the row so the ink's bottom lands flush
-    // with the shelf line (row top + 32), the sprite's
-    // one clear row hanging below it.
+    // dried flowers hang anywhere on the wall (his
+    // word), like the triangle banner: no shelf snap,
+    // no blocking either way — they drag freely in both
+    // directions and stay where they are dropped,
+    // behind the pots. His dried-flowers.png is a 32x48
+    // sprite (ink 20x29 at (6,18)) shown at x1; the ink
+    // is kept on the stage.
     const DRIED_FLOWERS_INK = { x: 6, y: 18, w: 20, h: 29 };
+    const DRIED_FLOWERS_MIN_LEFT = -DRIED_FLOWERS_INK.x;
+    const DRIED_FLOWERS_MAX_LEFT = 256 - DRIED_FLOWERS_INK.x - DRIED_FLOWERS_INK.w;
+    const DRIED_FLOWERS_MIN_TOP = -DRIED_FLOWERS_INK.y;
+    const DRIED_FLOWERS_MAX_TOP = 144 - DRIED_FLOWERS_INK.y - DRIED_FLOWERS_INK.h;
 
     function getDriedFlowersPos(flowers) {
-      return { left: Number(flowers.dataset.driedFlowersLeft) || 0, row: flowers.dataset.driedFlowersRow || 'top' };
+      return {
+        left: Number(flowers.dataset.driedFlowersLeft),
+        top: Number(flowers.dataset.driedFlowersTop),
+      };
     }
 
-    function setDriedFlowersPos(flowers, left, row) {
+    function setDriedFlowersPos(flowers, left, top) {
       flowers.dataset.driedFlowersLeft = String(left);
-      syncStackDx(flowers, left);
-      validateUnder(flowers, left, row);
-      flowers.dataset.driedFlowersRow = row;
+      flowers.dataset.driedFlowersTop = String(top);
       flowers.style.left = `calc(${left}px * var(--scale))`;
-      flowers.style.top = `calc(${SLOT_ROW_TOP[row] - 15 + effectiveStackDy(flowers)}px * var(--scale))`;
-      flowers.style.zIndex = itemLayerZ(flowers, row); // normal item tier
+      flowers.style.top = `calc(${top}px * var(--scale))`;
     }
 
-    function driedFlowersSpotFree(left, row, exceptFlowers) {
-      return shelfSpotFree(DRIED_FLOWERS_INK, left, row, exceptFlowers);
-    }
-
-    // Resolve a dried-flowers drop like a candle drop:
-    // the point itself if free, else the nearest free
-    // spot on the row, else null (row full — they snap
-    // back).
-    function resolveDriedFlowersDrop(left, row, flowers) {
-      const lo = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(left)));
-      if (driedFlowersSpotFree(lo, row, flowers)) return { left: lo, row };
-      for (let d = 1; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-        if (lo - d >= POT_MIN_LEFT && driedFlowersSpotFree(lo - d, row, flowers)) return { left: lo - d, row };
-        if (lo + d <= POT_MAX_LEFT && driedFlowersSpotFree(lo + d, row, flowers)) return { left: lo + d, row };
-      }
-      return null;
-    }
-
-    // The first free designed slot, then the nearest
-    // free spot to the first slot — the candles' search,
-    // with the dried flowers' own blocking.
-    function findDriedFlowersSpot() {
-      for (const row of ['top', 'bottom']) {
-        for (const left of SLOT_COL_LEFT) {
-          if (driedFlowersSpotFree(left, row)) return { left, row };
-        }
-      }
-      for (const row of ['top', 'bottom']) {
-        const lo = SLOT_COL_LEFT[0];
-        for (let d = 0; d <= POT_MAX_LEFT - POT_MIN_LEFT; d++) {
-          if (lo - d >= POT_MIN_LEFT && driedFlowersSpotFree(lo - d, row)) return { left: lo - d, row };
-          if (lo + d <= POT_MAX_LEFT && driedFlowersSpotFree(lo + d, row)) return { left: lo + d, row };
-        }
-      }
-      return null; // both shelves are full
+    function clampDriedFlowersPos(left, top) {
+      return {
+        left: Math.max(DRIED_FLOWERS_MIN_LEFT, Math.min(DRIED_FLOWERS_MAX_LEFT, Math.round(left))),
+        top: Math.max(DRIED_FLOWERS_MIN_TOP, Math.min(DRIED_FLOWERS_MAX_TOP, Math.round(top))),
+      };
     }
 
     // Presses and clicks count only on the dried
-    // flowers' artwork, like the candle's — the rest of
+    // flowers' artwork, like the banner's — the rest of
     // the box is clear canvas and lets whatever is
     // beneath take the press.
     function pointInDriedFlowersInk(flowers, designX, designY) {
       const pos = getDriedFlowersPos(flowers);
-      const x = designX - pos.left;
-      const y = designY - (SLOT_ROW_TOP[pos.row] - 15 + effectiveStackDy(flowers));
-      return x >= DRIED_FLOWERS_INK.x && x <= DRIED_FLOWERS_INK.x + DRIED_FLOWERS_INK.w && y >= DRIED_FLOWERS_INK.y && y <= DRIED_FLOWERS_INK.y + DRIED_FLOWERS_INK.h;
+      return designX >= pos.left + DRIED_FLOWERS_INK.x && designX < pos.left + DRIED_FLOWERS_INK.x + DRIED_FLOWERS_INK.w &&
+        designY >= pos.top + DRIED_FLOWERS_INK.y && designY < pos.top + DRIED_FLOWERS_INK.y + DRIED_FLOWERS_INK.h;
     }
 
     // The topmost dried flowers whose artwork contains
@@ -13399,80 +13348,12 @@ document.body.innerHTML = HG_MARKUP;
       return null;
     }
 
-    function createDriedFlowers(left, row) {
-      const flowers = document.createElement('button');
-      flowers.classList.add('dried-flowers');
-      flowers.setAttribute('type', 'button');
-      setDriedFlowersPos(flowers, left, row);
-      flowers.setAttribute('aria-label', 'Dried flowers');
-      flowers.addEventListener('click', (e) => {
-        if (suppressDriedFlowersClick) return; // the tail of a drag, not a click
-        const isKeyboard = (!e.clientX && !e.clientY);
-        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
-        if (isKeyboard) return; // dried flowers are just decoration
-        // Route the click to whatever's artwork was
-        // actually clicked, like the candles do: the
-        // dried flowers themselves do nothing, a can,
-        // bin or plant under their clear canvas takes
-        // the click instead.
-        if (driedFlowersAtPoint(e.clientX, e.clientY)) return;
-        if (clockAtPoint(e.clientX, e.clientY)) return;
-        if (candleAtPoint(e.clientX, e.clientY)) return;
-        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
-        if (lampAtPoint(e.clientX, e.clientY)) return;
-        if (selectShelfForAdjust(e)) return;
-        if (bannerAtPoint(e.clientX, e.clientY)) return;
-        if (hangingAtPoint(e.clientX, e.clientY)) return;
-        const can = canAtPoint(e.clientX, e.clientY);
-        if (can) { beginCanTarget(can); return; }
-        const bin = binAtPoint(e.clientX, e.clientY);
-        if (bin) { openBin(bin); return; }
-        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
-        if (pot) handlePotClick(pot, e);
-      });
-      stageEl.appendChild(flowers);
-      driedFlowers.push(flowers);
-      wireDriedFlowersDrag(flowers);
-      return flowers;
-    }
-
-    function addDriedFlowers() {
-      const spot = findDriedFlowersSpot();
-      if (!spot) return null;
-      return createDriedFlowers(spot.left, spot.row);
-    }
-
-    function removeDriedFlowers(flowers) {
-      const i = driedFlowers.indexOf(flowers);
-      if (i >= 0) driedFlowers.splice(i, 1);
-      flowers.remove();
-    }
-
-    // Removes the dried flowers from the shelf for
-    // good. Only called from a drop on the delete
-    // marker. Their price is refunded into today's
-    // tally (at his word).
-    function deleteDriedFlowers(flowers) {
-      refundShopPrice('driedflowers', flowers);
-      removeDriedFlowers(flowers);
-      updateDewDrops(); // the pill count rises at once
-      saveGarden();
-    }
-
-    // ---------- Drag-and-drop dried flowers (like the candles) ----------
     let driedFlowersDragState = null;
     let suppressDriedFlowersClick = false;
+
     function armDriedFlowersClickSuppression() {
       suppressDriedFlowersClick = true;
-    }
-
-    function driedFlowersDesignDelta(e) {
-      const w = driedFlowersDragState.stageRect.width || 1;
-      const h = driedFlowersDragState.stageRect.height || 1;
-      return {
-        dx: (e.clientX - driedFlowersDragState.startClientX) * (256 / w),
-        dy: (e.clientY - driedFlowersDragState.startClientY) * (144 / h),
-      };
+      setTimeout(() => { suppressDriedFlowersClick = false; }, 350);
     }
 
     function beginDriedFlowersDrag(flowers, e) {
@@ -13486,6 +13367,8 @@ document.body.innerHTML = HG_MARKUP;
       suppressCanClick = false;
       suppressClockClick = false;
       suppressCandleClick = false;
+      suppressShortCandleClick = false;
+      suppressBannerClick = false;
       suppressDriedFlowersClick = false;
       const stageRect = stageEl.getBoundingClientRect();
       driedFlowersDragState = {
@@ -13498,12 +13381,33 @@ document.body.innerHTML = HG_MARKUP;
         deleteShown: false,
         deleteArmed: false,
         origPos: getDriedFlowersPos(flowers),
-        wasStackedOn: flowers.dataset.stackedOn || null,
-        wasUnderShelf: flowers.dataset.underShelf || null,
-        wasStackDy: effectiveStackDy(flowers),
         stageRect,
       };
       try { flowers.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    }
+
+    function driedFlowersDesignDelta(e) {
+      const w = driedFlowersDragState.stageRect.width || 1;
+      const h = driedFlowersDragState.stageRect.height || 1;
+      return {
+        dx: (e.clientX - driedFlowersDragState.startClientX) * (256 / w),
+        dy: (e.clientY - driedFlowersDragState.startClientY) * (144 / h),
+      };
+    }
+
+    // The delete X floats 8 units above the dried
+    // flowers' ink, like every item — unless they hang
+    // too high for that (ink top under 14), when it
+    // mirrors below them instead of off the stage, like
+    // the banner's.
+    function driedFlowersDeleteBox(orig) {
+      const inkTop = orig.top + DRIED_FLOWERS_INK.y;
+      if (inkTop >= 14) return deleteXBox({ left: orig.left }, inkTop);
+      const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
+      return {
+        left: orig.left + 16 - DELETE_X_SIZE / 2,
+        top: inkTop + DRIED_FLOWERS_INK.h + 8 - ink,
+      };
     }
 
     function moveDriedFlowersDrag(e) {
@@ -13517,13 +13421,8 @@ document.body.innerHTML = HG_MARKUP;
         armDriedFlowersClickSuppression();
         closePlantDetailsModal();
         flowers.classList.add('is-dragging');
-        flowers.style.zIndex = 50;
-        // Same rule as the pots: no delete marker during
-        // the intro tutorial. The marker hangs over the
-        // ink's top, 15 above the row plus the ink's
-        // own 18.
         if (deleteXEl && hasMovedFirstPot) {
-          const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(driedFlowersDragState) + DRIED_FLOWERS_INK.y - 15);
+          const box = driedFlowersDeleteBox(orig);
           deleteXEl.style.left = `calc(${box.left}px * var(--scale))`;
           deleteXEl.style.top = `calc(${box.top}px * var(--scale))`;
           deleteXEl.classList.add('is-visible');
@@ -13531,11 +13430,10 @@ document.body.innerHTML = HG_MARKUP;
         }
       }
       e.preventDefault();
-      const left = Math.max(POT_MIN_LEFT, Math.min(POT_MAX_LEFT, Math.round(orig.left + dx)));
-      const row = dragRow(getDriedFlowersPos(flowers).row, driedFlowersDragState.startDesignY + dy);
-      applyDragStackSnap(flowers, left, row, setDriedFlowersPos, driedFlowersSpotFree, driedFlowersDragState.startDesignY + dy);
+      const pos = clampDriedFlowersPos(orig.left + dx, orig.top + dy);
+      setDriedFlowersPos(flowers, pos.left, pos.top);
       if (driedFlowersDragState.deleteShown) {
-        const box = deleteXBox(orig, SLOT_ROW_TOP[orig.row] + deleteXDy(driedFlowersDragState) + DRIED_FLOWERS_INK.y - 15);
+        const box = driedFlowersDeleteBox(orig);
         const ink = (DELETE_X_SIZE - DELETE_X_INK) / 2;
         const px = driedFlowersDragState.startDesignX + dx;
         const py = driedFlowersDragState.startDesignY + dy;
@@ -13552,18 +13450,16 @@ document.body.innerHTML = HG_MARKUP;
       const state = driedFlowersDragState;
       driedFlowersDragState = null;
       const flowers = state.flowers;
-      // The bins' fast-flick case: no pointermove events,
-      // but the release landed far from the press.
       if (!state.moved && !cancelled && e && typeof e.clientX === 'number' && state.stageRect) {
         const dx = (e.clientX - state.startClientX) * (256 / (state.stageRect.width || 1));
         const dy = (e.clientY - state.startClientY) * (144 / (state.stageRect.height || 1));
         if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) state.moved = true;
         if (state.moved) closePlantDetailsModal();
       }
-      flowers.classList.remove('is-dragging', 'is-blocked');
+      flowers.classList.remove('is-dragging');
       if (deleteXEl) deleteXEl.classList.remove('is-visible', 'is-armed');
       if (cancelled || !state.moved) {
-        if (state.moved) restoreDragOrigin(flowers, state, setDriedFlowersPos);
+        if (state.moved) setDriedFlowersPos(flowers, state.origPos.left, state.origPos.top);
         return; // plain click — dried flowers are just decoration
       }
       armDriedFlowersClickSuppression();
@@ -13571,17 +13467,8 @@ document.body.innerHTML = HG_MARKUP;
         deleteDriedFlowers(flowers);
         return;
       }
-      const pos = getDriedFlowersPos(flowers);
-      const target = flowers.dataset.stackedOn ? pos
-        : tryStackOnCarrier(flowers, pos.left, pos.row) || resolveDriedFlowersDrop(pos.left, pos.row, flowers);
-      if (!target) {
-        restoreDragOrigin(flowers, state, setDriedFlowersPos); // row full — snap back
-        return;
-      }
-      setDriedFlowersPos(flowers, target.left, target.row);
-      if (flowers.dataset.stackedOn) flowers.style.zIndex = stackedZ(flowers, target.row);
-      recordMove('driedFlowers', flowers, state.origPos, target);
-      saveGarden();
+      recordMove('driedFlowers', flowers, state.origPos, getDriedFlowersPos(flowers));
+      saveGarden(); // they stay where they were dropped
     }
 
     function wireDriedFlowersDrag(flowers) {
@@ -13633,29 +13520,84 @@ document.body.innerHTML = HG_MARKUP;
       });
       flowers.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-        // Don't hijack arrows while a modal is open.
         if (modal.classList.contains('is-open') || pdModal.classList.contains('is-open') || flowerModal.classList.contains('is-open') || binPage.classList.contains('is-open') || shopModal.classList.contains('is-open')) return;
         e.preventDefault();
         const pos = getDriedFlowersPos(flowers);
         const step = e.shiftKey ? 10 : 2;
         let left = pos.left;
-        let row = pos.row;
-        if (e.key === 'ArrowLeft') left = Math.max(POT_MIN_LEFT, pos.left - step);
-        if (e.key === 'ArrowRight') left = Math.min(POT_MAX_LEFT, pos.left + step);
-        if (e.key === 'ArrowUp') row = 'top';
-        if (e.key === 'ArrowDown') row = 'bottom';
-        if (left === pos.left && row === pos.row) return;
-        if (row !== pos.row) {
-          const target = resolveDriedFlowersDrop(left, row, flowers);
-          if (!target) return;
-          setDriedFlowersPos(flowers, target.left, target.row);
-        } else {
-          if (!driedFlowersSpotFree(left, row, flowers)) return;
-          setDriedFlowersPos(flowers, left, row);
-        }
+        let top = pos.top;
+        if (e.key === 'ArrowLeft') left -= step;
+        if (e.key === 'ArrowRight') left += step;
+        if (e.key === 'ArrowUp') top -= step;
+        if (e.key === 'ArrowDown') top += step;
+        const clamped = clampDriedFlowersPos(left, top);
+        if (clamped.left === pos.left && clamped.top === pos.top) return;
+        setDriedFlowersPos(flowers, clamped.left, clamped.top);
         saveGarden();
       });
     }
+
+    function createDriedFlowers(left, top) {
+      const flowers = document.createElement('button');
+      flowers.classList.add('dried-flowers');
+      flowers.setAttribute('type', 'button');
+      setDriedFlowersPos(flowers, left, top);
+      flowers.setAttribute('aria-label', 'Dried flowers');
+      flowers.addEventListener('click', (e) => {
+        if (suppressDriedFlowersClick) return; // the tail of a drag, not a click
+        const isKeyboard = (!e.clientX && !e.clientY);
+        if (!isKeyboard && clickWasDrag(e)) return; // a drag gesture's tail
+        if (isKeyboard) return; // dried flowers are just decoration
+        // Route the click to whatever's artwork was
+        // actually clicked, like the banner does: the
+        // dried flowers themselves do nothing, a can,
+        // bin or plant under their clear canvas takes
+        // the click instead.
+        if (driedFlowersAtPoint(e.clientX, e.clientY)) return;
+        if (clockAtPoint(e.clientX, e.clientY)) return;
+        if (candleAtPoint(e.clientX, e.clientY)) return;
+        if (shortCandleAtPoint(e.clientX, e.clientY)) return;
+        if (lampAtPoint(e.clientX, e.clientY)) return;
+        if (selectShelfForAdjust(e)) return;
+        if (bannerAtPoint(e.clientX, e.clientY)) return;
+        if (hangingAtPoint(e.clientX, e.clientY)) return;
+        const can = canAtPoint(e.clientX, e.clientY);
+        if (can) { beginCanTarget(can); return; }
+        const bin = binAtPoint(e.clientX, e.clientY);
+        if (bin) { openBin(bin); return; }
+        const pot = potAtPoint(e.clientX, e.clientY, isInPlantZone);
+        if (pot) handlePotClick(pot, e);
+      });
+      stageEl.appendChild(flowers);
+      driedFlowers.push(flowers);
+      wireDriedFlowersDrag(flowers);
+      return flowers;
+    }
+
+    function addDriedFlowers() {
+      // Hung centred above the top shelf; drag them anywhere.
+      const flowers = createDriedFlowers(112, -10);
+      saveGarden();
+      return flowers;
+    }
+
+    function removeDriedFlowers(flowers) {
+      const i = driedFlowers.indexOf(flowers);
+      if (i >= 0) driedFlowers.splice(i, 1);
+      flowers.remove();
+    }
+
+    // Removes the dried flowers from the wall for
+    // good. Only called from a drop on the delete
+    // marker. Their price is refunded into today's
+    // tally (at his word).
+    function deleteDriedFlowers(flowers) {
+      refundShopPrice('driedflowers', flowers);
+      removeDriedFlowers(flowers);
+      updateDewDrops(); // the pill count rises at once
+      saveGarden();
+    }
+
 
     // ---------- Triangle banners: wall decoration ----------
     // Bought in the shop for 6 of today's dew drops. A
@@ -15341,7 +15283,7 @@ document.body.innerHTML = HG_MARKUP;
     // clock.
     let clockIdSeq = 0;
     let shelfIdSeq = 0;
-    function shelfLists() { return [pots, bins, cans, clocks, candles, shortCandles, lamps, shelfs, driedFlowers]; }
+    function shelfLists() { return [pots, bins, cans, clocks, candles, shortCandles, lamps, shelfs]; }
     function carrierId(carrier) {
       if (carrier.classList.contains('clock')) {
         if (!carrier.dataset.clockId) carrier.dataset.clockId = 'c' + (++clockIdSeq);
@@ -15443,7 +15385,6 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('lamp')) {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, w: LAMP_INK.w };
       }
-      if (el.classList.contains('dried-flowers')) return DRIED_FLOWERS_INK;
       return shelfInk(el);
     }
     // At least half the rider's hitbox over the
@@ -15465,7 +15406,6 @@ document.body.innerHTML = HG_MARKUP;
       else if (el.classList.contains('candle-short')) setShortCandlePos(el, left, row);
       else if (el.classList.contains('candle')) setCandlePos(el, left, row);
       else if (el.classList.contains('lamp')) setLampPos(el, left, row);
-      else if (el.classList.contains('dried-flowers')) setDriedFlowersPos(el, left, row);
       else if (el.classList.contains('shelf-item')) setShelfPos(el, left, row);
     }
     function shelfItemPos(el) {
@@ -15476,7 +15416,6 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('candle-short')) return getShortCandlePos(el);
       if (el.classList.contains('candle')) return getCandlePos(el);
       if (el.classList.contains('lamp')) return getLampPos(el);
-      if (el.classList.contains('dried-flowers')) return getDriedFlowersPos(el);
       return getShelfPos(el);
     }
     // A carrier's board top on the stage, cumulative
@@ -15998,7 +15937,7 @@ document.body.innerHTML = HG_MARKUP;
       if (el.classList.contains('hanging')) return 'hanging';
       return null;
     }
-    function marqueeIsWall(kind) { return kind === 'banner' || kind === 'hanging'; }
+    function marqueeIsWall(kind) { return kind === 'banner' || kind === 'hanging' || kind === 'driedFlowers'; }
     function marqueePosOf(kind, el) {
       if (kind === 'pot') return getPotPos(el);
       if (kind === 'bin') return getBinPos(el);
@@ -16020,7 +15959,7 @@ document.body.innerHTML = HG_MARKUP;
       else if (kind === 'candle') setCandlePos(el, pos.left, pos.row);
       else if (kind === 'shortCandle') setShortCandlePos(el, pos.left, pos.row);
       else if (kind === 'lamp') setLampPos(el, pos.left, pos.row);
-      else if (kind === 'driedFlowers') setDriedFlowersPos(el, pos.left, pos.row);
+      else if (kind === 'driedFlowers') setDriedFlowersPos(el, pos.left, pos.top);
       else if (kind === 'shelf') setShelfPos(el, pos.left, pos.row);
       else if (kind === 'banner') setBannerPos(el, pos.left, pos.top);
       else setHangingPos(el, pos.left, pos.top);
@@ -16038,7 +15977,7 @@ document.body.innerHTML = HG_MARKUP;
       if (kind === 'lamp') {
         return { x: el.dataset.facing === 'right' ? 11 : LAMP_INK.x, y: LAMP_INK.y, w: LAMP_INK.w, h: LAMP_INK.h };
       }
-      if (kind === 'driedFlowers') return { x: DRIED_FLOWERS_INK.x, y: DRIED_FLOWERS_INK.y - 15, w: DRIED_FLOWERS_INK.w, h: DRIED_FLOWERS_INK.h };
+      if (kind === 'driedFlowers') return DRIED_FLOWERS_INK;
       if (kind === 'shelf') { const i = shelfInk(el); return { x: i.x, y: 32 - shelfH(el) + i.y, w: i.w, h: i.h }; }
       if (kind === 'banner') return BANNER_INK;
       return HANGING_INK;
@@ -16680,6 +16619,11 @@ document.body.innerHTML = HG_MARKUP;
           maxDx = Math.min(maxDx, BANNER_MAX_LEFT - item.orig.left);
           minDy = Math.max(minDy, BANNER_MIN_TOP - item.orig.top);
           maxDy = Math.min(maxDy, BANNER_MAX_TOP - item.orig.top);
+        } else if (item.kind === 'driedFlowers') {
+          minDx = Math.max(minDx, DRIED_FLOWERS_MIN_LEFT - item.orig.left);
+          maxDx = Math.min(maxDx, DRIED_FLOWERS_MAX_LEFT - item.orig.left);
+          minDy = Math.max(minDy, DRIED_FLOWERS_MIN_TOP - item.orig.top);
+          maxDy = Math.min(maxDy, DRIED_FLOWERS_MAX_TOP - item.orig.top);
         } else if (item.kind === 'hanging') {
           minDx = Math.max(minDx, HANGING_MIN_LEFT - item.orig.left);
           maxDx = Math.min(maxDx, HANGING_MAX_LEFT - item.orig.left);
@@ -17751,8 +17695,7 @@ document.body.innerHTML = HG_MARKUP;
         return true;
       } else if (item.kind === 'driedflowers') {
         if (collectedDewTotal() < item.price) return false; // not enough of today's dew
-        const dried = addDriedFlowers();
-        if (!dried) return false; // both shelves are full
+        addDriedFlowers();
         spendDew(item.price);
         updateDewDrops(); // the pill count drops at once
         saveGarden();
