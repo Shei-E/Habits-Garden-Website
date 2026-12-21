@@ -8653,6 +8653,9 @@ document.body.innerHTML = HG_MARKUP;
     let shelfGardenOwner = null;
     let signedInEmail = null;
     let restoringGarden = false;
+    // devseeexample: while true, the shelf shows the
+    // embedded example garden and nothing saves.
+    let exampleGardenOn = false;
 
     function lsGet(key) {
       try {
@@ -10700,6 +10703,7 @@ document.body.innerHTML = HG_MARKUP;
 
     function saveGarden() {
       if (restoringGarden) return;
+      if (exampleGardenOn) return; // devseeexample is view-only
       refreshMarqueeSelectionVisual();
       const bundle = serializeGarden();
       // The last garden on this shelf is kept in the browser
@@ -19319,6 +19323,7 @@ document.body.innerHTML = HG_MARKUP;
     };
     function applyPendingRemoteGarden() {
       if (!pendingRemoteGarden) return;
+      if (exampleGardenOn) return; // applied when devseeexample turns off
       if (dragState) { setTimeout(applyPendingRemoteGarden, 1200); return; }
       const bundle = pendingRemoteGarden;
       pendingRemoteGarden = null;
@@ -20784,6 +20789,66 @@ document.body.innerHTML = HG_MARKUP;
     let secretBuffer = '';
     const MAX_BUFFER_LEN = 16;
 
+    // Dev command 'devseeexample': show his
+    // shusukeinoue1935 garden (a snapshot embedded
+    // below) in place of the current one, view-only —
+    // saveGarden and remote sync are suppressed while
+    // it shows, and typing the command again puts the
+    // real garden back.
+    // Recreated from his screenshot of that garden
+    // (21 Dec 2026): positions measured off the shot,
+    // plants as grown decor so nothing needs watering.
+    const EXAMPLE_GARDEN = [
+      // Pots: top row cactus / daisy / dorado, then the
+      // bottom row dracaena and droopy on their shelves,
+      // peace lily in front of the right shelf, lavender
+      // on it. Shelf indices: 0 = tall shelf bottom left,
+      // 1 = shelf bottom left, 2 = shelf bottom right.
+      { left: 68, row: 'top', homeLeft: '68', homeRow: 'top', potType: 'yellow-smaller', decor: true, plant: { plantName: 'Cactus', plantType: 'cactus', grownPlantImg: 'assets/cactus-1.png', stage: 'grown' } },
+      { left: 79, row: 'top', homeLeft: '79', homeRow: 'top', potType: 'grey-smallest', decor: true, plant: { plantName: 'Daisy', plantType: 'daisy', grownPlantImg: 'assets/daisy-2-1.png', stage: 'grown' } },
+      { left: 91, row: 'top', homeLeft: '91', homeRow: 'top', potType: 'clay', decor: true, plant: { plantName: 'Dorado', plantType: 'dorado', grownPlantImg: 'assets/dorado.png', stage: 'grown' } },
+      { left: 50, row: 'bottom', homeLeft: '50', homeRow: 'bottom', potType: 'white-smallest', decor: true, stackedOnShelf: 0, stackDx: 13, plant: { plantName: 'Limelight dracaena', plantType: 'dracaena', grownPlantImg: 'assets/limelight-dracaena.png', stage: 'grown' } },
+      { left: 150, row: 'bottom', homeLeft: '150', homeRow: 'bottom', potType: 'white', decor: true, stackedOnShelf: 2, stackDx: 14, plant: { plantName: 'White droopy flower', plantType: 'droopy', grownPlantImg: 'assets/white-droopy-flower.png', stage: 'grown' } },
+      { left: 160, row: 'bottom', homeLeft: '160', homeRow: 'bottom', potType: 'orange-smallest', decor: true, underShelf: 2, plant: { plantName: 'Peace lily', plantType: 'lily', grownPlantImg: 'assets/peace-lily-3-2.png', stage: 'grown' } },
+      { left: 169, row: 'bottom', homeLeft: '169', homeRow: 'bottom', potType: 'grey-smallest', decor: true, stackedOnShelf: 2, stackDx: 33, plant: { plantName: 'Lavender', plantType: 'lavender', grownPlantImg: 'assets/lavender-3.png', stage: 'grown' } },
+      // Bins: yellow and blue on the top shelf, white on
+      // the bottom-left shelf.
+      { bin: true, left: 113, row: 'top', flower: { name: '', type: 'placeholder', created: '', petalsLeft: 6, petalsDay: '', drops: {} } },
+      { bin: true, left: 156, row: 'top', flower: { name: '', type: 'blue', created: '', petalsLeft: 6, petalsDay: '', drops: {} } },
+      { bin: true, left: 64, row: 'bottom', stackedOnShelf: 1, stackDx: 15, flower: { name: '', type: 'white', created: '', petalsLeft: 6, petalsDay: '', drops: {} } },
+      // Watering can on the clock, top left.
+      { can: true, left: 51.5, row: 'top', stackedOn: 0, stackDx: -0.5 },
+      { clock: true, left: 52, row: 'top', alarms: [null, null, null] },
+      // Tall candle top right, short candles beside it
+      // and on the tall shelf.
+      { candle: true, left: 148, row: 'top' },
+      { shortCandle: true, left: 142, row: 'top' },
+      { shortCandle: true, left: 42, row: 'bottom', stackedOnShelf: 0, stackDx: 5 },
+      // Lamp on the bottom-right shelf, facing left.
+      { lamp: true, left: 135, row: 'bottom', stackedOnShelf: 2, stackDx: -1 },
+      // Shelves: tall one bottom left (behind), the long
+      // one in front of it, and the bottom-right one.
+      { shelf: true, left: 37, row: 'bottom', shelfZ: 1, variant: 2, shelfW: 51, shelfH: 30 },
+      { shelf: true, left: 49, row: 'bottom', shelfZ: 2, shelfW: 58 },
+      { shelf: true, left: 136, row: 'bottom', shelfZ: 3, shelfW: 67 },
+      { banner: true, left: 131, top: -12 },
+      { hanging: true, left: 8, top: 26 },
+    ];
+    let gardenBeforeExample = null;
+    function toggleExampleGarden() {
+      if (exampleGardenOn) {
+        exampleGardenOn = false;
+        if (gardenBeforeExample) restoreGarden(gardenBeforeExample);
+        gardenBeforeExample = null;
+        applyPendingRemoteGarden();
+        return;
+      }
+      if (!EXAMPLE_GARDEN) return;
+      gardenBeforeExample = serializeGarden();
+      exampleGardenOn = true;
+      restoreGarden(JSON.parse(JSON.stringify(EXAMPLE_GARDEN)));
+    }
+
     function devGrowAllPlants() {
       const pots = document.querySelectorAll('.pot.has-plant');
       pots.forEach(pot => {
@@ -20960,6 +21025,9 @@ document.body.innerHTML = HG_MARKUP;
         } else if (secretBuffer.endsWith('devshowpoint')) {
           secretBuffer = '';
           toggleBfPoint();
+        } else if (secretBuffer.endsWith('devseeexample')) {
+          secretBuffer = '';
+          toggleExampleGarden();
         } else if (secretBuffer.endsWith('devwru')) {
           secretBuffer = '';
           forceWormVisit('top'); // spawns up, on the top shelf
