@@ -20806,7 +20806,7 @@ document.body.innerHTML = HG_MARKUP;
       // 1 = shelf bottom left, 2 = shelf bottom right.
       { left: 68, row: 'top', homeLeft: '68', homeRow: 'top', potType: 'yellow-smaller', decor: true, plant: { plantName: 'Cactus', plantType: 'cactus', grownPlantImg: 'assets/cactus-1.png', stage: 'grown' } },
       { left: 79, row: 'top', homeLeft: '79', homeRow: 'top', potType: 'grey-smallest', decor: true, plant: { plantName: 'Daisy', plantType: 'daisy', grownPlantImg: 'assets/daisy-2-1.png', stage: 'grown' } },
-      { left: 91, row: 'top', homeLeft: '91', homeRow: 'top', potType: 'clay', decor: true, plant: { plantName: 'Dorado', plantType: 'dorado', grownPlantImg: 'assets/dorado.png', stage: 'grown' } },
+      { left: 91, row: 'top', homeLeft: '91', homeRow: 'top', potType: 'orange', decor: true, plant: { plantName: 'Dorado', plantType: 'dorado', grownPlantImg: 'assets/dorado.png', stage: 'grown' } },
       { left: 50, row: 'bottom', homeLeft: '50', homeRow: 'bottom', potType: 'white-smallest', decor: true, stackedOnShelf: 0, stackDx: 13, plant: { plantName: 'Limelight dracaena', plantType: 'dracaena', grownPlantImg: 'assets/limelight-dracaena.png', stage: 'grown' } },
       { left: 150, row: 'bottom', homeLeft: '150', homeRow: 'bottom', potType: 'white', decor: true, stackedOnShelf: 2, stackDx: 14, plant: { plantName: 'White droopy flower', plantType: 'droopy', grownPlantImg: 'assets/white-droopy-flower.png', stage: 'grown' } },
       { left: 160, row: 'bottom', homeLeft: '160', homeRow: 'bottom', potType: 'orange-smallest', decor: true, underShelf: 2, plant: { plantName: 'Peace lily', plantType: 'lily', grownPlantImg: 'assets/peace-lily-3-2.png', stage: 'grown' } },
