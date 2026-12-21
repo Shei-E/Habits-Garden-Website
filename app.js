@@ -3465,6 +3465,25 @@ body {
   pointer-events: none;
 }
 
+/* The devseeexample close label: black Tiny5 text at
+   the bottom centre while the example garden shows;
+   clicking it closes the example (his word). */
+.example-close {
+  position: absolute;
+  left: 50%;
+  bottom: calc(4px * var(--scale));
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: "Tiny5", monospace;
+  font-size: calc(10px * var(--scale));
+  line-height: 1;
+  color: #000;
+  cursor: pointer;
+  z-index: 68;
+}
+
 /* The marquee multi-move tool (his word): the drag
    rectangle on empty space, and the outline each
    selected item's grab hitbox wears. */
@@ -20835,9 +20854,11 @@ document.body.innerHTML = HG_MARKUP;
       { hanging: true, left: 8, top: 26 },
     ];
     let gardenBeforeExample = null;
+    let exampleCloseEl = null;
     function toggleExampleGarden() {
       if (exampleGardenOn) {
         exampleGardenOn = false;
+        if (exampleCloseEl) { exampleCloseEl.remove(); exampleCloseEl = null; }
         if (gardenBeforeExample) restoreGarden(gardenBeforeExample);
         gardenBeforeExample = null;
         applyPendingRemoteGarden();
@@ -20847,6 +20868,11 @@ document.body.innerHTML = HG_MARKUP;
       gardenBeforeExample = serializeGarden();
       exampleGardenOn = true;
       restoreGarden(JSON.parse(JSON.stringify(EXAMPLE_GARDEN)));
+      exampleCloseEl = document.createElement('button');
+      exampleCloseEl.className = 'example-close';
+      exampleCloseEl.textContent = 'close example';
+      exampleCloseEl.addEventListener('click', toggleExampleGarden);
+      stageEl.appendChild(exampleCloseEl);
     }
 
     function devGrowAllPlants() {
