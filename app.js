@@ -20220,21 +20220,20 @@ document.body.innerHTML = HG_MARKUP;
       closeModal();
     });
 
-    // Unwater: run back everything today's watering did.
-    // The watering is undone completely — it leaves the
-    // history (so streaks follow), wateredToday clears (the
-    // popup's water button un-greys, and the next watering
-    // is the day's first again, sparkles included), a growth
-    // it bought is stepped back, and a plant it revived is
-    // dead again — the same undo devreset performs, for this
-    // one plant — and the page closes behind the click. A
-    // plant that was not watered today cannot be unwatered:
-    // the button does nothing at all.
-    // Runs back everything today's watering did (see the
-    // unwater buttons on the Edit Plant page and the plant
-    // details popup). Only acts when the plant was watered
-    // today; otherwise it does nothing at all. Returns true
-    // when it unwatered.
+    // Unwater: run back the latest watering (his word —
+    // not only today's). The watering is undone
+    // completely — its checkmark leaves the history (so
+    // streaks follow), a growth it bought is stepped
+    // back, and a plant it revived is dead again. When
+    // the latest watering was today's, wateredToday
+    // clears too (the popup's water button un-greys, and
+    // the next watering is the day's first again,
+    // sparkles included). A plant with no checkmarks
+    // cannot be unwatered: the button does nothing.
+    // Every recorded watering counted towards growth —
+    // off-day waterings are never recorded (see the
+    // water button) — so the counter always steps back.
+    // Returns true when it unwatered.
     function unwaterPlant(pot) {
       if (!pot || !pot.classList.contains('has-plant')) return false;
       const todayIso = getLocalDateStr(getGameDate());
@@ -20242,37 +20241,35 @@ document.body.innerHTML = HG_MARKUP;
       try {
         if (pot.dataset.waterHistory) history = JSON.parse(pot.dataset.waterHistory);
       } catch (e) { }
-      if (!history.includes(todayIso)) return false;
-      history = history.filter(d => d !== todayIso);
+      history = [...new Set(history)].sort();
+      if (!history.length) return false;
+      const latest = history[history.length - 1];
+      history = history.slice(0, -1);
       pot.dataset.waterHistory = JSON.stringify(history);
-      pot.dataset.wateredToday = 'false';
+      if (latest === todayIso) pot.dataset.wateredToday = 'false';
       if (history.length) {
         const [y, m, d] = history[history.length - 1].split('-').map(Number);
         pot.dataset.lastWateredDate = new Date(y, m - 1, d).toDateString();
       } else {
         delete pot.dataset.lastWateredDate;
       }
-      // Did today's watering count towards growth? Judged
-      // on the plant as it stands without it: it counted
-      // when the plant was dead (a revive always counts)
-      // or due today.
+      // Was the plant dead before that watering? Judged
+      // on the plant as it stands without it: two missed
+      // opportunities means the watering was a revive,
+      // and removing it kills the plant again below.
       calculateStreak(pot);
       const wasDeadAtStart = getMissedOpportunitiesCount(pot) >= 2;
-      const counted = wasDeadAtStart
-        || pot.dataset.streakLastOppLabel === 'today';
-      if (counted) {
-        const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
-        pot.dataset.waterCount = String(wc);
-        // A live plant's stage is read back off the stepped-
-        // back counter, so unwatering the watering that
-        // crossed a stage boundary steps it back a stage.
-        // A revived plant instead dies again below, and
-        // death re-records the stage/counter it now stands
-        // at — the remembered growth, minus this watering.
-        if (!wasDeadAtStart) {
-          const thresholds = ensureGrowthStages(pot);
-          if (thresholds) pot.dataset.stage = stageForCount(wc, thresholds);
-        }
+      const wc = Math.max(0, (parseInt(pot.dataset.waterCount || '0', 10) || 0) - 1);
+      pot.dataset.waterCount = String(wc);
+      // A live plant's stage is read back off the stepped-
+      // back counter, so unwatering the watering that
+      // crossed a stage boundary steps it back a stage.
+      // A revived plant instead dies again below, and
+      // death re-records the stage/counter it now stands
+      // at — the remembered growth, minus this watering.
+      if (!wasDeadAtStart) {
+        const thresholds = ensureGrowthStages(pot);
+        if (thresholds) pot.dataset.stage = stageForCount(wc, thresholds);
       }
       pot.dataset.streak = JSON.stringify(calculateStreak(pot));
       updatePotVisuals(pot);
@@ -20581,10 +20578,11 @@ document.body.innerHTML = HG_MARKUP;
     });
 
     // The details popup's unwater button (it replaced the
-    // reset-position button): runs back today's watering,
-    // then re-opens the popup so the water button un-greys
-    // and the streak redraws — the popup stays open, ready
-    // to water again. Not watered today: nothing happens.
+    // reset-position button): runs back the latest
+    // watering, then re-opens the popup so the water
+    // button un-greys and the streak redraws — the popup
+    // stays open, ready to water again. No checkmarks:
+    // nothing happens.
     pdUnwater?.addEventListener('click', () => {
       if (!currentDetailsPot) return;
       if (unwaterPlant(currentDetailsPot)) {
