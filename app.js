@@ -7967,6 +7967,18 @@ document.body.innerHTML = HG_MARKUP;
     // no re-render mid-flight can jump the count early
     // (at his word).
     let dewInFlight = 0;
+    // The starter dew (his word): a new account starts
+    // with 1 dew on its first day — enough for the
+    // 1-drop watering can — and every day after that
+    // starts at 0. starterDewDay is the game day the
+    // starter dew belongs to, '' once it is used up /
+    // never owed. It rides in the garden bundle (see
+    // serializeGarden/restoreGarden) so it follows the
+    // account across devices. A fresh shelf starts as
+    // a new account today; restoring a garden with
+    // anything in it settles the question the other
+    // way (see restoreGarden).
+    let starterDewDay = getLocalDateStr(getGameDate());
 
     function dewDropRate(pot) {
       if (!pot.classList.contains('has-plant')) return 0;
@@ -8013,11 +8025,10 @@ document.body.innerHTML = HG_MARKUP;
       // automatically (see updateDewDrops), so it counts here
       // alongside the drops collected by hand. The butterfly's
       // gift counts too: it is part of today's tally and is
-      // gone tomorrow, like everything else here. Everyone
-      // starts the day with 1 dew (at his word), so the
-      // tally's base is 1 — a brand-new user can afford
-      // the 1-drop watering can on their first day.
-      let total = 1;
+      // gone tomorrow, like everything else here. The
+      // tally's base is the starter dew: 1 on a new
+      // account's first day, 0 every other day (his word).
+      let total = starterDewDay === getLocalDateStr(getGameDate()) ? 1 : 0;
       pots.forEach(pot => {
         if (pot.dataset.dewCollected === 'true') {
           total += parseInt(pot.dataset.dewToday || '0', 10) || 0;
@@ -10697,6 +10708,7 @@ document.body.innerHTML = HG_MARKUP;
       // The butterfly's gift for today rides along as its
       // own entry, so the dew count is the same on every
       // device on the account.
+      entries.push({ starterDewDay });
       const bfDew = butterflyDewToday();
       if (bfDew > 0) entries.push({ butterflyDew: { day: getLocalDateStr(getGameDate()), amount: bfDew } });
       // So does today's shop spending, for the same reason.
@@ -10788,7 +10800,19 @@ document.body.innerHTML = HG_MARKUP;
       // (e.sandTimer: the sand timer was removed from the
       // shop for now — a saved one is dropped, not
       // restored as a pot.)
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.shelf) && !(e && e.banner) && !(e && e.hanging) && !(e && e.driedFlowers) && !(e && e.butterflyDew) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      // The starter dew day rides in the bundle. A bundle
+      // saved before it existed has no entry: a garden
+      // with anything in it is not a new account, so no
+      // starter dew is owed; a fresh empty shelf is a
+      // new account starting today.
+      const starterEntry = entries.find(e => e && e.starterDewDay !== undefined);
+      if (starterEntry) {
+        starterDewDay = starterEntry.starterDewDay || '';
+      } else {
+        const hasAnything = entries.some(e => e && (e.plant || e.bin || e.can || e.clock || e.candle || e.shortCandle || e.lamp || e.shelf || e.banner || e.hanging || e.driedFlowers));
+        starterDewDay = hasAnything ? '' : getLocalDateStr(getGameDate());
+      }
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.shelf) && !(e && e.banner) && !(e && e.hanging) && !(e && e.driedFlowers) && !(e && e.butterflyDew) && !(e && e.starterDewDay !== undefined) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
