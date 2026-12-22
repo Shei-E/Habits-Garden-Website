@@ -10567,7 +10567,9 @@ document.body.innerHTML = HG_MARKUP;
     // Dev commands 'devwru' / 'devwrd': a worm visit on
     // demand, spawning up on the top shelf or down on the
     // bottom shelf (at his word), at a random side. They
-    // replaced the single 'devwr'.
+    // replaced the single 'devwr'. 'devwrm' is the same
+    // visit at a fully random location: random shelf,
+    // random side (his word).
     function forceWormVisit(row) {
       if (wormState) return;
       if (wormEligiblePlants().length) {
@@ -21082,6 +21084,9 @@ document.body.innerHTML = HG_MARKUP;
         } else if (secretBuffer.endsWith('devwrd')) {
           secretBuffer = '';
           forceWormVisit('bottom'); // spawns down, on the bottom shelf
+        } else if (secretBuffer.endsWith('devwrm')) {
+          secretBuffer = '';
+          forceWormVisit(Math.random() < 0.5 ? 'top' : 'bottom'); // random shelf, random side
         } else if (secretBuffer.endsWith('devreset')) {
           secretBuffer = '';
           devResetDay();
