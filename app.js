@@ -397,7 +397,7 @@ body {
   pointer-events: none;
 }
 
-/* While a dead plant's −2 is part of today's total, the count
+/* While a dead plant's −5 is part of today's total, the count
    wears the penalty colour. */
 .ui-currency-count.is-penalty {
   color: #465456;
@@ -4999,9 +4999,8 @@ const HG_MARKUP = `  <!-- DEV OPTION: Date Setter (Remove anytime - type 'devdat
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dew drops can be collected from healthy buds and plants at the start of each day.</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Buds reward 1 drop per day</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Flowers reward 2 drops per day and a bonus on the day after watering your flower.</p>
-          <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dead plants subtract 2 from your dew drops.</p>
+          <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dead plants subtract 5 from your dew drops per day.</p>
           <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Plants you forgot to water will not produce any dew.</p>
-          <p class="dd-line"><img class="dd-bullet" src="assets/drop1-2.png" alt="">Dew drops are reset every day</p>
         </div>
       </div>
     </div>
@@ -7947,7 +7946,7 @@ document.body.innerHTML = HG_MARKUP;
     // for the whole day — planting, watering, reviving or removing
     // a plant during the day changes nothing until the next 4am,
     // when the next day's reward is granted. Dead plants are the
-    // one exception to hand collection: their −2 is taken
+    // one exception to hand collection: their −5 is taken
     // automatically at day start, and the total can go below 0:
     //   bud/semi .. 1 drop a day
     //   dead ...... -2 drops a day
@@ -7979,10 +7978,49 @@ document.body.innerHTML = HG_MARKUP;
     // anything in it settles the question the other
     // way (see restoreGarden).
     let starterDewDay = getLocalDateStr(getGameDate());
+    // Dew accumulates (his word): it no longer resets
+    // each morning. dewCarried is the balance at the
+    // start of dewCarriedDay — everything collected,
+    // gifted, refunded and spent before that day, folded
+    // in by foldDewCarried — and today's activity rides
+    // on top of it in collectedDewTotal. The pair rides
+    // in the garden bundle so the balance follows the
+    // account. A fresh shelf starts as a new account:
+    // the 1 starter dew is its opening balance.
+    // dewCarriedSet tells a restored balance from that
+    // fresh-shelf default.
+    let dewCarried = 1;
+    let dewCarriedDay = getLocalDateStr(getGameDate());
+    let dewCarriedSet = false;
+    // Fold every finished day's dew activity into the
+    // carried balance: collected drops (a dead plant's
+    // automatic −5 included), the butterfly's gift and
+    // deletion refunds, minus shop spending. Uncollected
+    // drops still expire with their day — only dew in
+    // hand accumulates. Runs before anything reassigns
+    // the old day's stamps (updateDewDrops, restore,
+    // the tally itself); idempotent within a day.
+    function foldDewCarried() {
+      const today = getLocalDateStr(getGameDate());
+      if (dewCarriedDay === today) return;
+      const inRange = (day) => day && day < today && (!dewCarriedDay || day >= dewCarriedDay);
+      let delta = 0;
+      pots.forEach(pot => {
+        if (pot.dataset.dewCollected === 'true' && inRange(pot.dataset.dewDay)) {
+          delta += parseInt(pot.dataset.dewToday || '0', 10) || 0;
+        }
+      });
+      if (butterflyDewState && inRange(butterflyDewState.day)) delta += butterflyDewState.amount || 0;
+      if (dewSpentState && inRange(dewSpentState.day)) delta -= dewSpentState.amount || 0;
+      if (dewRefundState && inRange(dewRefundState.day)) delta += dewRefundState.amount || 0;
+      dewCarried += delta;
+      dewCarriedDay = today;
+      dewCarriedSet = true;
+    }
 
     function dewDropRate(pot) {
       if (!pot.classList.contains('has-plant')) return 0;
-      if (getMissedOpportunitiesCount(pot) >= 2) return -2; // dead
+      if (getMissedOpportunitiesCount(pot) >= 2) return -5; // dead (his word: −5 a day)
       if (getMissedOpportunitiesCount(pot) === 1) return 0; // one miss: no dew today
       if (pot.dataset.stage !== 'grown') return 1; // bud and semi-grown (at his word)
       // A flower pays its big rate on the day after a watering.
@@ -8001,7 +8039,7 @@ document.body.innerHTML = HG_MARKUP;
 
     // ---- Dew collection ----
     // Drops are not handed out automatically any more — except a
-    // dead plant's −2, which is taken automatically at the start
+    // dead plant's −5, which is taken automatically at the start
     // of a game day (see updateDewDrops): at the start of a game
     // day each plant is assigned the drops it can pay that day
     // (dewDropRate, from the plant as it stands then). The
@@ -8021,16 +8059,19 @@ document.body.innerHTML = HG_MARKUP;
     // amount — see the commit handler).
 
     function collectedDewTotal() {
-      // The total can go below 0: a dead plant's −2 is collected
+      // The total can go below 0: a dead plant's −5 is collected
       // automatically (see updateDewDrops), so it counts here
       // alongside the drops collected by hand. The butterfly's
-      // gift counts too: it is part of today's tally and is
-      // gone tomorrow, like everything else here. The
-      // tally's base is the starter dew: 1 on a new
-      // account's first day, 0 every other day (his word).
-      let total = starterDewDay === getLocalDateStr(getGameDate()) ? 1 : 0;
+      // gift counts too. Dew accumulates (his word): the
+      // tally's base is the carried balance from before
+      // today (foldDewCarried), and only today's activity
+      // rides on top — yesterday's collected drops are
+      // already in the balance, never counted twice.
+      foldDewCarried();
+      const today = getLocalDateStr(getGameDate());
+      let total = dewCarried;
       pots.forEach(pot => {
-        if (pot.dataset.dewCollected === 'true') {
+        if (pot.dataset.dewCollected === 'true' && pot.dataset.dewDay === today) {
           total += parseInt(pot.dataset.dewToday || '0', 10) || 0;
         }
       });
@@ -8045,6 +8086,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     function updateDewDrops() {
+      foldDewCarried();
       const todayStr = getLocalDateStr(getGameDate());
       dewRewardDayStr = todayStr;
       let assigned = false;
@@ -8057,13 +8099,13 @@ document.body.innerHTML = HG_MARKUP;
         // a plant that was not there at day start (those are
         // stamped too, with nothing to collect, so they cannot
         // be assigned again until tomorrow). Plants that pay get
-        // an amount to collect; a dead plant's −2 is taken at
+        // an amount to collect; a dead plant's −5 is taken at
         // once instead — no icon, no click — and wears no icon.
         let rate = dewDropRate(pot);
         // A flower the bee visited yesterday carries its
         // pollination bonus today: +3 drops on top of its
         // usual rate. The stamp is spent once its day has
-        // come, bonus or not (a dead plant's −2 stands
+        // come, bonus or not (a dead plant's −5 stands
         // alone — the bee cannot help it any more) — so the
         // popup's bee marker, which reads this stamp, goes
         // away at the start of the payout day (at his word).
@@ -8090,7 +8132,7 @@ document.body.innerHTML = HG_MARKUP;
         // The collected total minus any drops still flying
         // to the pill: the count rises as the flights land.
         el.textContent = String(collectedDewTotal() - dewInFlight);
-        // While a dead plant's −2 is part of today's total, the
+        // While a dead plant's −5 is part of today's total, the
         // count wears the penalty colour.
         if (pots.some(pot => (parseInt(pot.dataset.dewToday || '0', 10) || 0) < 0)) {
           el.classList.add('is-penalty');
@@ -9083,11 +9125,12 @@ document.body.innerHTML = HG_MARKUP;
       saveGarden();
     }
 
-    // Dew spent in the shop. There is no saved balance to
-    // spend from — the drop count is today's tally, reset at
-    // the 4am day start like everything else in it — so a
-    // purchase records how much of TODAY's tally was spent,
-    // and collectedDewTotal subtracts it. The record rides
+    // Dew spent in the shop. The balance accumulates
+    // (see dewCarried), but spending is still recorded
+    // per day — how much of today was spent — and
+    // collectedDewTotal subtracts today's record while
+    // foldDewCarried folds finished days into the
+    // balance. The record rides
     // the garden bundle exactly like the butterfly's gift
     // (same merge rule on restore), so every device on the
     // account agrees on the count, and the local stamp is
@@ -10711,6 +10754,7 @@ document.body.innerHTML = HG_MARKUP;
       // own entry, so the dew count is the same on every
       // device on the account.
       entries.push({ starterDewDay });
+      entries.push({ dewCarried: { amount: dewCarried, day: dewCarriedDay } });
       const bfDew = butterflyDewToday();
       if (bfDew > 0) entries.push({ butterflyDew: { day: getLocalDateStr(getGameDate()), amount: bfDew } });
       // So does today's shop spending, for the same reason.
@@ -10814,7 +10858,26 @@ document.body.innerHTML = HG_MARKUP;
         const hasAnything = entries.some(e => e && (e.plant || e.bin || e.can || e.clock || e.candle || e.shortCandle || e.lamp || e.shelf || e.banner || e.hanging || e.driedFlowers));
         starterDewDay = hasAnything ? '' : getLocalDateStr(getGameDate());
       }
-      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.shelf) && !(e && e.banner) && !(e && e.hanging) && !(e && e.driedFlowers) && !(e && e.butterflyDew) && !(e && e.starterDewDay !== undefined) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
+      // The carried dew balance rides in the bundle. A
+      // bundle saved before dew accumulated has no
+      // entry: its opening balance is the starter dew
+      // if today is the account's first day, else 0, and
+      // any finished day's activity still stamped on it
+      // folds in on top (dewCarriedDay '' folds every
+      // past day). A stale pre-accumulation bundle
+      // arriving over a balance already settled today
+      // never resets it.
+      const carriedEntry = entries.find(e => e && e.dewCarried);
+      if (carriedEntry) {
+        dewCarried = carriedEntry.dewCarried.amount || 0;
+        dewCarriedDay = carriedEntry.dewCarried.day || '';
+        dewCarriedSet = true;
+      } else if (!(dewCarriedSet && dewCarriedDay === getLocalDateStr(getGameDate()))) {
+        dewCarried = starterDewDay === getLocalDateStr(getGameDate()) ? 1 : 0;
+        dewCarriedDay = '';
+        dewCarriedSet = true;
+      }
+      const potEntries = entries.filter(e => !(e && e.bin) && !(e && e.can) && !(e && e.clock) && !(e && e.sandTimer) && !(e && e.candle) && !(e && e.shortCandle) && !(e && e.lamp) && !(e && e.shelf) && !(e && e.banner) && !(e && e.hanging) && !(e && e.driedFlowers) && !(e && e.butterflyDew) && !(e && e.starterDewDay !== undefined) && !(e && e.dewCarried) && !(e && e.dewSpent) && !(e && e.dewRefund) && !(e && e.shopUnlocked));
       // The butterfly's gift (see serializeGarden): the
       // bundle's count is the account's. For today, the
       // higher of the bundle's count and this device's own
@@ -11823,7 +11886,7 @@ document.body.innerHTML = HG_MARKUP;
     // happened: the plant keeps the stage it died in and
     // the growth counter it died with (deathStage /
     // deathWaterCount, remembered by updatePotVisuals),
-    // plus this watering, and the −2 dead-plant dew penalty it was
+    // plus this watering, and the −5 dead-plant dew penalty it was
     // charged this morning is lifted (a plant with a
     // missed day simply earns no dew). A plant that was
     // not dead just gains the watering, as before.
@@ -20952,7 +21015,7 @@ document.body.innerHTML = HG_MARKUP;
     }
 
     // Give every plant its dew drops right now, at the usual
-    // rates (a dead plant's −2 is taken at once, as at day
+    // rates (a dead plant's −5 is taken at once, as at day
     // start), clearing any collected state — so collection can
     // be tested on demand instead of waiting for the next day
     // start.
@@ -20970,7 +21033,7 @@ document.body.innerHTML = HG_MARKUP;
     // dead again, a bud it grew is a bud again, and the growth
     // counter steps back by the one watering. Today's dew is
     // then decided again from scratch — drops wait to be
-    // collected once more, and a dead plant's −2 lands again.
+    // collected once more, and a dead plant's −5 lands again.
     // Plants planted today stay planted: at day start they
     // were simply not here, and their dew stamp already says
     // so, so theirs is left alone.
